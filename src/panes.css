@@ -1,0 +1,256 @@
+/* Lyra 2.0.1 — native panes, including Minimal's labelled navigation.
+   Set the resolved tokens on the actual controls. Minimal also derives
+   several of them at body level, above the workbench's colour scope. */
+@media screen {
+  body.lyra-on .horizontal-main-container :is(.workspace-ribbon.mod-left,.workspace-split.mod-left-split,.workspace-split.mod-right-split),
+  body.lyra-on .workspace .workspace-leaf-content:is([data-type=search],[data-type=backlink],[data-type=outgoing-link],[data-type=file-explorer],[data-type=bookmarks],[data-type=outline],[data-type=tag],[data-type=git-view]) {
+    --bg1: #0b1c35;
+    --bg2: #0a182f;
+    --bg3: #62bcff18;
+    --ui1: #81b9fc2b;
+    --ui2: #84c8ff50;
+    --ui3: #88dbff9c;
+    --tx1: var(--lyra-text);
+    --tx2: #adc4e1;
+    --tx3: #8aa6c9;
+    --background-primary: var(--bg1);
+    --background-secondary: var(--bg2);
+    --background-primary-alt: #112642;
+    --background-secondary-alt: #0c203b;
+    --background-modifier-border: var(--ui1);
+    --background-modifier-border-hover: var(--ui2);
+    --background-modifier-border-focus: var(--ui3);
+    --background-modifier-form-field: #08172ded;
+    --background-modifier-form-field-highlighted: #102744;
+    --background-modifier-hover: var(--bg3);
+    --background-modifier-active-hover: #62bcff2b;
+    --interactive-normal: #152b49;
+    --interactive-hover: #1b3858;
+    --interactive-accent: #206184;
+    --interactive-accent-hover: #26789e;
+    --text-normal: var(--lyra-text);
+    --text-muted: var(--tx2);
+    --text-faint: var(--tx3);
+    --text-accent: var(--lyra-accent);
+    --text-on-accent: #f1fbff;
+    --text-selection: #378eda66;
+    --icon-color: #a9c3e6;
+    --icon-color-hover: #def6ff;
+    --icon-color-active: var(--lyra-accent);
+    --icon-color-focused: var(--lyra-accent);
+    --search-icon-color: #88abcf;
+    --scrollbar-bg: transparent;
+    --scrollbar-thumb-bg: #9cc9ff30;
+    --scrollbar-active-thumb-bg: #9cc9ff57;
+    --divider-color: #8ebcf033;
+    --divider-color-hover: var(--lyra-accent);
+    --nav-item-color: #b9cee8;
+    --nav-item-color-hover: #e8f8ff;
+    --nav-item-color-active: #d7f6ff;
+    --nav-item-color-selected: #c4f1ff;
+    --nav-item-background-hover: #5099d821;
+    --nav-item-background-active: #286b9554;
+    --nav-item-background-selected: #2452825e;
+    --nav-collapse-icon-color: #9cbbdc;
+    --nav-collapse-icon-color-collapsed: #809dbf;
+    --nav-indentation-guide-color: #72a6dd33;
+    --vault-profile-color: #c5dcf9;
+    --vault-profile-color-hover: #edf9ff;
+    --dropdown-background: #102744;
+    --search-result-background: #08172dc9;
+    --text-highlight-bg: #3badcf55;
+    --input-shadow: inset 0 0 0 1px var(--ui1);
+    --input-shadow-hover: inset 0 0 0 1px var(--ui2);
+    color: var(--text-normal);
+  }
+
+  /* The native ribbon is a sibling of the split views. Keep the sidebar
+     toggle and all existing plugin commands in their original hitboxes. */
+  body.lyra-on .horizontal-main-container .workspace-ribbon.mod-left {
+    --ribbon-background: #0c1c38;
+    --ribbon-background-collapsed: #0c1c38;
+    --tab-container-background: transparent;
+    background: linear-gradient(165deg,#0e2344df,#0d1e3ac2);
+    border-color: transparent;
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 1px var(--lyra-line),var(--lyra-shadow);
+  }
+  body.lyra-on .horizontal-main-container .workspace-ribbon.mod-left::before {
+    content: none !important;
+  }
+  body.lyra-on .horizontal-main-container .workspace-ribbon.mod-left
+  :is(.sidebar-toggle-button,.side-dock-actions,.side-dock-settings) {
+    background: transparent;
+    border-color: var(--ui1);
+  }
+  body.lyra-on .workspace-ribbon.mod-left :is(.clickable-icon,.side-dock-ribbon-action) {
+    border-radius: 8px;
+    color: var(--icon-color);
+  }
+  body.lyra-on .workspace-ribbon.mod-left :is(.clickable-icon,.side-dock-ribbon-action):is(:hover,:focus-visible,.is-active),
+  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .clickable-icon.is-active {
+    color: var(--lyra-accent);
+    background-color: #349ddd22;
+    box-shadow: inset 0 0 0 1px #82deff39;
+  }
+
+  body.lyra-on:not(.lyra-compact) .workspace .workspace-split:is(.mod-left-split,.mod-right-split) {
+    background: linear-gradient(145deg,#0a183761,#08193252),var(--lyra-panel);
+    box-shadow: inset 0 0 0 1px var(--lyra-line),var(--lyra-shadow);
+  }
+  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header-container {
+    --tab-container-background: #0c1a33a1;
+    background: var(--tab-container-background);
+    border-color: var(--lyra-line);
+  }
+  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header-container-inner,
+  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) :is(.nav-header,.nav-buttons-container) {
+    background: transparent;
+    border-color: var(--ui1);
+  }
+  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header {
+    --tab-text-color: var(--tx2);
+    --tab-text-color-focused: #bfd7f3;
+    --tab-text-color-active: var(--lyra-accent);
+    --tab-text-color-focused-active: var(--lyra-accent);
+    --tab-text-color-focused-active-current: var(--lyra-accent);
+    --tab-background-active: transparent;
+    border-radius: 7px;
+  }
+  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header.is-active .workspace-tab-header-inner {
+    background: linear-gradient(100deg,#3175a742,#327fa615);
+    color: var(--lyra-accent);
+    box-shadow: inset 0 0 0 1px #80d4ff33;
+    border-radius: 7px;
+  }
+  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header.is-active :is(.workspace-tab-header-inner-icon,.workspace-tab-header-inner-title) {
+    color: var(--lyra-accent);
+  }
+  body.lyra-on .workspace .workspace-split.mod-left-split .workspace-sidedock-vault-profile {
+    background: #0a1931a1;
+    border-color: var(--ui1);
+  }
+  body.lyra-on .workspace .workspace-leaf-content[data-type=file-explorer] .nav-files-container {
+    --nav-item-background-active: #286b9554;
+    --nav-item-color-active: #ddf8ff;
+    --nav-item-color-selected: #c7f4ff;
+    --nav-item-background-selected: #2452825e;
+  }
+
+  /* Search, backlinks and outgoing links share a renderer. Leave Obsidian's
+     own search adornments, virtualised list metrics and match handlers intact. */
+  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search],
+  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text] {
+    color: var(--lyra-text);
+    caret-color: var(--lyra-accent);
+    background: #08172de0;
+    border-color: #7ea9db47;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px #639cd729;
+  }
+  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]::placeholder {
+    color: #94b0d1;
+  }
+  body.lyra-on .workspace .workspace-leaf-content .search-input-container:focus-within {
+    --search-icon-color: var(--lyra-accent);
+  }
+  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]:focus,
+  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text]:focus {
+    background: #0b203e;
+    border-color: color-mix(in srgb,var(--lyra-accent) 60%,#22456e);
+    box-shadow: 0 0 0 2px #4fc6ff24,inset 0 0 0 1px #81d9ff47;
+  }
+  body.lyra-on .workspace .search-results-info :is(.dropdown,.search-results-result-count) {
+    color: #a6c4e5;
+    background-color: transparent;
+  }
+  body.lyra-on .workspace .search-results-info .dropdown option {
+    color: var(--lyra-text);
+    background: #102541;
+  }
+  body.lyra-on .workspace .search-result .search-result-file-title {
+    color: #cbe8ff;
+  }
+  body.lyra-on .workspace .search-result .search-result-file-matches {
+    background: #08172dc9;
+    border-radius: 8px;
+    color: #bfd4ed;
+    box-shadow: 0 0 0 1px #7fb3f233;
+  }
+  body.lyra-on .workspace .search-result-file-matches .search-result-file-match {
+    border-color: #729cd02d;
+  }
+  body.lyra-on .workspace .search-result-file-matches .search-result-file-match:is(:hover,.is-selected,.is-active) {
+    color: #e5f6ff;
+    background-color: #2357856e;
+  }
+  body.lyra-on .workspace .search-result .search-result-file-matched-text {
+    color: #e1fbff;
+    background: #287c9b8a;
+    box-shadow: inset 0 -1px 0 #6ae9ff96;
+    border-radius: 3px;
+  }
+
+  /* Local variables preserve the existing plugins' own rendering and controls. */
+  body.lyra-on .workspace .workspace-leaf-content[data-type=calendar] :is(#calendar-container,.container) {
+    --color-text-title: #e0edff;
+    --color-text-heading: #97b7d9;
+    --color-text-day: #c5d8f0;
+    --color-text-weeknum: #819ec2;
+    --color-text-today: var(--lyra-accent);
+    --color-button: #acc4e3;
+    --color-arrow: #a2bcde;
+    --color-dot: #79d8f5;
+    --color-background-heading: transparent;
+    --color-background-weeknum: transparent;
+    --color-background-day: transparent;
+    --color-background-weekend: #4288bf09;
+    --interactive-accent: #215b80;
+    --interactive-accent-hover: #246f9a;
+    --text-on-accent: #e4fbff;
+  }
+  body.lyra-on .workspace .workspace-leaf-content[data-type=copilot-chat-view] {
+    --background-primary: #0a1a33;
+    --background-primary-alt: #0c2241;
+    --background-secondary: #102440;
+    --background-secondary-alt: #142945;
+    --background-modifier-form-field: #08172d;
+    --background-modifier-border: #80baff3b;
+    --background-modifier-border-hover: #80baff73;
+    --background-modifier-hover: #569bea22;
+    --dropdown-background: #132948;
+    --text-muted: #acc7e8;
+    --text-faint: #8da9cd;
+    --text-accent: var(--lyra-accent);
+    --code-background: #061124;
+    --interactive-normal: #163452;
+    --interactive-hover: #204461;
+    --interactive-accent: #24678d;
+    --interactive-accent-hover: #267ca7;
+  }
+  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) {
+    --graph-line: #527da9;
+    --graph-node: #b2deff;
+    --graph-node-focused: var(--lyra-accent);
+    --graph-node-tag: #b8adff;
+    --graph-node-attachment: #74d9ca;
+    --graph-node-unresolved: #91aace;
+    --graph-text: #d7ebff;
+    --menu-background: #0c1e38f7;
+    --menu-border-color: var(--lyra-line);
+  }
+  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) .graph-controls.is-close {
+    background-color: #0c1e38c7;
+    border-color: var(--lyra-line);
+  }
+  body.lyra-on .app-container .status-bar {
+    --status-bar-background: #09162dc9;
+    --status-bar-text-color: #a3bfe1;
+    --background-modifier-hover: #69baff1a;
+    --text-muted: #a3bfe1;
+    --icon-color: #a3bfe1;
+    background: var(--status-bar-background);
+    color: var(--status-bar-text-color);
+    border-color: #7cabdf25;
+  }
+}

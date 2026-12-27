@@ -16,7 +16,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
  el.classList.add('lyra-context');
  el.innerHTML='<div class="lyc-grid">'+
   '<section class="lyc-card lyc-local"><div class="lyc-head">'+icon('waypoints')+'局部图谱<small>LOCAL</small>'+action('graph','展开知识图谱','maximize-2')+'</div>'+
-  '<div class="lyc-portal"><div class="lyc-reticle" aria-hidden="true"></div><div class="lyc-land"></div>'+
+  '<div class="lyc-portal"><div class="lyc-land"></div>'+
   '<span class="lyc-state"></span><button type="button" class="lyc-preview" data-lyc="preview" hidden><strong></strong><span></span></button></div></section>'+
   '<section class="lyc-card lyc-tray"><div class="lyc-tabs"><button type="button" data-lyc="track">'+icon('chart-no-axes-combined')+'Tracker</button>'+
   '<button type="button" data-lyc="calendar">'+icon('calendar-days')+'日历</button>'+action('expand','打开 Tracker','arrow-up-right')+'</div>'+
@@ -25,7 +25,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
   '<div class="lyc-cal" hidden><div class="lyc-jump"><button type="button" data-lyc="now" title="回到本月"></button>'+action('prev','上个月','chevron-left')+action('next','下个月','chevron-right')+'</div><div class="lyc-days"></div></div></section>'+
   '<button type="button" class="lyc-card lyc-launch" data-lyc="copilot"><span>'+icon('sparkles')+'Copilot'+icon('arrow-up-right')+'</span><small></small></button></div>';
  for(const n of el.querySelectorAll('[data-lyc-icon]')) setIcon(n,n.dataset.lycIcon);
- const land=$('.lyc-land'), preview=$('.lyc-preview'), grid=$('.lyc-grid');
+ const land=$('.lyc-land'), preview=$('.lyc-preview');
  const live=()=>!disposed&&!signal?.aborted;
  const visible=()=>live()&&!el.hidden&&el.isConnected&&el.clientWidth>0;
  function listen(emitter,event,handler) {
@@ -36,16 +36,20 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
  function closePreview() {
    previewSeq++;selected=null;preview.hidden=true;clearTimeout(previewTimeout);
    $('.lyc-node.is-selected')?.classList.remove('is-selected');
+   highlight(null);
  }
  async function showPreview(file,button) {
+   clearTimeout(previewTimeout);
+   if(!file||grab?.moved||selected===file)return;
    closePreview();const id=previewSeq;
    selected=file;button.classList.add('is-selected');
-   preview.querySelector('strong').textContent=(file.basename||file.name)+' ↗';
+   highlight(bodies[Number(button.dataset.node)]);
+   preview.querySelector('strong').textContent=(file.extension==='md'?file.basename:file.name)+' ↗';
    const text=preview.querySelector('span');
    text.textContent=file.path;
    // Keep the selected dot unobscured so the second click still lands on it.
-   preview.style.top=parseFloat(button.style.top)>55?'5px':'auto';
-   preview.style.bottom=parseFloat(button.style.top)>55?'auto':'5px';
+   preview.style.top=parseFloat(button.style.top)>50?'3px':'auto';
+   preview.style.bottom=parseFloat(button.style.top)>50?'auto':'3px';
    preview.title='打开 '+file.path;preview.hidden=false;
    if(file.extension!=='md')return;
    try{
@@ -56,6 +60,123 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
      text.textContent=summary.slice(0,130)||file.path;
    }catch{/* Deleted between selection and preview. */}
  }
+ // Positions and velocities use the same normalized coordinates as the SVG.
+ // An edge spring passes a drag to its neighbours. Only close pairs repel.
+ let bodies=[], edges=[], wirePath, activePath, hot=null, grab=null, blockClick=null;
+ let raf=0, last=0, phase=0, settling=0;
+ const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
+ const moves=()=>settings.motion&&!reduced.matches;
+ const bound=(n,margin=5)=>Math.max(margin,Math.min(100-margin,n));
+ function paint(){
+   if(!bodies.length)return;
+   for(const p of bodies){
+     p.button.style.left=p.x.toFixed(3)+'%';p.button.style.top=p.y.toFixed(3)+'%';
+   }
+   let dim='',lit='';
+   for(const [a,b] of edges){
+     const d='M'+a.x.toFixed(2)+' '+a.y.toFixed(2)+'L'+b.x.toFixed(2)+' '+b.y.toFixed(2);
+     if(a===hot||b===hot)lit+=d;else dim+=d;
+   }
+   wirePath.setAttribute('d',dim);activePath.setAttribute('d',lit);
+ }
+ function highlight(p){hot=p;paint()}
+ function step(dt){
+   const drift=moves();
+   if(drift)phase+=dt*(Number(settings.speed)||.6)/60;
+   for(const p of bodies){
+     const t=p.seed, orbit=(p.id?6.4:3.3)*Math.min(1,phase*1.7);
+     p.tx=p.homeX+orbit*(sin(phase*(.76+.13*cos(t))+t)+.41*cos(1.4*phase-t));
+     p.ty=p.homeY+orbit*(cos(phase*(.87+.18*sin(t))+t*2)+.32*sin(1.6*phase+t));
+     p.ax=(p.tx-p.x)*.012;p.ay=(p.ty-p.y)*.012;
+   }
+   for(const [a,b] of edges){
+     const dx=(b.x-b.tx)-(a.x-a.tx),dy=(b.y-b.ty)-(a.y-a.ty);
+     // Bias toward the dragged end, but preserve inertia at junctions.
+     const ka=a.k*(b===grab?.p?1.9:1),kb=b.k*(a===grab?.p?1.9:1);
+     a.ax+=dx*ka;a.ay+=dy*ka;b.ax-=dx*kb;b.ay-=dy*kb;
+   }
+   const reach=Math.min(20,58/Math.sqrt(bodies.length));
+   for(let i=1;i<bodies.length;i++)for(let j=0;j<i;j++){
+     const a=bodies[i],b=bodies[j],dx=a.x-b.x,dy=a.y-b.y;
+     const sq=dx*dx+dy*dy;if(sq>=reach*reach)continue;
+     const dist=Math.sqrt(sq)||.001, force=.047*(reach-dist)/dist;
+     a.ax+=dx*force;a.ay+=dy*force;b.ax-=dx*force;b.ay-=dy*force;
+   }
+   const damp=Math.pow(.84,dt);
+   for(const p of bodies){
+     if(p===hot||p===grab?.p){p.vx=p.vy=0;continue}
+     p.vx=(p.vx+p.ax*dt)*damp;p.vy=(p.vy+p.ay*dt)*damp;
+     p.x=bound(p.x+p.vx*dt);p.y=bound(p.y+p.vy*dt,7);
+   }
+ }
+ function run(){
+   if(!raf&&live()&&!doc.hidden&&!el.hidden&&bodies.length&&(moves()||grab?.moved||settling>0))
+     raf=win.requestAnimationFrame(tick);
+ }
+ function tick(now){
+   raf=0;
+   if(!visible()||doc.hidden||!bodies.length){last=0;return}
+   const elapsed=last?Math.min(now-last,66):16;
+   if(last&&elapsed<(grab?11:31)){run();return}
+   last=now;settling=Math.max(0,settling-elapsed);
+   const steps=Math.ceil(elapsed/16.67);
+   for(let i=0;i<steps;i++)step(elapsed*.06/steps);
+   paint();run();
+ }
+ function endDrag(e){
+   if(!grab||(e?.pointerId!=null&&grab.id!==e.pointerId))return;
+   const {p,id,moved}=grab;grab=null;
+   p.button.classList.remove('is-dragging');
+   if(p.button.hasPointerCapture(id))p.button.releasePointerCapture(id);
+   if(moved){
+     blockClick=p.button;
+     // Relax toward the previous layout, retaining part of the new position.
+     p.homeX=p.homeX*.46+p.x*.54;p.homeY=p.homeY*.46+p.y*.54;
+     highlight(null);settling=1750;run();
+   }
+ }
+ const watch=(target,type,fn)=>target.addEventListener(type,fn,{signal:events.signal});
+ const nodeAt=e=>e.target.closest?.('.lyc-node');
+ function enterNode(e){
+   const b=nodeAt(e);if(!b||grab||e.pointerType==='touch')return;
+   showPreview(nodes[Number(b.dataset.node)],b);
+ }
+ function leaveNode(e){
+   if(!nodeAt(e)||grab||preview.contains(e.relatedTarget))return;
+   clearTimeout(previewTimeout);previewTimeout=setTimeout(closePreview,380);
+ }
+ watch(land,'pointerover',enterNode);
+ watch(land,'pointerout',leaveNode);
+ watch(land,'focusin',enterNode);
+ watch(land,'focusout',leaveNode);
+ watch(preview,'pointerenter',()=>clearTimeout(previewTimeout));
+ watch(preview,'pointerleave',()=>{previewTimeout=setTimeout(closePreview,200)});
+ watch(preview,'focusin',()=>clearTimeout(previewTimeout));
+ watch(preview,'focusout',closePreview);
+ watch(land,'pointerdown',e=>{
+   const b=nodeAt(e);
+   if(!b||e.button!==0||grab)return;
+   blockClick=null;
+   const p=bodies[Number(b.dataset.node)];
+   grab={p,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:p.x,y:p.y,moved:false};
+   b.setPointerCapture(e.pointerId);
+ });
+ watch(land,'pointermove',e=>{
+   if(!grab||grab.id!==e.pointerId)return;
+   const p=grab.p,dx=e.clientX-grab.startX,dy=e.clientY-grab.startY;
+   if(!grab.moved){
+     if(Math.hypot(dx,dy)<(e.pointerType==='touch'?7:3))return;
+     grab.moved=true;closePreview();highlight(p);p.button.classList.add('is-dragging');
+   }
+   const rect=land.getBoundingClientRect();
+   p.x=bound(grab.x+dx*100/Math.max(1,rect.width));
+   p.y=bound(grab.y+dy*100/Math.max(1,rect.height),7);
+   paint();run();
+ });
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])watch(land,type,endDrag);
+ watch(win,'blur',()=>{endDrag();closePreview()});
+ watch(doc,'visibilitychange',()=>{if(doc.hidden){endDrag();closePreview()}else run()});
+ watch(reduced,'change',run);
  function renderGraph() {
    if(!visible())return;
    const path=active?.path, links=cache.resolvedLinks||{}, files=new Map();
@@ -76,8 +197,8 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
      for(let j=1;j<i;j++)if(links[next[i].path]?.[next[j].path]||links[next[j].path]?.[next[i].path])pairs.push([j,i]);
    }
    const key=JSON.stringify([next.map(f=>f.path),pairs,all.length]);
-   if(graphKey===key&&next.every((f,i)=>nodes[i]===f))return;
-   graphKey=key;nodes=next;closePreview();
+   if(graphKey===key&&next.every((f,i)=>nodes[i]===f)){run();return}
+   endDrag();graphKey=key;nodes=next;closePreview();blockClick=null;
    const main=nodes[0];
    $('.lyc-launch small').textContent=main?'在 Copilot 中讨论「'+(main.basename||main.name)+'」':'打开 Copilot 对话';
    const state=$('.lyc-state');
@@ -90,15 +211,19 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
      const radius=n<9?.69+.19*sin(i*4.4):.33+.62*Math.sqrt((i-1)/(n-1));
      return [50+45*radius*cos(a),49+44*radius*sin(a)];
    });
-   const wires=pairs.map(([a,b])=>'M'+positions[a].join(' ')+'L'+positions[b].join(' ')).join('');
-   land.innerHTML='<svg class="lyc-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="'+wires+'"/></svg>';
-   nodes.forEach((f,i)=>{
+   land.innerHTML='<svg class="lyc-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke"/><path class="lyc-active-edge" vector-effect="non-scaling-stroke"/></svg>';
+   wirePath=$('.lyc-wires path');activePath=$('.lyc-active-edge');
+   bodies=nodes.map((f,i)=>{
      const b=doc.createElement('button');
      b.type='button';b.dataset.node=String(i);b.className='lyc-node'+(i?'':' lyc-core');
-     b.style.left=positions[i][0]+'%';b.style.top=positions[i][1]+'%';
-     b.title=f.path+' · 单击预览，双击打开';b.setAttribute('aria-label',(i?'关联文件 ':'当前文件 ')+f.path);
+     b.setAttribute('aria-label',(i?'关联文件 ':'当前文件 ')+f.path+'，悬停预览，拖动调整，双击或回车打开');
      land.appendChild(b);
+     const [x,y]=positions[i];
+     return {id:i,button:b,x,y,homeX:x,homeY:y,seed:i*2.39996+.42,vx:0,vy:0,degree:0};
    });
+   edges=pairs.map(([i,j])=>{bodies[i].degree++;bodies[j].degree++;return [bodies[i],bodies[j]]});
+   for(const p of bodies)p.k=.021/Math.pow(Math.max(1,p.degree),.68);
+   last=0;settling=0;paint();run();
  }
  function readIndex(){
    days.clear();
@@ -192,8 +317,6 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
      if(month===today.slice(0,7))month=now.slice(0,7);
      today=now;dirty=true;invalidated++;
    }
-   grid.classList.toggle('lyc-animated',!!settings.motion);
-   grid.style.setProperty('--lyc-rotation',120/Math.max(.1,Number(settings.speed)||.6)+'s');
    renderGraph();load();
  }
  function select(name){
@@ -210,6 +333,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
    if(!b||!el.contains(b)||b.disabled)return;
    const {node,day,lyc,category:pick}=b.dataset;
    if(node!==undefined){
+     if(event.detail&&b===blockClick){blockClick=null;return}
      const file=nodes[Number(node)];
      if(!file || event.detail>2)return;
      if(!event.detail||event.detail===2){closePreview();open(file)}
@@ -231,15 +355,13 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
    }
  },{signal:events.signal});
  el.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview()},{signal:events.signal});
- $('.lyc-portal').addEventListener('mouseleave',()=>{previewTimeout=setTimeout(closePreview,750)},{signal:events.signal});
- $('.lyc-portal').addEventListener('mouseenter',()=>clearTimeout(previewTimeout),{signal:events.signal});
  function queueGraph(){clearTimeout(graphTimeout);graphTimeout=setTimeout(renderGraph,280)}
  for(const event of ['create','delete','modify','rename'])listen(vault,event,invalidate);
  listen(cache,'resolved',queueGraph);
  const dateTimer=setInterval(()=>{if(visible()&&today!==dayInShanghai())refresh()},60000);
  function destroy(){
    if(disposed)return;
-   disposed=true;events.abort();clearInterval(dateTimer);
+   disposed=true;events.abort();endDrag();win.cancelAnimationFrame(raf);clearInterval(dateTimer);
    clearTimeout(graphTimeout);clearTimeout(dataTimeout);clearTimeout(previewTimeout);
    for(const off of cleanup)off();
    signal?.removeEventListener('abort',destroy);

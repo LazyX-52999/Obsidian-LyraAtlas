@@ -238,9 +238,9 @@ const markdown=indexed.filter(f=>f.extension.toLowerCase()==='md');
 const compareDaily=(a,b)=>(a.file.path===stats.trackerPath?-1:b.file.path===stats.trackerPath?1:0)
   ||Number(!!a.day)-Number(!!b.day)||b.name.localeCompare(a.name);
 function createRecord(f,g,isNote){
- const id=byId.size,rawName=isNote?f.basename:f.name;
- const n={id,type:isNote?'note':'file',file:f,path:f.path,g,name:rawName,adj:[],phase:rnd()*tau,size:1.2+rnd()*1.35,
-          day:isNote&&g===cal&&/^\d{4}-\d{2}-\d{2}$/.test(rawName)?rawName:null};
+ const id=byId.size;
+ const n={id,type:isNote?'note':'file',file:f,get path(){return f.path},g,get name(){return isNote?f.basename:f.name},adj:[],phase:rnd()*tau,size:1.2+rnd()*1.35,
+          day:isNote&&g===cal&&/^\d{4}-\d{2}-\d{2}$/.test(f.basename)?f.basename:null};
  byPath.set(f.path,n);byId.set(id,n);
  if(isNote){g.notes.push(n);notes.push(n)}else files.push(n);
  return n
@@ -268,9 +268,12 @@ for(const f of indexed)if(!byPath.has(f.path)){
  const a=n.j*2.39996,r=.054+.148*sqrt((n.j%73)/73);
  n.fx=cos(a)*r;n.fy=sin(a)*r*1.49;n.fz=.05*cos(2*a)
 }
+let anchorsDirty=true;
 function reindex(){
+ anchorsDirty=true;
  links.length=0;
- for(const n of byId.values())n.adj.length=0;
+ byPath.clear();
+ for(const n of byId.values()){n.adj.length=0;byPath.set(n.path,n)}
  const pairs=new Set();
  for(const [path,targets] of Object.entries(app.metadataCache.resolvedLinks||{})){
    const a=byPath.get(path);if(!a)continue;
@@ -287,7 +290,7 @@ function reindex(){
  }
  const counts=all('.meta b');
  counts[0].textContent=String(notes.length);counts[1].textContent=String(links.length);
- counts[1].parentElement.title='已解析的文件关联，每对文件仅计一次，含附件。背景细网仅用于导航。'
+ counts[1].parentElement.title='已解析的文件关联，每对文件仅计一次，含附件。背景细网不计入关联。'
 }
 reindex();
 function age(f){
@@ -360,7 +363,7 @@ let view=globalView(),journey=null,settling=null;
 const ease=(a,b,t)=>.5-.5*cos(pi*clamp((t-a)/(b-a),0,1));
 let labelsOn=true;
 const shade=(color,a)=>color+Math.round(255*clamp(a,0,1)).toString(16).padStart(2,'0');
-const coreObj={name:'Lyra · 单击返回全局',type:'home',i:7,color:'#dfedff',x:0,y:0,z:.105};
+const coreObj={i:7,x:0,y:0,z:.105};
 const systems=[coreObj,...groups];
 const colors=['#a8ceff','#b1c5ff','#d0ceff','#b6d0ff','#bed6ff','#c0e5ff','#caccff'];
 const poles=[[-.726,-.071,.066],[-.374,-.51,-.17],[.249,-.539,-.22],[.733,-.24,-.085],[.704,.351,.146],[.026,.552,.174],[-.522,.386,.161]];
@@ -391,7 +394,7 @@ function fillMesh(){
      const nearest=systems.map(g=>({g,d:hypot(x-g.x,(y-g.y)*.69,z-g.z)})).sort((a,b)=>a.d-b.d);
      const parent=nearest[0].g,groupOwner=parent===coreObj?nearest[1].g:parent;
      const n={x,y,z,i:mesh.length,k,t,owner:parent,second:nearest[1].g,w:nearest[1].d/(nearest[0].d+nearest[1].d),g:groupOwner,
-       name:groupOwner.name+' · 背景网点',type:'mesh',color:'#b1caff',adj:[],size:.42+pow(rnd(),3)*.97,seed:rnd(),phase:rnd()*tau};
+       type:'mesh',color:'#b1caff',adj:[],size:.42+pow(rnd(),3)*.97,seed:rnd(),phase:rnd()*tau};
      mesh.push(n);group.push(n)
    }
    ribbons.push(group)
@@ -495,14 +498,38 @@ function resize(){
  for(const g of anchors)g.measure=null;
  background();dock();dirty=true;
 }
-const anchors=[...groups,nowNote].filter(Boolean);
-for(const g of anchors){
- const el=document.createElement('button');el.className='world-label'+(g===nowNote?' today':'');el.style.setProperty('--accent',g===nowNote?'#8ff8ff':g.color);
- el.innerHTML='<span class="pip"></span>'+(g===nowNote?'今日日记':g.name+' <span class="num">'+g.notes.length+'</span>');
- if(g===nowNote)el.dataset.note=g.id;else el.dataset.group=g.i;
- labels.appendChild(el);g.el=el;el.hidden=true;
+// Folder guides only frame the camera. Every named or pickable dot owns a
+// TFile. At a distance, label one well-linked note in each cluster. Keep
+// today's actual filename and one entry to the folded calendar visible.
+let anchors=[],calendarEntry=null,points=[],centre,pose,textHits=[],flow=0;
+function labelAnchors(){
+ anchorsDirty=false;
+ const next=[];
+ for(const g of groups){
+   let winner=null,rank=-1;
+   for(const n of g.notes){
+     if(n===nowNote)continue;
+     const value=n.adj.reduce((sum,v)=>sum+(v.type==='note'?1:.15),0);
+     if(value>rank){rank=value;winner=n}
+   }
+   if(g===cal)winner=calendarEntry=tracker||g.notes.find(n=>n!==nowNote)||null;
+   if(winner)next.push(winner);
+ }
+ if(nowNote&&!next.includes(nowNote))next.push(nowNote);
+ for(const n of anchors)if(!next.includes(n)){
+   n.el.remove();n.el=null;n.measure=null
+ }
+ anchors=next;
+ for(const n of anchors){
+   if(!n.el){
+     const el=document.createElement('button');
+     el.className='world-label'+(n===nowNote?' today':'');
+     el.style.setProperty('--accent',n===nowNote?'#8ff8ff':n.color);
+     el.dataset.note=n.id;el.hidden=true;labels.appendChild(el);n.el=el
+   }
+   if(n.el.textContent!==n.name){n.el.textContent=n.name;n.measure=null}
+ }
 }
-let points=[],hubs=[],centre,coreR,pose,textHits=[];
 // A virtual viewfinder keeps the main subjects in the shot. Its guides do
 // not follow the pointer, so dragging one point never moves the camera.
 const guides=[...groups,{x:cal.x-.154,y:cal.y+.206,z:cal.z+.03}];
@@ -550,44 +577,58 @@ function calendarPosition(n,q,u){
          z:q.z+mix(n===nowNote?.03:0,!n.day?0:.065*cos(a*2),u)}
 }
 const vec=()=>({x:0,y:0,z:0}),axes=['x','y','z'];
-const bodies=[...systems,...notes,...files,...mesh];
+const bodies=[...notes,...files];
 for(const o of bodies){
- o.shift=vec();o.bend=vec();o.velocity=vec();o.force=0;o.fixedPhase=null;
+ o.shift=vec();o.bend=vec();o.velocity=vec();o.force=0
 }
+let impulse=null;
+let restoring=false;
 function restoreLayout(){
+ restoring=true;
+ impulse=null;
  for(const o of bodies){
-    if(o.pos&&!reduce)for(const k of axes)o.bend[k]+=o.shift[k];
-    o.velocity=vec();o.shift=vec();o.force=0;o.fixedPhase=null;
+    for(const k of axes)o.bend[k]=reduce?0:o.bend[k]+o.shift[k];
+    o.velocity=vec();o.shift=vec();o.force=0;
  }
  drag=null;pointers.clear();previousTap=null;resetView();pauseUntil=performance.now()+900;notify('已还原图谱布局')
 }
 function layout(){
+ if(anchorsDirty)labelAnchors();
  shot=flight(intro,travel);
  const a=cam.yaw+shot.yaw,b=cam.pitch+shot.pitch,r=cam.roll+shot.roll;
  pose={ca:cos(a),sa:sin(a),cp:cos(b),sp:sin(b),cr:cos(r),sr:sin(r)};
  const packet=(o,x,y,z)=>{
-   const v=o.shift,s=o.bend;
-   o.pos={x:x+v.x+s.x,y:y+v.y+s.y,z:z+v.z+s.z};
+   if(o.file){
+     // Independent three-dimensional sway. Keep projection stable while
+     // dragging, hovering or flying to the precise location of a note.
+     const u=flow*(.52+.21*cos(o.phase*4.7)),v=o.phase;
+     const size=(o.type==='file'?.008:o.day?.009:.019)*(1-.56*view.detail);
+     x+=size*(sin(u*1.17+v)+.48*cos(u*.53+v*4));
+     y+=size*(1.52*cos(u*.94+v*3)+.55*sin(u*1.25-v));
+     z+=size*1.18*sin(u*.83+v*5.2);
+     o.rest={x,y,z};
+     const a=o.shift,b=o.bend;
+     o.pos={x:x+a.x+b.x,y:y+a.y+b.y,z:z+a.z+b.z}
+   }else o.pos={x,y,z};
    const p=o.pos,q=o.p=project(p.x,p.y,p.z);
    q.reveal=intro>=1?1:ramp(o.born,o.born+.174,intro);
    return q
  };
  const t=phase;
  centre=packet(coreObj,.029*sin(t*.39)+.011*sin(t*.82+1),.041*sin(t*.54+.34),.105+.046*sin(.32*t));
- coreR=mobile?13:10;
- points=[];hubs=[];const spread=view.spread;
+ points=[];const spread=view.spread;
  for(let g of groups){
    const wave=phase*.31+g.i*2.17;
-   packet(g,g.x+.011*sin(wave),g.y+.019*cos(wave),g.z+.017*sin(wave*.85));hubs.push(g);
+   packet(g,g.x+.011*sin(wave),g.y+.019*cos(wave),g.z+.017*sin(wave*.85));
    const q=g.pos;
    for(let n of g.notes){
      if(g===cal){
-       if(spread<=0&&n!==nowNote&&n!==journey?.note&&n!==view.note)continue;
+       if(spread<=0&&n!==calendarEntry&&n!==nowNote&&n!==journey?.note&&n!==view.note)continue;
        const v=calendarPosition(n,q,spread);
        const p=packet(n,v.x,v.y,v.z);
-       if(n!==nowNote)p.reveal*=ease(n===journey?.note ? .015 : .15+(n.j%9)*.028,.99,spread)
+       if(n!==nowNote&&n!==calendarEntry)p.reveal*=ease(n===journey?.note ? .015 : .15+(n.j%9)*.028,.99,spread)
      }else{
-       const angle=.126*sin(.155*(n.fixedPhase??phase)+.51*g.i),c=cos(angle),s=sin(angle);
+       const angle=.126*sin(.155*phase+.51*g.i),c=cos(angle),s=sin(angle);
        packet(n,q.x+n.dx*c+n.dz*s,q.y+n.dy,q.z+n.dz*c-n.dx*s)
      }
      points.push(n)
@@ -595,7 +636,9 @@ function layout(){
  }
  if(attachments||view.note?.type==='file'||journey?.note?.type==='file')for(let n of files){
    if(!attachments&&n!==view.note&&n!==journey?.note)continue;
-   const p=packet(n,n.parent.pos.x+n.fx,n.parent.pos.y+n.fy,n.parent.pos.z+n.fz);
+   // Attached files have independent inertia, not a second copy of the parent's displacement.
+   const origin=n.parent.rest||n.parent.pos;
+   const p=packet(n,origin.x+n.fx,origin.y+n.fy,origin.z+n.fz);
    if(!attachments)p.reveal*=n===view.note?ease(0,.42,view.focus):0;
    points.push(n)
  }
@@ -612,19 +655,18 @@ function writeLabels(){
  const {zone:sector,note:selected,detail,focus}=view;
  const boxes=[],isNear=detail>.72,edge=mobile?5:55;
  for(const g of anchors){
-   const start=g===nowNote?.845:.699+.018*((g.i+4)%7);
-   const here=g===sector||(g===nowNote&&sector===cal);
-   const strength=here?1-ease(.05,.68,focus):1-ease(.015,.7,detail);
-   const el=g.el,p=g.p,vis=labelsOn&&intro>start&&p.x>=0&&p.x<=W&&p.y>=0&&p.y<=H&&strength>.005;
+   const start=g===nowNote?.845:.699+.018*((g.g.i+4)%7);
+   const strength=1-ease(.015,.72,detail);
+   const el=g.el,p=g.p,vis=labelsOn&&intro>start&&p.reveal>.65&&p.x>=0&&p.x<=W&&p.y>=0&&p.y<=H&&strength>.005;
    if(!vis){el.hidden=true;continue}
    el.hidden=false;
    const [w,h]=g.measure||(g.measure=[el.offsetWidth,el.offsetHeight]);
-   const upper=g!==nowNote&&(g.y<0||g===cal);
+   const upper=g!==nowNote&&(g.g.y<0||g.g===cal);
    const rise=g===nowNote?11:mix(mobile?19:23,14,detail);
    const lo=44,hi=H-(mobile?61:38)-h;
    const edgeDist=upper?p.y-lo-h:hi-p.y;
    const push=1-ramp(9,31,edgeDist);
-   const side=g===nowNote||g.x<0?-1:1;
+   const side=g===nowNote||g.g.x<0?-1:1;
    const gx=clamp(p.x-w*.5+side*(w*.5+12)*push,edge,W-edge-w);
    const gy=clamp(upper?p.y-h-rise:p.y+rise,lo,hi);
    const places=[[gx,gy],[p.x-w/2,upper?p.y+14:p.y-14-h],[p.x+12,p.y-h*.5],[p.x-12-w,p.y-h*.5],[p.x-w/2,p.y-13-h],[p.x-w/2,p.y+13]];
@@ -636,16 +678,19 @@ function writeLabels(){
    const [x,y]=spot;
    const fade=ramp(start,start+.145,intro)*ramp(0,23,Math.min(p.x,W-p.x,p.y,H-p.y));
    el.style.transform='translate('+x.toFixed(2)+'px,'+(y+9*(1-fade)).toFixed(2)+'px)';el.style.opacity=String(fade*strength);
-   el.classList.toggle('picked',g===hover||g===drag?.target||journey?.zone===g&&journey.u>.13);
+   el.classList.toggle('picked',g===hover||g===drag?.target||journey?.note===g&&journey.u>.13);
    if(strength>.22){boxes.push({x,y,w,h});textHits.push({x,y,w,h,n:g})}
  }
- if(!sector||!labelsOn||!isNear&&focus<.08)return;
- const list=selected?[selected,...selected.adj.filter(n=>n.g===sector&&n.p&&onStage(n.p,0)).slice(0,6)]:(sector===cal?[...cal.notes.slice(0,19),...cal.notes.slice(19).filter(n=>n.name.endsWith('-01'))]:sector.notes).filter(n=>n!==nowNote&&n.p&&onStage(n.p,0));
+ const zoomed=!sector&&detail<.01&&cam.scale>1.38;
+ if(!labelsOn||!zoomed&&(!sector||!isNear&&focus<.08))return;
+ const available=n=>n.p&&n.p.reveal>.35&&onStage(n.p,0);
+ const list=selected?[selected,...selected.adj.filter(n=>points.includes(n)&&available(n)).slice(0,8)]:
+   points.filter(n=>available(n)&&(zoomed?!n.el:n.g===sector));
  ctx.font='12px "Segoe UI","Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
  for(const n of list){
-   const strength=selected?selected===n?ease(.15,.65,focus):ease(.72,1,focus):ease(.76,1,detail);
+   const strength=zoomed?ease(1.38,2.3,cam.scale):selected?selected===n?ease(.15,.65,focus):ease(.72,1,focus):ease(.76,1,detail);
    if(strength<.01)continue;
-   const text=n===tracker?'Tracker':sector===cal&&n.day&&n!==selected?n.name.slice(5):n.name,pt=n.p,w=ctx.measureText(text).width+13,h=20,x=pt.x-w/2,y=pt.y+(selected===n?21:9);
+   const text=n.name,pt=n.p,w=ctx.measureText(text).width+13,h=20,x=pt.x-w/2,y=pt.y+(selected===n?21:9);
    if(x<edge||x+w>W-edge||y<38||y>H-(mobile?78:45)||boxes.some(b=>x+w>b.x&&x<b.x+b.w&&y+h>b.y&&y<b.y+b.h))continue;
    ctx.globalAlpha=strength;
    boxes.push({x,y,w,h});textHits.push({x,y,w,h,n});ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='#040a1f';ctx.strokeText(text,pt.x,y+9);ctx.fillStyle=n===hover||n===selected?'#9eefff':'#deefff';ctx.fillText(text,pt.x,y+9);ctx.globalAlpha=1
@@ -772,10 +817,10 @@ function fabric(exposure,focus){
  for(const m of mesh){
    const p=m.p;if(p.reveal<.004||!onStage(p))continue;
    const amp=.84+.16*cos(m.phase+phase*.56),near=clamp(.86+p.z*.56,.48,1.22);
-   const active=m===focus;
+   
    const light=(m.seed>.888?.37+(m.seed-.888)*4.7:.015)+p.luminance*(m.seed>.64?.57:.061);
    const size=clamp(m.size*sqrt(p.sz)*near+(m.seed>.935?.54:0),.46,1.79+1.8*shot.close);
-   lightPoint(p,active?2.1:size*(1+.24*p.luminance),active?.85:light,m.seed>.865?'#d7e5ff':'#93b4ff',active?.98:base*amp*near*(.55+.38*m.seed+.34*p.luminance)*p.reveal)
+   lightPoint(p,Math.min(1.15,size),light*.45,'#93b4ff',base*amp*near*(.38+.22*m.seed+.22*p.luminance)*p.reveal)
  }
 }
 // Follow the same quadratic arcs used for the links. The moving highlight
@@ -822,7 +867,7 @@ function paint(){
  ctx=mainContext;ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
  const {zone:sector,note:selected,detail,focus:weight}=view;
  const fade=.7+.30*ramp(.04,.5,intro),exposure=1,zoom=clamp((cam.scale-1)/1.12,0,1);
- const focus=(drag?.moved&&drag.target)||hover,local=focus?.type==='mesh'?null:(focus||selected);
+ const focus=(drag?.moved&&drag.target)||hover,local=focus||selected;
  const emphasis=focus&&local?1:weight;
  const dense=local?.adj?.length>26&&view.spread>.03;
  const denseWeight=dense?view.spread*emphasis:0;
@@ -830,30 +875,23 @@ function paint(){
  const active=new Set(points);
  environment(fade*mix(1,.51,detail));
  fabric(exposure*mix(1-.53*zoom,.19,detail)*mix(1,.34,weight),focus);
- for(const g of hubs){
-   let lit=local===g||local===coreObj;
-   linkPath(centre,g.p,exposure*(lit?.57:mix(mix(.17,.071,detail),.048,emphasis)),lit);
-   linkPath(g.p,groups[(g.i+1)%groups.length].p,exposure*mix(.085,.02,emphasis)*(1-detail),false)
- }
+
  for(const {a,b} of links){
    if(!active.has(a)||!active.has(b))continue;
    const lit=local===a||local===b,same=a.g===b.g;
    const start=same?mix(.23,.46,zoom):.083;
    const near=sector!==a.g?mix(start,.04,detail):start;
    const quiet=dense&&lit&&!neighbours.has(local===a?b:a);
-   const alpha=mix(near,lit?.8:.078,emphasis)*(lit?1:mix(1,.54,view.spread))*mix(1,quiet?.109:.62,lit?denseWeight:0);
+   const alpha=mix(near,lit?.8:.035,emphasis)*(lit?1:mix(1,.54,view.spread))*mix(1,quiet?.109:.62,lit?denseWeight:0);
    linkPath(a.p,b.p,alpha*exposure,lit&&emphasis>.57&&!quiet,'#779ed3',a===local?denseWeight*13:0,b===local?denseWeight*13:0)
  }
- for(const n of points){
-   const parent=n.type==='file'?n.parent:n.g,lit=local===n||local===parent;
-   const regular=n.g===cal&&n!==nowNote?0:mix(.195,sector!==n.g?.05:.195,detail);
-   if(regular||lit)linkPath(n.p,parent.p,mix(regular,lit?.57:.053,emphasis)*exposure,lit&&emphasis>.57)
- }
+
  for(const n of points){
    const p=n.p;if(!onStage(p))continue;
    const lit=n===local||n===selected,related=local&&(local===n.g||local.adj?.includes(n));
-   const r=clamp((.63+n.size*.51)*pow(p.sz,.6)*(n===nowNote?1.66:1)*(mobile?mix(.89,1,detail):1),1.05,4.7);
-   const baseLight=.22+.67*pow(n.size/2.92,2)+.056*cos(n.phase+phase*.7);
+   const prominent=!!n.el;
+   const r=clamp((.88+n.size*.55)*pow(p.sz,.6)*(prominent?1.64:1)*(mobile?mix(.89,1,detail):1),1.38,4.7);
+   const baseLight=prominent?.94:.35+.58*pow(n.size/2.92,2)+.056*cos(n.phase+phase*.7);
    const quiet=dense&&related&&!neighbours.has(n);
    const light=mix(baseLight,lit?1:related?(quiet?.36:.94):baseLight,emphasis);
    const normal=clamp(.77+p.z*.36,.43,.98),near=mix(normal,n.g===sector?normal:.27,detail);
@@ -862,14 +900,7 @@ function paint(){
    lightPoint(p,r*(lit?1+.42*emphasis:1),light,lit&&emphasis>.6?'#ffffff':tone,alpha);
    if(lit)ellipse(p.x,p.y,10.5,10.5,0,shade('#badcff',.78*emphasis),.93)
  }
- for(const g of systems){
-   const p=g.p;if(!onStage(p,38))continue;
-   const main=g===coreObj,lit=g===local,dim=lit?0:Math.max(sector!==g?detail:0,local&&local.g!==g?emphasis:0);
-   const alpha=(main?fade:exposure)*p.reveal*mix(.98,.3,dim),r=(main?4.38:3.35)*clamp(sqrt(p.sz),.76,1.36);
-   glow(p.x,p.y,main?54:35,main?'#afcaff':'#88a6e8',alpha*(main?.32:.18));
-   lightPoint(p,r*(lit?1.27:1),.94+.06*sin(phase*.93+g.i),'#edf5ff',alpha);
-   if(lit)ellipse(p.x,p.y,r+6,r+6,0,'#bfddffb9',.91)
- }
+
  drawTrace();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=ramp(.76,.946,intro);
  ctx.fillStyle='#071326ec';ctx.fillRect(0,-padTop,W,padTop);ctx.fillRect(0,H,W,padBottom);
  ctx.fillStyle=topShade;ctx.fillRect(0,0,W,61);
@@ -990,8 +1021,8 @@ function blendCamera(a,b,t){
 }
 function tripTarget(n){
  if(n.g!==cal&&n.type!=='file')return n.pos;
- const v=n.type==='file'?{x:n.parent.pos.x+n.fx,y:n.parent.pos.y+n.fy,z:n.parent.pos.z+n.fz}:
-                         calendarPosition(n,cal.pos,1);
+ const base=n.parent?.rest||n.parent?.pos;
+ const v=n.type==='file'?{x:base.x+n.fx,y:base.y+n.fy,z:base.z+n.fz}:calendarPosition(n,cal.pos,1);
  for(const axis of axes)v[axis]+=n.shift[axis]+n.bend[axis];
  return v
 }
@@ -1103,7 +1134,7 @@ function resetView(restart=false){
  previousTap=null;
  if(!restart){navigate(null,null,false,true);return}
  leave();closeSearch();clearTip();sector=null;selected=null;journey=null;settling=null;view=globalView();noteIndicator(null);controls();
- intro=0;elapsed=0;travel=0;phase=0;velocity=0;skyAngle=0;pauseUntil=0;lastTime=0;
+ intro=0;elapsed=0;travel=0;phase=0;flow=0;velocity=0;skyAngle=0;pauseUntil=0;lastTime=0;
  cam=neutral();goal=neutral();chromeAt(0);paint()
 }
 function chooseGroup(g){
@@ -1191,32 +1222,27 @@ let pointers=new Map(),drag=null,previousTap=null,visible=true;
 function local(e){const box=map.getBoundingClientRect();return {x:e.clientX-box.left,y:e.clientY-box.top}}
 function hit(p){
  if(!centre)return null;
- const label=textHits.find(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h);
- if(label)return label.n;
+
  const touch=mobile?14:9;
  let item=null,limit=Infinity;
- for(let n of [...points,...hubs,coreObj]){
+ for(const n of points){
   if(n.p.reveal<.3)continue;
-  const d=dist(p,n.p),radius=n.type==='group'?touch+3:n===coreObj?coreR+3:touch+Math.min(3,n.p.sz);
+  const d=dist(p,n.p),radius=touch+Math.min(3,n.p.sz);
   if(d>radius)continue;
   let score=d-.2*n.p.z+(n===selected?-.45:0);
   if(score<limit){item=n;limit=score}
  }
- if(!sector&&limit>3){
-   for(const n of mesh){
-     const d=dist(p,n.p);
-     if(d<(mobile?3.4:2.7)&&d<limit){item=n;limit=d}
-   }
- }
- return item
+ if(limit<=5)return item;
+ const label=textHits.find(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h);
+ return label?.n||item
 }
 function inspect(p){
  if(intro<1||journey)return;
  const n=hit(p);if(!n){if(hover)clearTip();return}
- if(n.type==='mesh'){if(hover)clearTip();return}
+
  hover=n;pauseUntil=performance.now()+800;dirty=true;
  canvas.style.cursor='grab';bubble.hidden=false;
- bubble.textContent=n.type==='group'?n.name+' · '+n.notes.length+' 篇':n.type==='home'?n.name:n.g.name+'  /  '+n.name;
+ bubble.textContent=n.name;
  bubble.style.left=clamp(p.x+12,6,W-bubble.offsetWidth-8)+'px';bubble.style.top=clamp(p.y-37,4,H-40)+'px'
 }
 function tap(n,p){
@@ -1225,81 +1251,108 @@ function tap(n,p){
    openNote(previousTap.n);previousTap=null;return
  }
  previousTap={n,p,time:now};
- if(n===coreObj){resetView();return}
- if(n?.type==='mesh'){chooseGroup(n.g);return}
- if(n?.type==='group'){chooseGroup(n);return}
+
  if(n){chooseNote(n);return}
  if(panelMode||selected||sector)back()
 }
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-function setNeighbours(o){
- for(const v of bodies)v.force=0;
- if(o.type==='mesh'){
-   for(const n of o.adj){n.force=.31;for(const v of n.adj)if(v!==o&&!v.force)v.force=.09}
- }else if(o===coreObj){
-    groups.forEach(g=>g.force=.18+.046*cos(g.i*2.3));
- }else if(o.type==='group'){
-    coreObj.force=.245;
-    for(let g of groups)if(g!==o){
-       const d=abs(g.i-o.i);
-       g.force=d===1||d===6?.15:.039
-    }
-    for(let n of o.notes)n.force=-.04-.076*(n.j%8)/7;
- }else{
-    for(const v of o.adj){
-       v.force=v.g===o.g?.21+.085*sin(v.j*1.52):.094;
-       for(const q of v.adj)if(q!==o&&q.g===o.g&&!q.force)q.force=.054
-    }
-    if(o.type==='file')o.parent.force=0;
+// A pointer moves in the camera plane at the grabbed point's depth. Use
+// the same inverse projection for short-range, pixel-sized repulsion.
+function planeOffset(x,y,depth){
+ const {ca,sa,cp,sp,cr,sr}=pose;
+ const dx=x/(base.sx*depth),dy=y/(base.sy*depth);
+ const a=cr*dx+sr*dy,b=cr*dy-sr*dx;
+ return {x:ca*a+sa*sp*b,y:cp*b,z:sa*a-ca*sp*b}
+}
+function setNeighbours(source){
+ const active=new Set(points);
+ for(const n of bodies)n.force=0;
+ // Propagate only over real edges. Skip hidden days and attachments.
+ for(const n of source.adj)if(active.has(n)){
+   const degree=n.adj.reduce((sum,q)=>sum+Number(active.has(q)),0);
+   n.force=.19+.67/Math.sqrt(Math.max(1,degree))
  }
- o.force=0;
+ for(const n of source.adj)if(n.force)for(const q of n.adj){
+   if(q!==source&&active.has(q)&&!q.force)q.force=.085+.09/(1+.29*q.adj.length)
+ }
+ impulse=source
 }
 function relax(dt){
- const moving=drag?.moved&&drag.target,delta=moving?drag.delta:null;
+ const held=drag?.moved&&drag.target;
  let changed=false;
+ if(!impulse&&!restoring)return;
+ const radius=mobile?58:109;
+ const steps=Math.ceil(dt/10)||1,h=dt*.001/steps;
+ const source=impulse,origin=source?.bend;
+ const active=held?new Set(points):null;
  for(const o of bodies){
-   if(o===moving)continue;
-   for(const k of axes){
-     const goal=delta?delta[k]*o.force:0,d=o.bend[k]-goal,v=o.velocity[k];
-     if(abs(d)<.000025&&abs(v)<.00018){
-       if(o.bend[k]!==goal)changed=true;
-       o.bend[k]=goal;o.velocity[k]=0;continue
+   if(o===held)continue;
+   // A nearby unrelated file slides out of the way instead of following
+   // the same cursor vector as a linked one. Distant files stay at rest.
+   let repel;
+   if(held&&!o.force&&o.p&&o.p.reveal>.3&&active.has(o)){
+     const dx=o.p.x-held.p.x,dy=o.p.y-held.p.y,d=hypot(dx,dy);
+     if(d<radius){
+       const q=(mobile?24:48)*(1-d/radius)**2/Math.max(1,d);
+       repel=planeOffset(dx*q,dy*q,o.p.sz)
      }
-     if(reduce){o.bend[k]=goal;o.velocity[k]=0;changed=true;continue}
-     const omega=12+(o.i??o.j??1)%4*1.42,t=dt*.001,q=Math.exp(-omega*t),s=v+omega*d;
-     o.bend[k]=goal+(d+s*t)*q;o.velocity[k]=(v-omega*s*t)*q;changed=true
+   }
+   const frequency=(o===source?7.5:o.force>.3?15:o.force?10:14)+1.3*sin(o.phase);
+   const stiffness=frequency*frequency,damping=frequency*(o===source?1.29:1.49);
+   for(const k of axes){
+     const target=repel?repel[k]:o.force&&origin?o.force*origin[k]:0;
+     let b=o.bend[k],v=o.velocity[k];
+     if(reduce||abs(target-b)<.000019&&abs(v)<.00015){
+       if(b!==target)changed=true;
+       o.bend[k]=target;o.velocity[k]=0;continue
+     }
+     for(let i=0;i<steps;i++){
+       v+=((target-b)*stiffness-v*damping)*h;
+       b+=v*h
+     }
+     o.bend[k]=b;o.velocity[k]=v;changed=true
    }
  }
- if(changed)dirty=true
+ if(changed)dirty=true;
+ else if(!held){impulse=null;restoring=false}
 }
 function startPull(op){
- const n=op.target;previousTap=null;
- Object.assign(goal,cam);
- for(const k of axes){n.shift[k]+=n.bend[k];n.bend[k]=0;n.velocity[k]=0}
- op.before={...n.shift};op.start={...n.pos};op.delta=vec();op.grip={...n.p};op.depth=n.p.sz;
- if(n.type==='note'&&n.fixedPhase===null)n.fixedPhase=phase;
- setNeighbours(n);
+ const n=op.target;previousTap=null;Object.assign(goal,cam);
+ op.before={...n.bend};op.grip={...n.p};op.depth=n.p.sz;
+ op.direction=vec();op.time=performance.now();n.velocity=vec();
+ setNeighbours(n)
 }
 function pull(op,p){
- const n=op.target,{ca,sa,cp,sp,cr,sr}=pose;
+ const n=op.target;
  const x=clamp(op.grip.x+p.x-op.p.x,8,W-8),y=clamp(op.grip.y+p.y-op.p.y,8,H-8);
- const dx=(x-op.grip.x)/(base.sx*op.depth),dy=(y-op.grip.y)/(base.sy*op.depth);
- const a=cr*dx+sr*dy,b=cr*dy-sr*dx;
- const delta={x:ca*a+sa*sp*b,y:cp*b,z:sa*a-ca*sp*b};
- const newLength=hypot(...axes.map(k=>op.start[k]+delta[k]));
- const cap=newLength>2?2/newLength:1;
+ const delta=planeOffset(x-op.grip.x,y-op.grip.y,op.depth);
+ const now=performance.now(),dt=clamp((now-op.time)*.001,.012,.1);
  for(const k of axes){
-   op.delta[k]=(op.start[k]+delta[k])*cap-op.start[k];
-   n.shift[k]=op.before[k]+op.delta[k]
+   const next=op.before[k]+delta[k],speed=clamp((next-n.bend[k])/dt,-.8,.8);
+   op.direction[k]=mix(op.direction[k],speed,.43);n.bend[k]=next
  }
- dirty=true
+ op.time=now;dirty=true
 }
 function endPull(abort=false){
- if(drag?.moved&&drag.target&&drag.before){
-   if(abort)Object.assign(drag.target.shift,drag.before);
-   previousTap=null;dirty=true;pauseUntil=performance.now()+2100;
-   if(!abort)notify(drag.target.name+' 已移动')
+ if(!drag?.moved||!drag.target||!drag.before)return;
+ const n=drag.target;
+ if(abort){
+   Object.assign(n.bend,drag.before);impulse=null;restoring=true
+ }else{
+   // Let the rest arrangement yield a little. Keep screen positions
+   // continuous on release, then allow every file to settle with inertia.
+   const retained=reduce?1:.52,carry=performance.now()-drag.time<100;
+   for(const k of axes){
+     const stay=retained*n.bend[k];
+     for(const q of points)if(q===n||q.force){
+       const delta=q===n?stay:q.force*stay;
+       q.shift[k]+=delta;q.bend[k]-=delta
+     }
+     n.velocity[k]=!reduce&&carry?drag.direction[k]:0
+   }
+   notify(n.name+' 已移动')
  }
+ previousTap=null;dirty=true;pauseUntil=performance.now()+1250
 }
 function stopGesture(){
  endPull(true);pointers.clear();drag=null;previousTap=null;clearTip()
@@ -1363,6 +1416,11 @@ function step(now){
  if(journey){
    moveTrip(elapsedMs);
    paint();dirty=false;return
+ }
+ // File motion has its own clock even while the global camera is
+ // stationary in a cluster. Freeze it during targeting and point drags.
+ if(play&&!drag&&!hover&&results.hidden){
+   flow+=dt*.001*tuning.motion;dirty=true
  }
  if(intro<1){
     elapsed+=elapsedMs*.001;intro=clamp(elapsed/INTRO_SECONDS,0,1);dirty=true;

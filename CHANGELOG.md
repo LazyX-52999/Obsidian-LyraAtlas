@@ -2,6 +2,11 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.1.1 · Lyra Atlas
+
+- The community directory and plugin settings now use **Lyra Atlas**. The desktop interface, plugin ID and installation folder stay the same.
+- 为避免与社区中的同名插件混淆，插件清单改用 Lyra Atlas。界面保留 Lyra 字标。此版本的主程序与 2.1.0 完全一致。
+
 ## 2.1.0 · Lyra
 
 - 工作台改为一次显示一个编辑标签组。左侧 **…** 菜单可切换到其他标签组，访问原生功能区操作和设置。移除简洁与多窗格布局之间的切换开关，原有分栏仍保留在 Obsidian 中。

@@ -1,4 +1,4 @@
-# Lyra
+# Lyra Atlas
 
 Find a note on a 3D map, open it in Obsidian’s native editor, and keep its linked files, your calendar and a year of activity in view.
 
@@ -10,7 +10,7 @@ Find a note on a 3D map, open it in Obsidian’s native editor, and keep its lin
 
 1. Download `main.js` and `manifest.json` from the **same** [GitHub release](https://github.com/LazyX-52999/lyra/releases/latest).
 2. Put both files directly in `<vault>/.obsidian/plugins/lazyx-nexus/`. Use your vault’s configuration folder if you renamed `.obsidian`. Keep the folder name `lazyx-nexus`, the plugin ID inherited from NEXUS. Styles are included in `main.js`.
-3. Restart Obsidian and enable **Lyra** under **Settings → Community plugins**. If upgrading, replace just the two files and keep your existing `data.json`.
+3. Restart Obsidian and enable **Lyra Atlas** under **Settings → Community plugins**. If upgrading, replace just the two files and keep your existing `data.json`.
 4. In the graph, press `/` and search for a filename. Click a result to follow the camera to the note and preview it. Double-click a node or press `Enter` on a selected note to open a new tab.
 
 | Control | What it does |
@@ -21,7 +21,7 @@ Find a note on a 3D map, open it in Obsidian’s native editor, and keep its lin
 | 日历 · Calendar | **Clicking an empty date creates a daily note immediately.** Check the daily folder and template before clicking. |
 | Tracker | Scroll through the year. The arrow buttons change years. Clicking a cell only opens an existing note. |
 
-The graph and workspace can be used without any other community plugin. Under **Settings → Lyra**, switch off **工作台美化** to keep the graph with your usual workspace, or **启动时显示知识图谱** to skip the graph at startup.
+The graph and workspace can be used without any other community plugin. Under **Settings → Lyra Atlas**, switch off **工作台美化** to keep the graph with your usual workspace, or **启动时显示知识图谱** to skip the graph at startup.
 
 ### Daily notes and privacy
 
@@ -32,7 +32,9 @@ The graph and workspace can be used without any other community plugin. Under **
 
 ## 中文指南
 
-从[同一版本的发布页](https://github.com/LazyX-52999/lyra/releases/latest)下载 `main.js` 和 `manifest.json`，放入仓库的 `.obsidian/plugins/lazyx-nexus/`。插件沿用 NEXUS 的 ID，目录名保留 `lazyx-nexus`。重启 Obsidian，在“设置 → 第三方插件”启用 Lyra。升级时保留已有的 `data.json`，只替换这两个文件。
+从 2.1.1 起，插件列表中的名称为 **Lyra Atlas**，工作台内仍显示 Lyra。请核对作者 LazyX 和插件 ID `lazyx-nexus`。
+
+从[同一版本的发布页](https://github.com/LazyX-52999/lyra/releases/latest)下载 `main.js` 和 `manifest.json`，放入仓库的 `.obsidian/plugins/lazyx-nexus/`。插件沿用 NEXUS 的 ID，目录名保留 `lazyx-nexus`。重启 Obsidian，在“设置 → 第三方插件”启用 Lyra Atlas。升级时保留已有的 `data.json`，只替换这两个文件。
 
 Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与模板，不上传仓库数据或使用统计。更改外观设置时会保存偏好。只有主动点击月历中的空白日期才会创建日记，Lyra 不改写已有笔记。其他插件的联网、同步及脚本行为由各自的设置决定。
 
@@ -48,7 +50,7 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 - **切换标签组**　简洁工作台一次展示一个编辑标签组。点击左侧底部的 **…** 可找回其他组中的标签、原生功能区操作及 Obsidian 设置。关闭“工作台美化”即可恢复原来的分栏显示。
 - **查看相邻笔记**　局部图谱展示当前文件和最多 36 个直接关联的文件。悬停可查看文件名，底部显示仓库内路径，便于区分同名文件。双击节点或点击底部信息栏打开文件。
-- **专心输入**　点击“专注”收起辅助面板。可在“设置 → Lyra”调整字号、强调色、面板透明度、背景亮度及动效，也可以开启“输入时减弱星网”。
+- **专心输入**　点击“专注”收起辅助面板。可在“设置 → Lyra Atlas”调整字号、强调色、面板透明度、背景亮度及动效，也可以开启“输入时减弱星网”。
 - **可选入口**　内置月历和热力图可独立使用。跳转到 Calendar 或 Copilot 需要对应插件已启用并有可用窗格。存在 `Calendar/Tracker.md` 时，Tracker 标题栏会提供打开原笔记的入口。
 
 ### 配置日历

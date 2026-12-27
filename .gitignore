@@ -1,0 +1,8 @@
+.obsidian/
+node_modules/
+data.json
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db

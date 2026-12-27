@@ -1,0 +1,9 @@
+{
+  "id": "lazyx-nexus",
+  "name": "NEXUS",
+  "version": "1.0.0",
+  "minAppVersion": "1.8.7",
+  "description": "三维知识图谱首页、渐进定位与 Tracker 概览。仅在本机读取仓库。",
+  "author": "LazyX",
+  "isDesktopOnly": true
+}

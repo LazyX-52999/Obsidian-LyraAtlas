@@ -1,9 +1,9 @@
-/* Lyra 2.0.1 — native panes, including Minimal's labelled navigation.
+/* Native navigation and Bases, including Minimal's labelled navigation.
    Set the resolved tokens on the actual controls. Minimal also derives
    several of them at body level, above the workbench's colour scope. */
 @media screen {
-  body.lyra-on .horizontal-main-container :is(.workspace-ribbon.mod-left,.workspace-split.mod-left-split,.workspace-split.mod-right-split),
-  body.lyra-on .workspace .workspace-leaf-content:is([data-type=search],[data-type=backlink],[data-type=outgoing-link],[data-type=file-explorer],[data-type=bookmarks],[data-type=outline],[data-type=tag],[data-type=git-view]) {
+  body.lyra-on .horizontal-main-container :is(.workspace-split.mod-left-split,.workspace-split.mod-right-split),
+  body.lyra-on .workspace .workspace-leaf-content:is([data-type=search],[data-type=backlink],[data-type=outgoing-link],[data-type=file-explorer],[data-type=bookmarks],[data-type=outline],[data-type=tag],[data-type=git-view],[data-type=bases]) {
     --bg1: #0b1c35;
     --bg2: #0a182f;
     --bg3: #62bcff18;
@@ -64,40 +64,54 @@
     color: var(--text-normal);
   }
 
-  /* The native ribbon is a sibling of the split views. Keep the sidebar
-     toggle and all existing plugin commands in their original hitboxes. */
-  body.lyra-on .horizontal-main-container .workspace-ribbon.mod-left {
-    --ribbon-background: #0c1c38;
-    --ribbon-background-collapsed: #0c1c38;
-    --tab-container-background: transparent;
-    background: linear-gradient(165deg,#0e2344df,#0d1e3ac2);
-    border-color: transparent;
-    border-radius: 14px;
-    box-shadow: inset 0 0 0 1px var(--lyra-line),var(--lyra-shadow);
+  body.lyra-on .menu {
+    --menu-background: #0c1e38f7;
+    --menu-border-color: var(--lyra-line);
+    --text-normal: var(--lyra-text);
+    --text-muted: #a7bfdf;
+    --background-modifier-hover: #549bde28;
+    --background-modifier-border: #81b9fc2b;
+    color: var(--lyra-text);
   }
-  body.lyra-on .horizontal-main-container .workspace-ribbon.mod-left::before {
-    content: none !important;
+
+  /* Bases has a separate sticky table header beneath its query toolbar.
+     Rebind both sets of colors in the native view. Keep all sizing, sorting,
+     virtualized rows, property editors and colored tags under native control. */
+  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] {
+    --link-color: var(--lyra-accent);
+    --link-color-hover: #bcf5ff;
+    --table-border-color: #89b7ee2e;
+    --bases-table-border-color: var(--table-border-color);
+    --bases-table-group-background: #0c1d36;
+    --bases-table-row-background-hover: #397ab72e;
+    --bases-table-summary-background: #0d213d;
+    --bases-table-summary-background-hover: #193658;
+    --bases-table-cell-background-disabled: #15274166;
+    --bases-table-cell-background-active: #142b49;
+    --bases-table-cell-background-selected: #319de82b;
+    --bases-table-cell-shadow-focus: inset 0 0 0 2px var(--lyra-accent);
+    --bases-table-cell-shadow-active: inset 0 0 0 1px var(--lyra-accent);
+    --bases-group-heading-value-color: #c3e3ff;
+    --bases-table-header-background: #102746;
+    --bases-table-header-background-hover: #1b3b60;
+    --bases-table-header-color: #c2dcfa;
   }
-  body.lyra-on .horizontal-main-container .workspace-ribbon.mod-left
-  :is(.sidebar-toggle-button,.side-dock-actions,.side-dock-settings) {
-    background: transparent;
-    border-color: var(--ui1);
+  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-header {
+    background-color: #0c1d36;
+    border-color: var(--bases-table-border-color);
   }
-  body.lyra-on .workspace-ribbon.mod-left :is(.clickable-icon,.side-dock-ribbon-action) {
-    border-radius: 8px;
-    color: var(--icon-color);
+  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-thead {
+    background-color: var(--bases-table-header-background);
   }
-  body.lyra-on .workspace-ribbon.mod-left :is(.clickable-icon,.side-dock-ribbon-action):is(:hover,:focus-visible,.is-active),
+  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-tbody {
+    background-color: var(--background-primary);
+  }
   body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .clickable-icon.is-active {
     color: var(--lyra-accent);
     background-color: #349ddd22;
     box-shadow: inset 0 0 0 1px #82deff39;
   }
 
-  body.lyra-on:not(.lyra-compact) .workspace .workspace-split:is(.mod-left-split,.mod-right-split) {
-    background: linear-gradient(145deg,#0a183761,#08193252),var(--lyra-panel);
-    box-shadow: inset 0 0 0 1px var(--lyra-line),var(--lyra-shadow);
-  }
   body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header-container {
     --tab-container-background: #0c1a33a1;
     background: var(--tab-container-background);

@@ -1,31 +1,39 @@
-// Read-only projections of the active note and the same daily-note data used on the home graph.
-function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNative,settings,setIcon}) {
+// The activity map is read-only. Only an explicit calendar action can request a new daily note.
+function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,openNative,settings,setIcon}) {
  const {workspace,vault,metadataCache:cache}=app, win=doc.defaultView;
  const {sin,cos,PI}=Math, tau=PI*2, DAY=86400000;
  const $=q=>el.querySelector(q), get=path=>path?vault.getAbstractFileByPath(path):null;
- const folder='Calendar/Journal/Daily/', trackerPath='Calendar/Tracker.md';
+ const folder=lyraDaily(app).folder, trackerPath='Calendar/Tracker.md';
  const cleanup=[], events=new win.AbortController();
- let disposed=false, active=null, selected=null, nodes=[], graphKey='', previewSeq=0;
+ let disposed=false, active=null, selected=null, nodes=[], graphKey='';
  let category=0, mode='track', today=dayInShanghai(), month=today.slice(0,7), stats=null;
+ let year=Number(today.slice(0,4)), positionedYear=null;
+ const dayCache=new Map();
  let dirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
  const days=new Map(), fmt=ms=>new Date(ms).toISOString().slice(0,10);
  const utc=iso=>Date.parse(iso+'T00:00:00Z');
  const icon=name=>'<span class="lyc-icon" data-lyc-icon="'+name+'" aria-hidden="true"></span>';
- const action=(id,title,svg)=>'<button type="button" data-lyc="'+id+'" title="'+title+'" aria-label="'+title+'">'+icon(svg)+'</button>';
+ const action=(id,title,svg)=>'<button type="button" data-lyc="'+id+'" aria-label="'+title+'">'+icon(svg)+'</button>';
  const labels=['Java','算法','英语','健身'], codes=['#8cc8ff','#b9adff','#77dfcf','#76e5ff'];
  el.classList.add('lyra-context');
  el.innerHTML='<div class="lyc-grid">'+
   '<section class="lyc-card lyc-local"><div class="lyc-head">'+icon('waypoints')+'局部图谱<small>LOCAL</small>'+action('graph','展开知识图谱','maximize-2')+'</div>'+
-  '<div class="lyc-portal"><div class="lyc-land"></div>'+
+  '<div class="lyc-portal"><div class="lyc-plot"><div class="lyc-land"></div><span class="lyc-caption" aria-hidden="true" hidden></span></div>'+
   '<span class="lyc-state"></span><button type="button" class="lyc-preview" data-lyc="preview" hidden><strong></strong><span></span></button></div></section>'+
   '<section class="lyc-card lyc-tray"><div class="lyc-tabs"><button type="button" data-lyc="track">'+icon('chart-no-axes-combined')+'Tracker</button>'+
-  '<button type="button" data-lyc="calendar">'+icon('calendar-days')+'日历</button>'+action('expand','打开 Tracker','arrow-up-right')+'</div>'+
+  '<button type="button" data-lyc="calendar">'+icon('calendar-days')+'日历</button>'+
+  '<div class="lyc-years">'+action('prev-year','上一年','chevron-left')+'<button type="button" data-lyc="year"></button>'+action('next-year','下一年','chevron-right')+'</div>'+
+  action('expand','打开 Tracker','arrow-up-right')+'</div>'+
   '<div class="lyc-track"><div class="lyc-pick">'+labels.map((name,i)=>'<button type="button" data-category="'+i+'">'+name+'</button>').join('')+'</div>'+
-  '<div class="lyc-map"><div class="lyc-months"></div><div class="lyc-heat"></div><div class="lyc-key" aria-live="polite"></div></div></div>'+
-  '<div class="lyc-cal" hidden><div class="lyc-jump"><button type="button" data-lyc="now" title="回到本月"></button>'+action('prev','上个月','chevron-left')+action('next','下个月','chevron-right')+'</div><div class="lyc-days"></div></div></section>'+
+  '<div class="lyc-map"><div class="lyc-axis" aria-hidden="true"><span></span>'+
+    Array.from('一二三四五六日',(d,i)=>'<span>'+(i%2?'':'周'+d)+'</span>').join('')+'</div>'+
+   '<div class="lyc-scroll"><div class="lyc-months"></div><div class="lyc-heat"></div></div></div>'+
+   '<div class="lyc-key" aria-live="polite"></div></div>'+
+  '<div class="lyc-cal" hidden><div class="lyc-jump"><button type="button" data-lyc="now" aria-label="回到本月"></button>'+action('prev','上个月','chevron-left')+action('next','下个月','chevron-right')+'</div><div class="lyc-days"></div></div></section>'+
   '<button type="button" class="lyc-card lyc-launch" data-lyc="copilot"><span>'+icon('sparkles')+'Copilot'+icon('arrow-up-right')+'</span><small></small></button></div>';
  for(const n of el.querySelectorAll('[data-lyc-icon]')) setIcon(n,n.dataset.lycIcon);
- const land=$('.lyc-land'), preview=$('.lyc-preview');
+ const land=$('.lyc-land'), preview=$('.lyc-preview'), caption=$('.lyc-caption');
+ const scroll=$('.lyc-scroll'), squares=$('.lyc-heat');
  const live=()=>!disposed&&!signal?.aborted;
  const visible=()=>live()&&!el.hidden&&el.isConnected&&el.clientWidth>0;
  function listen(emitter,event,handler) {
@@ -34,31 +42,26 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
    cleanup.push(()=>emitter.offref(ref));
  }
  function closePreview() {
-   previewSeq++;selected=null;preview.hidden=true;clearTimeout(previewTimeout);
+   selected=null;caption.hidden=preview.hidden=true;clearTimeout(previewTimeout);
    $('.lyc-node.is-selected')?.classList.remove('is-selected');
    highlight(null);
  }
- async function showPreview(file,button) {
+ function showPreview(file,button) {
    clearTimeout(previewTimeout);
    if(!file||grab?.moved||selected===file)return;
-   closePreview();const id=previewSeq;
+   closePreview();
    selected=file;button.classList.add('is-selected');
    highlight(bodies[Number(button.dataset.node)]);
-   preview.querySelector('strong').textContent=(file.extension==='md'?file.basename:file.name)+' ↗';
-   const text=preview.querySelector('span');
-   text.textContent=file.path;
-   // Keep the selected dot unobscured so the second click still lands on it.
-   preview.style.top=parseFloat(button.style.top)>50?'3px':'auto';
-   preview.style.bottom=parseFloat(button.style.top)>50?'auto':'3px';
-   preview.title='打开 '+file.path;preview.hidden=false;
-   if(file.extension!=='md')return;
-   try{
-     const source=await vault.cachedRead(file);
-     if(!live()||id!==previewSeq)return;
-     const summary=source.slice(0,8000).replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/,'')
-       .replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g,'').replace(/[#>*_[\]\x60]/g,'').replace(/\s+/g,' ').trim();
-     text.textContent=summary.slice(0,130)||file.path;
-   }catch{/* Deleted between selection and preview. */}
+   const name=file.extension==='md'?file.basename:file.name;
+   preview.querySelector('strong').textContent=name;
+   preview.querySelector('span').textContent=file.path;
+   preview.hidden=false;
+   // Keep the filename next to the stationary hovered dot, inside the card.
+   caption.textContent=name;caption.hidden=false;
+   const w=caption.offsetWidth,above=parseFloat(button.style.top)>50;
+   caption.style.left='clamp(4px, calc('+button.style.left+' - '+w/2+'px), calc(100% - '+(w+4)+'px))';
+   caption.style.top=button.style.top;
+   caption.style.transform=above?'translateY(calc(-100% - 12px))':'translateY(12px)';
  }
  // Positions and velocities use the same normalized coordinates as the SVG.
  // An edge spring passes a drag to its neighbours. Only close pairs repel.
@@ -216,7 +219,11 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
    bodies=nodes.map((f,i)=>{
      const b=doc.createElement('button');
      b.type='button';b.dataset.node=String(i);b.className='lyc-node'+(i?'':' lyc-core');
-     b.setAttribute('aria-label',(i?'关联文件 ':'当前文件 ')+f.path+'，悬停预览，拖动调整，双击或回车打开');
+     // Obsidian turns aria-label attributes into tooltips. Use a real text
+     // alternative on the dot so its own caption is the only visible tooltip.
+     const text=doc.createElement('span');text.className='lyc-sr';
+     text.textContent=(i?'关联文件 ':'当前文件 ')+f.path+'，拖动调整，双击或回车打开';
+     b.appendChild(text);
      land.appendChild(b);
      const [x,y]=positions[i];
      return {id:i,button:b,x,y,homeX:x,homeY:y,seed:i*2.39996+.42,vx:0,vy:0,degree:0};
@@ -232,72 +239,136 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
      if(f.path===folder+f.basename+'.md'||!days.has(f.basename))days.set(f.basename,f.path);
    }
  }
- function dateCell(day,cls,content,title,style=''){
-   const path=days.get(day),label=day+' · '+title;
-   return '<button type="button" class="'+cls+'" data-day="'+day+'" title="'+label+'" aria-label="'+label+'" '+(path?'':'disabled')+' style="'+style+'">'+content+'</button>';
+ // One floating label shared by the calendar and the full-year heatmap.
+ // The button's hidden text is its accessible name. Neither Electron's
+ // title popup nor Obsidian's aria-label popup competes with this label.
+ const tray=$('.lyc-tray'),hint=doc.createElement('div');
+ hint.className='lyc-hint';hint.hidden=true;hint.setAttribute('aria-hidden','true');
+ tray.append(hint);
+ const dismissHint=()=>{hint.hidden=true};
+ function dayHint(e){
+   const b=e.target.closest?.('button[data-day]');
+   if(!b||e.pointerType==='touch'||(e.type==='focusin'&&!b.matches(':focus-visible')))return;
+   const box=tray.getBoundingClientRect(),r=b.getBoundingClientRect();
+   hint.textContent=b.querySelector('.lyc-sr').textContent;
+   hint.hidden=false;
+   const x=r.x-box.x+(r.width-hint.offsetWidth)/2,y=r.top-box.top-hint.offsetHeight-7;
+   hint.style.left=Math.max(5,Math.min(x,tray.clientWidth-hint.offsetWidth-5))+'px';
+   hint.style.top=(y>4?y:r.bottom-box.top+7)+'px';
+ }
+ for(const t of ['pointerover','focusin'])watch(tray,t,dayHint);
+ for(const t of ['pointerout','focusout','pointerdown','click'])watch(tray,t,dismissHint);
+ watch(tray,'keydown',e=>{if(e.key==='Escape')dismissHint()});
+ watch(win,'blur',dismissHint);watch(scroll,'scroll',dismissHint);
+ function dateCell(day,cls,content,title,style='',entry=false) {
+   const exists=days.has(day);
+   const attrs=entry?' tabindex="-1"'+(exists?'':' aria-disabled="true"'):'';
+    return '<button type="button" class="'+cls+(exists?' lyc-has-note':'')+'" data-day="'+day+'"'+attrs+' style="'+style+'"><span class="lyc-sr">'+day+' · '+title+'</span>'+(entry?'':'<span aria-hidden="true">'+content+'</span>')+'</button>';
  }
  function calendar(){
+   dismissHint();
    const start=utc(month+'-01'), date=new Date(start), last=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
    $('[data-lyc=now]').textContent=month.slice(0,4)+' 年 '+Number(month.slice(5))+' 月';
    let html=Array.from('一二三四五六日',x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat((date.getUTCDay()+6)%7);
    for(let i=1;i<=last;i++){
      const day=fmt(start+(i-1)*DAY);
-     html+=dateCell(day,day===today?'lyc-today':'',i,days.has(day)?'打开日记':'暂无日记');
+     html+=dateCell(day,day===today?'lyc-today':'',i,days.has(day)?'打开日记':'创建日记');
    }
    $('.lyc-days').innerHTML=html;
  }
- function heat(){
-   const track=$('.lyc-track');
-   for(const b of track.querySelectorAll('button[data-category]')) b.setAttribute('aria-pressed',String(Number(b.dataset.category)===category));
-   const key=$('.lyc-key'),heat=$('.lyc-heat'),months=$('.lyc-months');
-   if(!stats){key.textContent='读取活动记录…';return}
-   const end=utc(today),offset=(new Date(end).getUTCDay()+6)%7;
-   // Align to Monday. Omit the incomplete week before the 84-day window.
-   const start=end-(77+offset)*DAY;
-   let monthLine='', previous='', count=0, squares='';
-   const first=utc(stats.dates[0]), tone=codes[category];
-   for(let col=0;col<12;col++){
-     const ms=start+col*7*DAY, mm=fmt(ms).slice(5,7);
-     if(mm!==previous&&col<11&&!(col===0&&new Date(ms).getUTCDate()>23)){
-       monthLine+='<span style="grid-row:1;grid-column:'+(col+2)+' / span 2">'+Number(mm)+'月</span>';previous=mm;
-     }
-   }
-   for(let row=0;row<7;row++){
-     squares+='<span>'+(row%2?'':'周'+'一二三四五六日'[row])+'</span>';
-     for(let col=0;col<12;col++){
-       const ms=start+(7*col+row)*DAY;
-       if(ms>end){squares+='<span></span>';continue}
-       const day=fmt(ms), idx=(ms-first)/DAY, yes=!!stats.series[category][idx], duration=stats.durations[category]?.[idx];
-       if(yes)count++;
-       const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
-       const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
-       squares+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',labels[category]+' · '+detail,yes?'--lyc-fill:color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':'');
-     }
-   }
-   months.innerHTML=monthLine;
-   heat.innerHTML=squares;
-   key.innerHTML='<span>近 12 周　<b>'+count+'</b> 天有记录</span><i></i>未记录<i style="background:'+tone+'"></i>已打卡';
+ function showYear(){
+   const button=$('[data-lyc=year]');
+   button.textContent=String(year);
+   button.setAttribute('aria-label',year+' 年 · 回到今年');
+   $('[data-lyc=prev-year]').disabled=year<=1000;
+   $('[data-lyc=next-year]').disabled=year>=9999;
  }
+ // Position only once per year. Category changes and file updates preserve
+ // the visible weeks, even if the calendar or another view briefly takes over.
+ function positionYear(){
+   if(!stats||mode!=='track'||!scroll.clientWidth||year===positionedYear)return;
+   const cell=squares.querySelector('.lyc-now');
+   scroll.scrollLeft=cell?cell.offsetLeft+cell.offsetWidth-scroll.clientWidth*.8:0;
+   positionedYear=year;
+ }
+ function heat(){
+   dismissHint();
+   const track=$('.lyc-track'), key=$('.lyc-key'), months=$('.lyc-months');
+   for(const b of track.querySelectorAll('button[data-category]'))b.setAttribute('aria-pressed',String(Number(b.dataset.category)===category));
+   showYear();
+   if(!stats){months.replaceChildren();squares.replaceChildren();key.textContent='读取活动记录…';return}
+   const offset=(new Date(utc(stats.dates[0])).getUTCDay()+6)%7;
+   const cols=Math.ceil((stats.dates.length+offset)/7), tone=codes[category];
+   let monthLine='',count=0,grid='';
+   const focused=squares.contains(doc.activeElement);
+   const target=squares.querySelector('[tabindex="0"]')?.dataset.day;
+   const left=scroll.scrollLeft;
+   for(const [i,day] of stats.dates.entries()){
+     const slot=i+offset, col=Math.floor(slot/7)+1, row=(slot%7)+1;
+     if(day.endsWith('-01'))monthLine+='<span style="grid-row:1;grid-column:'+col+' / span 3">'+Number(day.slice(5,7))+'月</span>';
+     const yes=!!stats.series[category][i],duration=stats.durations[category]?.[i];
+     if(yes)count++;
+     const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
+     const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
+     const fill=yes?'--lyc-fill:color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':'';
+     grid+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',labels[category]+' · '+detail,'grid-column:'+col+';grid-row:'+row+';'+fill,true);
+   }
+   scroll.style.setProperty('--lyc-weeks',String(cols));
+   months.innerHTML=monthLine;squares.innerHTML=grid;
+   const selected=(target&&squares.querySelector('[data-day="'+target+'"]'))||squares.querySelector('.lyc-now')||squares.firstElementChild;
+   selected.tabIndex=0;
+   if(focused)selected.focus({preventScroll:true});
+   key.innerHTML='<span>全年　<b>'+count+'</b> 天有记录</span><i></i>未记录<i style="background:'+tone+'"></i>已打卡';
+   scroll.scrollLeft=left;positionYear();
+ }
+ function switchYear(next) {
+   if(next===year){
+     positionedYear=null;positionYear();return;
+   }
+   year=next;stats=null;positionedYear=null;
+   dirty=true;invalidated++;
+   heat();load();
+ }
+ // One tab stop for all days. Horizontal arrows move a week at a time.
+ watch(squares,'focusin',e=>{
+   const cell=e.target.closest('.lyc-cell');
+   if(!cell||cell.tabIndex===0)return;
+   const last=squares.querySelector('[tabindex="0"]');
+   if(last)last.tabIndex=-1;
+   cell.tabIndex=0;
+ });
+ watch(squares,'keydown',e=>{
+   if(!stats||!e.target.dataset.day||e.ctrlKey||e.metaKey||e.altKey)return;
+   const i=stats.dates.indexOf(e.target.dataset.day);
+   const offset={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1,Home:-i,End:stats.dates.length-1-i}[e.key];
+   if(!Number.isFinite(offset))return;
+   e.preventDefault();
+   squares.children[i+offset]?.focus();
+ });
  function updateTabs(){
    const isTrack=mode==='track', expand=$('[data-lyc=expand]');
    $('.lyc-track').hidden=!isTrack;$('.lyc-cal').hidden=isTrack;
-   for(const b of el.querySelectorAll('.lyc-tabs [data-lyc]'))if(b!==expand)b.setAttribute('aria-pressed',String(b.dataset.lyc===mode));
-   expand.title=isTrack?'打开 Tracker':'打开 Calendar';expand.setAttribute('aria-label',expand.title);
+   for(const id of ['calendar','track'])$('[data-lyc='+id+']').setAttribute('aria-pressed',String(id===mode));
+   $('.lyc-years').hidden=!isTrack;
+   expand.setAttribute('aria-label',isTrack?'打开 Tracker':'打开 Calendar');
+   if(isTrack)positionYear();
    expand.hidden=isTrack&&!get(trackerPath);
  }
  async function load(){
    if(!visible()||reading||!dirty)return;
-   reading=true;dirty=false;const version=invalidated;
+   reading=true;dirty=false;const version=invalidated,requested=year;
    try {
      readIndex();calendar();updateTabs();
-     const result=await nexusStats(app,today);
+     const result=await nexusStats(app,today,{year,cache:dayCache});
      if(!live()||invalidated!==version)return;
      stats=result;heat();
    }catch{
-     if(live())$('.lyc-key').textContent='无法读取日记记录';
+     if(live()&&invalidated===version)$('.lyc-key').textContent='无法读取日记记录';
    }finally{
      reading=false;
-     if(live()&&dirty)queueLoad();
+     if(live()&&dirty){
+       if(requested!==year)load();else queueLoad();
+     }
    }
  }
  function queueLoad(){
@@ -306,6 +377,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
  function invalidate(file,oldPath){
    const relevant=path=>typeof path==='string'&&(path.startsWith(folder)||path===trackerPath);
    if(!relevant(file?.path)&&!relevant(oldPath))return;
+   dayCache.delete(file?.path);dayCache.delete(oldPath);
    dirty=true;invalidated++;queueLoad();
  }
  function refresh(file){
@@ -315,9 +387,12 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
    const now=dayInShanghai();
    if(now!==today){
      if(month===today.slice(0,7))month=now.slice(0,7);
+     if(year===Number(today.slice(0,4))&&year!==Number(now.slice(0,4))){
+       year=Number(now.slice(0,4));stats=null;positionedYear=null;heat();
+     }
      today=now;dirty=true;invalidated++;
    }
-   renderGraph();load();
+   renderGraph();positionYear();load();
  }
  function select(name){
    if(!live())return;
@@ -347,7 +422,11 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
    else if(lyc==='expand'){if(mode==='track')open(get(trackerPath));else openNative('calendar')}
    else if(lyc==='track'||lyc==='calendar')select(lyc);
    else if(pick!==undefined){category=Number(pick);heat()}
-   else if(day)open(get(days.get(day)));
+   else if(day){
+     if(b.closest('.lyc-days'))openDay(day);
+     else if(days.has(day))open(get(days.get(day)));
+   }
+   else if(lyc==='prev-year'||lyc==='next-year'||lyc==='year')switchYear(lyc==='year'?Number(today.slice(0,4)):year+(lyc==='prev-year'?-1:1));
    else if(lyc==='prev'||lyc==='next'||lyc==='now'){
      const d=new Date(utc(month+'-01'));
      d.setUTCMonth(d.getUTCMonth()+(lyc==='prev'?-1:1));
@@ -365,7 +444,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNativ
    clearTimeout(graphTimeout);clearTimeout(dataTimeout);clearTimeout(previewTimeout);
    for(const off of cleanup)off();
    signal?.removeEventListener('abort',destroy);
-   el.replaceChildren();stats=null;days.clear();nodes=[];
+   el.replaceChildren();stats=null;days.clear();dayCache.clear();nodes=[];
  }
  signal?.addEventListener('abort',destroy,{once:true});
  updateTabs();heat();refresh(workspace.getActiveFile?.()||null);

@@ -1,5 +1,5 @@
 'use strict';
-const {Plugin,Notice,setIcon,PluginSettingTab,Setting,Modal}=require('obsidian');
+const {Plugin,Notice,setIcon,PluginSettingTab,Setting,Modal,normalizePath,moment}=require('obsidian');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayInShanghai=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
 
@@ -94,15 +94,16 @@ class NexusHome extends Plugin {
 
 // Read the daily notes that drive Calendar/Tracker.md, without evaluating
 // its DataviewJS or storing a second copy of the data.
-async function nexusStats(app, today) {
+async function nexusStats(app, today, {year,cache}={}) {
   const vault = app.vault;
-  const folder = 'Calendar/Journal/Daily/';
+  const folder = lyraDaily(app).folder;
   const keys = ['java', 'algorithm', 'words', 'workout'];
   const fields = new Set([...keys, 'weight', 'javatime', 'algorithmtime']);
   const end = Date.parse(today + 'T00:00:00Z');
   if (!Number.isFinite(end)) throw new TypeError('Expected a YYYY-MM-DD date');
-  const dates = Array.from({length: 84}, (_, i) =>
-    new Date(end - (83 - i) * 86400000).toISOString().slice(0, 10));
+  const first = year ? Date.UTC(year,0,1) : end-83*86400000;
+  const count = year ? (Date.UTC(year+1,0,1)-first)/86400000 : 84;
+  const dates = Array.from({length: count}, (_,i)=>new Date(first+i*86400000).toISOString().slice(0,10));
   const find = path => vault.getAbstractFileByPath(path);
   const tracker = find('Calendar/Tracker.md');
   const result = {
@@ -175,12 +176,21 @@ async function nexusStats(app, today) {
   async function read(i) {
     const file = files[i];
     if (!file || file.extension !== 'md') return;
-    const isToday = i === dates.length - 1;
+    const isToday = dates[i] === today;
     if (isToday) result.dailyPath = file.path;
-    let source;
-    try { source = await vault.cachedRead(file); }
-    catch { return; } // A note may disappear while the index is refreshing.
-    const data = parse(file, source, isToday);
+    const entry = cache?.get(file.path);
+    let data;
+    if (!isToday && entry && entry.file===file && entry.mtime===file.stat.mtime && entry.size===file.stat.size) {
+      data = entry.data;
+    } else {
+      const {mtime,size}=file.stat;
+      let source;
+      try { source = await vault.cachedRead(file); }
+      catch { return; } // A note may disappear while the index is refreshing.
+      data = parse(file, source, isToday);
+      if (cache && mtime===file.stat.mtime && size===file.stat.size)
+        cache.set(file.path,{file,mtime,size,data});
+    }
     keys.forEach((key,j) => { result.series[j][i] = marked(data[key]) ? 1 : 0; });
     const weight = Number(data.weight);
     if (Number.isFinite(weight) && weight > 0) result.weights[i] = weight;
@@ -221,7 +231,7 @@ function clock(){
 clock();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}clock()},1000);
 session.dispose(()=>clearInterval(timer));
 const icon=(name,alt='◇')=>'<span class="ico"><i aria-hidden="true" data-lucide="'+name+'" data-alt="'+alt+'"></i></span>';
-const tool=(id,label,name,alt)=>'<button data-do="'+id+'" class="round" title="'+label+'" aria-label="'+label+'">'+icon(name,alt)+'</button>';
+const tool=(id,label,name,alt)=>'<button data-do="'+id+'" class="round" title="'+label+'">'+icon(name,alt)+'</button>';
 function uiIcons(){for(const node of all('i[data-lucide]')){const name=node.dataset.lucide;node.removeAttribute('data-lucide');try{setIcon(node,name)}catch{}const svg=node.querySelector('svg');if(svg){svg.classList.add('lucide');node.removeAttribute('data-alt')}else if(!node.closest('.ico'))node.textContent=node.dataset.alt||'◇'}for(const b of all('[data-tooltip]'))b.title=b.dataset.tooltip}
 const notify=text=>$('.screenReader').textContent=text;
 // The seven spatial anchors match the approved design. All records below
@@ -941,7 +951,7 @@ function tasksPanel(){
 function trackerPanel(){
  const k=trackType,s=series[k],idx=trackDay,arr=(k<2?durations[k]:k===3?weights:s).slice(-7);
  const body=heading('活动追踪','TRACKER   /   12 WEEKS')+'<div class="chips">'+categories.map((t,i)=>'<button class="chip '+(i===k?'sel':'')+'" data-track="'+i+'">'+t+'</button>').join('')+'</div>';
- const chart='<div class="split dim"><span>近 12 周 · 打卡 '+s.filter(Boolean).length+' 天</span><span>每列 7 天</span></div><div class="heat">'+s.map((v,i)=>'<button class="'+(idx===i?'sel':'')+'" data-day="'+i+'" style="--cell:'+heatColor(k,v,i)+'" aria-label="'+dateFor(i)+' '+detailFor(k,i)+'" title="'+dateFor(i)+' · '+detailFor(k,i)+'"></button>').join('')+'</div><div class="split dim"><span>'+dateFor(idx)+'</span><span class="cyan">'+categories[k]+' · '+detailFor(k,idx)+'</span></div>';
+ const chart='<div class="split dim"><span>近 12 周 · 打卡 '+s.filter(Boolean).length+' 天</span><span>每列 7 天</span></div><div class="heat">'+s.map((v,i)=>'<button class="'+(idx===i?'sel':'')+'" data-day="'+i+'" style="--cell:'+heatColor(k,v,i)+'" title="'+dateFor(i)+' · '+detailFor(k,i)+'"></button>').join('')+'</div><div class="split dim"><span>'+dateFor(idx)+'</span><span class="cyan">'+categories[k]+' · '+detailFor(k,idx)+'</span></div>';
  const max=Math.max(1,...arr.filter(Number.isFinite));
  const bars=arr.map((v,i)=>{
     const x=20+i*43,y=v==null?57:57-43*v/max;
@@ -1127,7 +1137,7 @@ function controls(){
  }
  $('.rail.left').innerHTML=tool('files','文件列表','folder-open','▱')+tool('calendar','日记时间线','calendar-days','▦')+'<div class="divider"></div>'+tool('tracker','活动追踪','chart-no-axes-combined','▥')+tool('copilot','打开 Copilot','bot','♧');
  $('.rail.right').innerHTML=tool('in','放大','plus','＋')+tool('out','缩小','minus','−')+'<div class="divider"></div>'+tool('home','回到全局','scan','⊙')+tool('motion',play?'暂停运镜':'继续运镜',play?'pause':'play',play?'Ⅱ':'▷');
- $('.corner').innerHTML='<button class="label-switch" data-do="labels" aria-label="显示名称" aria-pressed="'+labelsOn+'" data-tooltip="'+(labelsOn?'隐藏名称':'显示名称')+'">'+icon(labelsOn?'eye':'eye-off',labelsOn?'◉':'○')+'<span>名称</span></button><button class="reset-net" data-do="restore">'+icon('network','⌘')+'还原布局</button>'+tool('replay','重播启动动画','rotate-ccw','↺')+tool('focus',shell.classList.contains('focus')?'显示概览':'沉浸模式',shell.classList.contains('focus')?'minimize':'maximize','⛶');
+ $('.corner').innerHTML='<button class="label-switch" data-do="labels" aria-pressed="'+labelsOn+'" data-tooltip="'+(labelsOn?'隐藏名称':'显示名称')+'">'+icon(labelsOn?'eye':'eye-off',labelsOn?'◉':'○')+'<span>名称</span></button><button class="reset-net" data-do="restore">'+icon('network','⌘')+'还原布局</button>'+tool('replay','重播启动动画','rotate-ccw','↺')+tool('focus',shell.classList.contains('focus')?'显示概览':'沉浸模式',shell.classList.contains('focus')?'minimize':'maximize','⛶');
  uiIcons()
 }
 function resetView(restart=false){

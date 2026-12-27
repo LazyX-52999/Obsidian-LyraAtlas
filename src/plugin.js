@@ -1,5 +1,5 @@
 // Only plugin preferences are persisted, and only after an explicit user change.
-const LYRA_DEFAULTS=()=>({enabled:true,home:true,compact:true,intensity:82,trans:39,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
+const LYRA_DEFAULTS=()=>({enabled:true,home:true,intensity:82,trans:39,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
 function lyraPrefs(data){
  const o=LYRA_DEFAULTS();
  for(const k of Object.keys(o))if(typeof o[k]==='boolean'&&typeof data?.[k]==='boolean')o[k]=data[k];
@@ -21,7 +21,6 @@ function lyraPreferences(plugin,container){
  };
  toggle('enabled','工作台美化','关闭后保留三维图谱和 Obsidian 原有工作台。');
  toggle('home','启动时显示知识图谱','关闭后直接进入笔记。');
- toggle('compact','简洁布局','默认收起侧栏和下方的 Tracker 分屏。工具栏可随时切换多窗格。');
  slide('intensity','星网亮度',0,100,1,'%');
  slide('trans','面板透明度',0,85,1,'%');
  slide('size','笔记字号',12,26,1,' px');
@@ -50,7 +49,6 @@ class Lyra extends NexusHome{
    this.addSettingTab(new LyraTab(this.app,this));
    this.addCommand({id:'preferences',name:'外观与动效设置',callback:()=>this.preferences()});
    this.addCommand({id:'focus',name:'切换专注模式',callback:()=>this.tool('focus')});
-   this.addCommand({id:'panes',name:'切换简洁与原有多窗格布局',callback:()=>this.tool('panes')});
    this.addCommand({id:'locate',name:'在三维图谱中定位当前笔记',callback:()=>this.show(false,this.app.workspace.getActiveFile())});
    super.onload()
  }
@@ -65,6 +63,7 @@ class Lyra extends NexusHome{
    try{desk.mount();this.desk=desk}
    catch(err){desk.destroy();console.error('[Lyra] Workbench',err);new Notice('Lyra 工作台未能加载，已保留原有界面。')}
  }
+ openDay(day,openFile){return lyraOpenDay(this,day,openFile)}
  tool(action){
    this.hide();
    if(!this.desk){new Notice('请在 Lyra 设置中启用工作台美化。');return}
@@ -81,7 +80,7 @@ class Lyra extends NexusHome{
      if(this.desk){this.hide();this.desk.destroy();this.desk=null}
    }else{
      if(!this.desk){this.hide();this.mount()}
-     if(this.desk){if(!key||key==='compact')this.desk.compact=this.options.compact;this.desk.apply()}
+     this.desk?.apply()
    }
    const saved={...this.options};
    this.writes=this.writes.then(()=>this.saveData(saved)).catch(()=>new Notice('Lyra 设置未能保存。'))

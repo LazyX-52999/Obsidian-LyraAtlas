@@ -1,5 +1,5 @@
 'use strict';
-const {Plugin,Notice,setIcon}=require('obsidian');
+const {Plugin,Notice,setIcon,PluginSettingTab,Setting,Modal}=require('obsidian');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayInShanghai=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
 
@@ -8,46 +8,47 @@ class NexusHome extends Plugin {
    this.dead=false;
    this.session=null;
    this.everShown=false;
-   this.addRibbonIcon('waypoints','NEXUS · 知识图谱',()=>this.toggle());
+   this.addRibbonIcon('waypoints','Lyra · 知识图谱',()=>this.toggle());
    this.addCommand({id:'toggle',name:'显示或关闭知识图谱首页',callback:()=>this.toggle()});
    this.addCommand({id:'refresh',name:'刷新图谱与学习记录',callback:()=>this.show(false)});
    this.addCommand({id:'replay',name:'重播首页开场',callback:()=>this.show(true)});
    this.registerEvent(this.app.metadataCache.on('resolved',()=>this.session?.updateLinks?.()));
    this.registerEvent(this.app.metadataCache.on('resolve',()=>this.session?.updateLinks?.(false)));
-   this.app.workspace.onLayoutReady(()=>{if(!this.dead&&!this.everShown)this.show(true)});
+   this.app.workspace.onLayoutReady(()=>{if(!this.dead)this.ready()});
  }
  onunload(){this.dead=true;this.hide()}
  toggle(){if(this.session)this.hide();else this.show(false)}
  hide(){
    const old=this.session;
    if(!old)return;
-   this.session=null;
-   for(const fn of old.cleanups.reverse()){try{fn()}catch(err){console.warn('[NEXUS] Cleanup failed',err)}}
+   this.session=null;this.desk?.scene(false);
+   for(const fn of old.cleanups.reverse()){try{fn()}catch(err){console.warn('[Lyra] Cleanup failed',err)}}
    old.host.remove();
    if(old.previous?.isConnected&&old.previous.focus)old.previous.focus({preventScroll:true});
  }
- async show(animate){
+ async show(animate,target){
    if(this.dead)return;
    this.hide();this.everShown=true;
    const app=this.app,doc=app.workspace.containerEl?.ownerDocument||document;
    const host=doc.createElement('div');
    host.id='lazyx-nexus-host';
    const s={host,previous:doc.activeElement,cleanups:[],dispose:fn=>s.cleanups.push(fn),alive:()=>this.session===s&&!this.dead};
-   this.session=s;
+   this.session=s;this.desk?.scene(true);
    try{
      const shadow=host.attachShadow({mode:'open'});
      host.style.cssText='position:fixed;inset:0;display:block;z-index:var(--layer-popover,30);background:#071426;isolation:isolate;-webkit-app-region:no-drag;';
      // Leave the window controls and native tab strip available.
      const inset=()=>{
-        const bar=doc.querySelector('.workspace-split.mod-root .workspace-tab-header-container');
+        const bar=this.desk?.head||doc.querySelector('.workspace-split.mod-root .workspace-tab-header-container');
         const rect=bar?.getBoundingClientRect();
-        const top=rect&&rect.bottom>0&&rect.bottom<=78?rect.bottom:doc.body.classList.contains('is-fullscreen')?0:36;
+        const top=rect&&rect.bottom>0&&rect.bottom<=150?rect.bottom:doc.body.classList.contains('is-fullscreen')?0:36;
         host.style.top=Math.round(top)+'px'
      };
      inset();doc.defaultView.addEventListener('resize',inset);
      s.dispose(()=>doc.defaultView.removeEventListener('resize',inset));
      shadow.innerHTML=NEXUS_TEMPLATE;
      const root=shadow.querySelector('#lazyx-nexus');
+     root.toggleAttribute('data-desk',!!this.desk);root.style.setProperty('--lyra-accent',this.options.accent);
      root.tabIndex=-1;root.querySelector('.vault').textContent=app.vault.getName();
      doc.body.appendChild(host);root.focus({preventScroll:true});
      const outside=e=>{if(s.alive()&&!e.composedPath().includes(host)&&e.target.closest?.('.workspace-tab-header'))this.hide()};
@@ -55,17 +56,17 @@ class NexusHome extends Plugin {
      const today=dayInShanghai();
      const stats=await nexusStats(app,today);
      if(!s.alive())return;
-     mountNexus(this,s,root,stats,animate,today);
+     mountNexus(this,s,root,stats,animate,today);if(target)s.locate(target);
    }catch(e){
       if(!s.alive())return;
-      this.hide();console.error('[NEXUS] Home initialization failed',e);
-      new Notice('NEXUS 暂时无法打开。你的 Obsidian 工作区仍可正常使用。');
+      this.hide();console.error('[Lyra] Home initialization failed',e);
+      new Notice('Lyra 暂时无法打开。你的 Obsidian 工作区仍可正常使用。');
    }
  }
  async open(file,s){
    if(!s.alive())return;
    if(!file||this.app.vault.getAbstractFileByPath(file.path)!==file){
-     new Notice('文件已移动或删除，请刷新 NEXUS。');return
+     new Notice('文件已移动或删除，请刷新 Lyra。');return
    }
    if(s.busy)return;
    s.busy=true;
@@ -75,7 +76,7 @@ class NexusHome extends Plugin {
      if(s.alive())this.hide()
    }catch(e){
      new Notice('Obsidian 无法在新标签中打开这个文件。');
-     console.warn('[NEXUS] openFile failed',e)
+     console.warn('[Lyra] openFile failed',e)
    }finally{s.busy=false}
  }
  async reveal(type,s){
@@ -84,11 +85,11 @@ class NexusHome extends Plugin {
    if(!leaf){new Notice(type==='file-explorer'?'请先启用 Obsidian 文件列表。':'没有找到 Copilot 对话窗格，请在原工作区先打开 Copilot。');return}
    try{
      this.hide();
-     await this.app.workspace.revealLeaf(leaf)
+     if(this.desk)await this.desk.openNative(type);else await this.app.workspace.revealLeaf(leaf)
    }catch{new Notice('无法显示该窗格，请从原工作区打开。')}
  }
 }
-module.exports=NexusHome;
+
 
 
 // Read the daily notes that drive Calendar/Tracker.md, without evaluating
@@ -327,7 +328,7 @@ function dock(){
  updateSummary();uiIcons();
 }
 
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce=!plugin.options.motion;
 let play=!reduce,attachments=false,selected=null,sector=null,panelMode='',hover=null,dirty=true;
 let W=0,H=0,dpr=1,mobile=false,base=null,bg=null,phase=0,intro=reduce||!animate?1:0;
 const neutral=()=>({x:0,y:0,z:0,scale:1,yaw:0,pitch:0,roll:0,panX:0,panY:0});
@@ -353,13 +354,13 @@ function chromeAt(t){
     introWasVisible=opening
  }
 }
-const tuning={glow:1,density:1,motion:1,showDock:true,locate:2.8};
+const tuning={glow:1,density:1,motion:plugin.options.speed/.6,showDock:true,locate:2.8};
 const globalView=()=>({zone:null,note:null,detail:0,focus:0,spread:0});
 let view=globalView(),journey=null,settling=null;
 const ease=(a,b,t)=>.5-.5*cos(pi*clamp((t-a)/(b-a),0,1));
 let labelsOn=true;
 const shade=(color,a)=>color+Math.round(255*clamp(a,0,1)).toString(16).padStart(2,'0');
-const coreObj={name:'NEXUS · 单击返回全局',type:'home',i:7,color:'#dfedff',x:0,y:0,z:.105};
+const coreObj={name:'Lyra · 单击返回全局',type:'home',i:7,color:'#dfedff',x:0,y:0,z:.105};
 const systems=[coreObj,...groups];
 const colors=['#a8ceff','#b1c5ff','#d0ceff','#b6d0ff','#bed6ff','#c0e5ff','#caccff'];
 const poles=[[-.726,-.071,.066],[-.374,-.51,-.17],[.249,-.539,-.22],[.733,-.24,-.085],[.704,.351,.146],[.026,.552,.174],[-.522,.386,.161]];
@@ -1388,6 +1389,7 @@ session.updateLinks=(final=true)=>{if(!session.alive())return;if(final){clearTim
 session.dispose(()=>cancelAnimationFrame(frame));
 const ro=new ResizeObserver(()=>{if(abs(map.clientWidth-W)>.6||abs(map.clientHeight-H)>.6)resize()});ro.observe(map);session.dispose(()=>ro.disconnect());
 const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;dirty=true});io.observe(root);session.dispose(()=>io.disconnect());
+session.locate=file=>{const n=byPath.get(file?.path);if(n)chooseNote(n)};
 resize();controls();chromeAt(intro);paint();
 frame=requestAnimationFrame(step);
 }

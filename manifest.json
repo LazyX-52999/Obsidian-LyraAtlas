@@ -1,9 +1,9 @@
 {
   "id": "lazyx-nexus",
-  "name": "NEXUS",
-  "version": "1.0.0",
+  "name": "Lyra",
+  "version": "2.0.0",
   "minAppVersion": "1.8.7",
-  "description": "三维知识图谱首页、渐进定位与 Tracker 概览。仅在本机读取仓库。",
+  "description": "三维知识图谱、沉浸工作台、局部关联与学习追踪。保留原生编辑器和快捷键。",
   "author": "LazyX",
   "isDesktopOnly": true
 }

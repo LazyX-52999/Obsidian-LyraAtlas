@@ -1,5 +1,5 @@
 'use strict';
-const {Plugin,Notice,setIcon}=require('obsidian');
+const {Plugin,Notice,setIcon,PluginSettingTab,Setting,Modal}=require('obsidian');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayInShanghai=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
 
@@ -8,46 +8,47 @@ class NexusHome extends Plugin {
    this.dead=false;
    this.session=null;
    this.everShown=false;
-   this.addRibbonIcon('waypoints','NEXUS · 知识图谱',()=>this.toggle());
+   this.addRibbonIcon('waypoints','Lyra · 知识图谱',()=>this.toggle());
    this.addCommand({id:'toggle',name:'显示或关闭知识图谱首页',callback:()=>this.toggle()});
    this.addCommand({id:'refresh',name:'刷新图谱与学习记录',callback:()=>this.show(false)});
    this.addCommand({id:'replay',name:'重播首页开场',callback:()=>this.show(true)});
    this.registerEvent(this.app.metadataCache.on('resolved',()=>this.session?.updateLinks?.()));
    this.registerEvent(this.app.metadataCache.on('resolve',()=>this.session?.updateLinks?.(false)));
-   this.app.workspace.onLayoutReady(()=>{if(!this.dead&&!this.everShown)this.show(true)});
+   this.app.workspace.onLayoutReady(()=>{if(!this.dead)this.ready()});
  }
  onunload(){this.dead=true;this.hide()}
  toggle(){if(this.session)this.hide();else this.show(false)}
  hide(){
    const old=this.session;
    if(!old)return;
-   this.session=null;
-   for(const fn of old.cleanups.reverse()){try{fn()}catch(err){console.warn('[NEXUS] Cleanup failed',err)}}
+   this.session=null;this.desk?.scene(false);
+   for(const fn of old.cleanups.reverse()){try{fn()}catch(err){console.warn('[Lyra] Cleanup failed',err)}}
    old.host.remove();
    if(old.previous?.isConnected&&old.previous.focus)old.previous.focus({preventScroll:true});
  }
- async show(animate){
+ async show(animate,target){
    if(this.dead)return;
    this.hide();this.everShown=true;
    const app=this.app,doc=app.workspace.containerEl?.ownerDocument||document;
    const host=doc.createElement('div');
    host.id='lazyx-nexus-host';
    const s={host,previous:doc.activeElement,cleanups:[],dispose:fn=>s.cleanups.push(fn),alive:()=>this.session===s&&!this.dead};
-   this.session=s;
+   this.session=s;this.desk?.scene(true);
    try{
      const shadow=host.attachShadow({mode:'open'});
      host.style.cssText='position:fixed;inset:0;display:block;z-index:var(--layer-popover,30);background:#071426;isolation:isolate;-webkit-app-region:no-drag;';
      // Leave the window controls and native tab strip available.
      const inset=()=>{
-        const bar=doc.querySelector('.workspace-split.mod-root .workspace-tab-header-container');
+        const bar=this.desk?.head||doc.querySelector('.workspace-split.mod-root .workspace-tab-header-container');
         const rect=bar?.getBoundingClientRect();
-        const top=rect&&rect.bottom>0&&rect.bottom<=78?rect.bottom:doc.body.classList.contains('is-fullscreen')?0:36;
+        const top=rect&&rect.bottom>0&&rect.bottom<=150?rect.bottom:doc.body.classList.contains('is-fullscreen')?0:36;
         host.style.top=Math.round(top)+'px'
      };
      inset();doc.defaultView.addEventListener('resize',inset);
      s.dispose(()=>doc.defaultView.removeEventListener('resize',inset));
      shadow.innerHTML=NEXUS_TEMPLATE;
      const root=shadow.querySelector('#lazyx-nexus');
+     root.toggleAttribute('data-desk',!!this.desk);root.style.setProperty('--lyra-accent',this.options.accent);
      root.tabIndex=-1;root.querySelector('.vault').textContent=app.vault.getName();
      doc.body.appendChild(host);root.focus({preventScroll:true});
      const outside=e=>{if(s.alive()&&!e.composedPath().includes(host)&&e.target.closest?.('.workspace-tab-header'))this.hide()};
@@ -55,17 +56,17 @@ class NexusHome extends Plugin {
      const today=dayInShanghai();
      const stats=await nexusStats(app,today);
      if(!s.alive())return;
-     mountNexus(this,s,root,stats,animate,today);
+     mountNexus(this,s,root,stats,animate,today);if(target)s.locate(target);
    }catch(e){
       if(!s.alive())return;
-      this.hide();console.error('[NEXUS] Home initialization failed',e);
-      new Notice('NEXUS 暂时无法打开。你的 Obsidian 工作区仍可正常使用。');
+      this.hide();console.error('[Lyra] Home initialization failed',e);
+      new Notice('Lyra 暂时无法打开。你的 Obsidian 工作区仍可正常使用。');
    }
  }
  async open(file,s){
    if(!s.alive())return;
    if(!file||this.app.vault.getAbstractFileByPath(file.path)!==file){
-     new Notice('文件已移动或删除，请刷新 NEXUS。');return
+     new Notice('文件已移动或删除，请刷新 Lyra。');return
    }
    if(s.busy)return;
    s.busy=true;
@@ -75,7 +76,7 @@ class NexusHome extends Plugin {
      if(s.alive())this.hide()
    }catch(e){
      new Notice('Obsidian 无法在新标签中打开这个文件。');
-     console.warn('[NEXUS] openFile failed',e)
+     console.warn('[Lyra] openFile failed',e)
    }finally{s.busy=false}
  }
  async reveal(type,s){
@@ -84,11 +85,11 @@ class NexusHome extends Plugin {
    if(!leaf){new Notice(type==='file-explorer'?'请先启用 Obsidian 文件列表。':'没有找到 Copilot 对话窗格，请在原工作区先打开 Copilot。');return}
    try{
      this.hide();
-     await this.app.workspace.revealLeaf(leaf)
+     if(this.desk)await this.desk.openNative(type);else await this.app.workspace.revealLeaf(leaf)
    }catch{new Notice('无法显示该窗格，请从原工作区打开。')}
  }
 }
-module.exports=NexusHome;
+
 
 
 // Read the daily notes that drive Calendar/Tracker.md, without evaluating
@@ -200,7 +201,7 @@ async function nexusStats(app, today) {
   return result;
 }
 
-const NEXUS_TEMPLATE="<div id=\"lazyx-nexus\" lang=\"zh-CN\" aria-label=\"NEXUS 知识图谱\">\n<style>\n#lazyx-nexus{\n  --ice:#64e4ff;--lit:#e9f4ff;--pale:#96abc9;--violet:#a897ff;--edge:#7db7ff24;--glaze:#0b1428f5;\n  position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;color-scheme:dark;\n  font:14px/1.5 \"Segoe UI\",\"Microsoft YaHei UI\",\"PingFang SC\",sans-serif;color:var(--lit);background:#030617;\n  -webkit-font-smoothing:antialiased;text-align:left;letter-spacing:normal\n}\n#lazyx-nexus *{box-sizing:border-box}\n#lazyx-nexus [hidden]{display:none!important}\n#lazyx-nexus :is(h1,h2,h3,p){margin:0;color:inherit}\n#lazyx-nexus button,#lazyx-nexus input{font:inherit;letter-spacing:inherit;line-height:1.4;color:inherit;border:0;box-shadow:none;min-width:0;margin:0;background:transparent}\n#lazyx-nexus button{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:left;cursor:pointer;transition:background-color .18s,color .18s;user-select:none;padding:0;white-space:normal;border-radius:7px}\n#lazyx-nexus button:hover{color:var(--ice);background:#65bcff16}\n#lazyx-nexus button:focus-visible,#lazyx-nexus input:focus-visible{outline:2px solid var(--ice);outline-offset:1px}\n#lazyx-nexus svg.lucide{width:17px;height:17px;stroke-width:1.65;flex:none}\n#lazyx-nexus .ico{display:inline-grid;place-items:center;width:19px;height:19px;flex:none}\n#lazyx-nexus .ico i:before{content:attr(data-alt);font:17px/1 \"Segoe UI Symbol\",sans-serif}\n#lazyx-nexus .ico i{display:inline-grid;place-items:center}\n#lazyx-nexus .digits{font-variant-numeric:tabular-nums}\n#lazyx-nexus .mono{font-family:Consolas,\"SFMono-Regular\",monospace;letter-spacing:.06em}\n#lazyx-nexus .flex{display:flex;align-items:center;gap:8px}\n#lazyx-nexus .split{display:flex;align-items:center;justify-content:space-between;gap:8px}\n#lazyx-nexus .dim{color:var(--pale);font-size:12px}\n#lazyx-nexus .cyan{color:var(--ice)}\n#lazyx-nexus .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#lazyx-nexus .shell{position:relative;display:flex;flex-direction:column;height:clamp(665px,68cqw,1020px);background:#030613;overflow:hidden}\n#lazyx-nexus:fullscreen .shell{height:100dvh}\n#lazyx-nexus .top{position:relative;z-index:9;display:grid;align-items:center;grid-template-columns:1fr minmax(225px,34%) 1fr;gap:15px;padding:0 24px;height:72px;flex:none;background:linear-gradient(#080e21eb,#060c1fbf);border-bottom:1px solid var(--edge)}\n#lazyx-nexus .brand{justify-self:start;gap:10px;text-align:left}\n#lazyx-nexus .brand:hover{background:transparent}\n#lazyx-nexus .brand-mark{width:39px;height:39px;background:radial-gradient(circle,#54dfff25,transparent 73%);display:grid;place-items:center;color:var(--ice);filter:drop-shadow(0 0 7px #3baeff8a)}\n#lazyx-nexus .brand-mark svg.lucide{height:34px;width:34px;stroke-width:1.35}\n#lazyx-nexus .brand-mark i:before{font-size:32px}\n#lazyx-nexus .word{display:block;font:650 20px/1.2 \"Segoe UI\",Arial,sans-serif;letter-spacing:.21em;color:#f5fbff}\n#lazyx-nexus .vault{display:block;font:11px/1.55 Consolas,monospace;color:#97adcf;letter-spacing:.075em}\n#lazyx-nexus .lookup{position:relative}\n#lazyx-nexus .inputWrap{height:38px;border-radius:9px;background:#0d1830c4;display:flex;gap:10px;align-items:center;padding:0 12px;border:1px solid #8ac8ff38;color:#88a6cd}\n#lazyx-nexus .inputWrap:focus-within{border-color:#69d8f7aa;box-shadow:0 0 14px #269bf926}\n#lazyx-nexus .inputWrap input{padding:0;width:100%;height:100%;color:var(--lit);outline:none;font-size:13px}\n#lazyx-nexus .inputWrap input::placeholder{color:#91a4c0}\n#lazyx-nexus .key{padding:0 5px;min-width:18px;border-radius:4px;border:1px solid #93baff42;background:#8dbaff0d;text-align:center;color:#90abcf;font:12px/18px Consolas,monospace}\n#lazyx-nexus .topright{display:flex;align-items:center;justify-self:end;gap:19px}\n#lazyx-nexus .clock{text-align:right;display:grid;gap:1px}\n#lazyx-nexus #nxTime{font:500 20px/1.15 Consolas,monospace;letter-spacing:.06em;color:#f0f8ff}\n#lazyx-nexus #nxDate{font:11px/1.5 \"Segoe UI\",sans-serif;color:#9bb1d4;white-space:nowrap;letter-spacing:.03em}\n#lazyx-nexus .demoTag{font:11px/1.55 Consolas,monospace;display:flex;align-items:center;gap:6px;letter-spacing:.085em;color:#adbcda}\n#lazyx-nexus .demoTag:before{content:\"\";width:5px;height:5px;border-radius:50%;background:#5cf5db;box-shadow:0 0 8px #5cf5db}\n#lazyx-nexus .map{flex:1;position:relative;isolation:isolate;min-height:0;background:radial-gradient(ellipse at 45% 50%,#0a1c45,transparent 74%),#030716}\n#lazyx-nexus canvas{display:block;position:absolute;width:100%;height:100%;inset:0;touch-action:none;user-select:none}\n#lazyx-nexus #nxSpace{cursor:grab}\n#lazyx-nexus .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}\n#lazyx-nexus .world-label{position:absolute;left:0;top:0;will-change:transform;pointer-events:auto;white-space:nowrap;gap:5px;padding:3px 7px;text-shadow:0 1px 4px #030717,0 1px 10px #030717,0 0 15px var(--accent);font-size:14px;font-weight:500;letter-spacing:.025em;color:#f0f6ff;background:radial-gradient(ellipse,#040a1ecc,transparent 76%)}\n#lazyx-nexus .world-label:hover{color:var(--accent);background:#071025da}\n#lazyx-nexus .world-label .pip{width:5px;height:5px;box-shadow:0 0 7px var(--accent);background:var(--accent);transform:rotate(45deg);flex:none}\n#lazyx-nexus .world-label .num{color:var(--accent);font:11px/1.2 Consolas,monospace;letter-spacing:0}\n#lazyx-nexus .world-label.today{font-size:12px;color:#b9f5ff;background:#08304ab3;border:1px solid #48dfff55;border-radius:20px;padding:3px 9px}\n#lazyx-nexus .meta{position:absolute;left:23px;top:17px;display:flex;align-items:center;gap:14px;pointer-events:none;color:#b0c3df;font-size:12px}\n#lazyx-nexus .meta div{display:flex;align-items:center;gap:6px}\n#lazyx-nexus .meta .ico{color:#86b4e6}\n#lazyx-nexus .meta b{font:500 15px/1.4 Consolas,monospace;color:#ecf5ff}\n#lazyx-nexus .meta .sep{width:1px;height:12px;background:#759ac755}\n#lazyx-nexus .navback{position:absolute;top:12px;left:20px;background:#0b1a32ed;color:#cceaff;border:1px solid #5491c84a;padding:6px 10px;font-size:13px}\n#lazyx-nexus .rail{position:absolute;top:50%;transform:translateY(-50%);background:linear-gradient(140deg,#121f3994,#071027a8);border:1px solid #a0caff28;backdrop-filter:blur(14px);border-radius:13px;display:flex;flex-direction:column;align-items:center;padding:4px;color:#a6bedf;gap:3px}\n#lazyx-nexus .rail.left{left:17px}\n#lazyx-nexus .rail.right{right:17px}\n#lazyx-nexus .rail .divider{width:18px;height:1px;background:var(--edge);margin:2px auto}\n#lazyx-nexus .round{width:34px;height:34px;flex:none;color:#adbfde}\n#lazyx-nexus .round.active{color:var(--ice);background:#43afff24}\n#lazyx-nexus .rail .round:is(:hover,.active){color:var(--ice);background:#55cfff1f}\n#lazyx-nexus .corner{position:absolute;right:20px;top:10px;display:flex;align-items:center;gap:5px}\n#lazyx-nexus .corner button{font-size:12px;color:#a7bcdd}\n#lazyx-nexus .corner .reset-net{border:1px solid #75b4ed38;padding:5px 9px;background:#08132cbd;gap:5px}\n#lazyx-nexus .reset-net .lucide{width:14px;height:14px}\n#lazyx-nexus .labels .world-label{pointer-events:none;color:#d2deef;font-weight:400;letter-spacing:.02em;font-size:13px;\n background:none;text-shadow:0 1px 4px #021326,0 0 8px #051329,0 0 12px #041022;padding:2px 6px;gap:0}\n#lazyx-nexus .labels .world-label .pip,#lazyx-nexus .labels .world-label .num{display:none}\n#lazyx-nexus .labels .world-label.today{color:#d0ebff;border:none;background:none;font-size:12px}\n#lazyx-nexus .labels .world-label.picked{color:#fff;background:#06162ad6}\n#lazyx-nexus .corner .label-switch{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;color:#afc2d9}\n#lazyx-nexus .corner .label-switch[aria-pressed=\"false\"]{color:#879cb7}\n#lazyx-nexus .corner .label-switch .ico,#lazyx-nexus .corner .label-switch .lucide{width:15px;height:15px}\n@container (max-width:565px){\n #lazyx-nexus .corner .label-switch span:last-child{display:none}\n #lazyx-nexus .labels .world-label{font-size:12px}\n}\n#lazyx-nexus .labels .world-label.picked{color:var(--accent);background:#08142ccc}\n@container (max-width:440px){\n #lazyx-nexus .corner .reset-net{padding:5px 6px}\n #lazyx-nexus .corner .reset-net .ico{display:none}\n #lazyx-nexus .navback:not([hidden])~.corner .reset-net{display:none}\n}\n#lazyx-nexus .world-label{background:radial-gradient(ellipse,#04091de6 11%,#04091d80 58%,transparent 79%);text-shadow:0 2px 3px #030615,0 0 7px #04091d,0 0 14px var(--accent)}\n@container (max-width:520px){\n #lazyx-nexus .corner{gap:0;right:5px}\n #lazyx-nexus .meta .ico{display:none}\n}\n#lazyx-nexus .hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#8298ba;display:flex;align-items:center;gap:15px;white-space:nowrap;font-size:11px;pointer-events:none;text-shadow:0 1px 4px #030617}\n#lazyx-nexus .hint span{display:flex;align-items:center;gap:4px}\n#lazyx-nexus .hint .lucide{width:14px;height:14px}\n#lazyx-nexus .skip{position:absolute;bottom:10px;right:16px;font-size:12px;color:var(--ice);padding:6px 10px;background:#0e1e36}\n#lazyx-nexus .dock{position:relative;display:grid;grid-template-columns:.9fr 1.14fr 1fr;gap:0;background:linear-gradient(108deg,#0b1429,#091126 50%,#0d1229);border-top:1px solid #7dbbfa35;padding:16px 0 17px;flex:none;box-shadow:0 -5px 35px #03061533}\n#lazyx-nexus .dock:before{content:\"\";position:absolute;top:-1px;height:1px;background:linear-gradient(90deg,transparent,#5cccff88,#9176ff88,transparent);left:14%;right:14%}\n#lazyx-nexus .unit{padding:0 clamp(14px,2.4cqw,36px);min-width:0}\n#lazyx-nexus .unit+.unit{border-left:1px solid #91baff20}\n#lazyx-nexus .unit-title{width:100%;justify-content:space-between;font-weight:500;color:#dceaff;font-size:13px;margin-bottom:10px}\n#lazyx-nexus .unit-title .en{color:#889fc4;font:11px/1.3 Consolas,monospace;letter-spacing:.1em}\n#lazyx-nexus .unit-title .ico{color:#7897bf}\n#lazyx-nexus .unit-title svg.lucide{width:15px;height:15px}\n#lazyx-nexus .summary{display:flex;align-items:center;gap:clamp(10px,2cqw,30px);height:80px}\n#lazyx-nexus .donut{display:grid;place-items:center;position:relative;height:66px;aspect-ratio:1;flex:none}\n#lazyx-nexus .donut svg{position:absolute;inset:0;display:block;width:100%;height:100%}\n#lazyx-nexus .donut span{font:500 16px Consolas,monospace;color:#dffbff}\n#lazyx-nexus .twoStats{display:grid;grid-template-columns:auto auto;align-items:center;gap:8px clamp(8px,1.4cqw,23px);font-size:12px;color:var(--pale)}\n#lazyx-nexus .twoStats b{font:500 17px/1.4 Consolas,monospace;letter-spacing:-.04em;color:#eff6ff;white-space:nowrap}\n#lazyx-nexus .twoStats small{font:12px \"Segoe UI\",sans-serif;color:#b4cae5}\n#lazyx-nexus .micro{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;font-size:11px;color:#aabbda;cursor:pointer}\n#lazyx-nexus .strip{display:grid;gap:3px}\n#lazyx-nexus .cell{display:block;background:var(--cell);border-radius:2px;height:11px;min-width:0}\n#lazyx-nexus .recent{display:grid;gap:2px}\n#lazyx-nexus .recent button{font-size:12px;gap:7px;padding:3px 0;justify-content:flex-start;color:#c2d2ec;max-width:100%;min-width:0}\n#lazyx-nexus .recent .ico{width:15px;height:15px;color:#839ed0}\n#lazyx-nexus .recent svg.lucide{width:14px;height:14px}\n#lazyx-nexus .recent time{color:#8ea3c6;margin-left:auto;flex:none;font-size:11px}\n</style>\n<style>\n#lazyx-nexus .floater{position:absolute;box-shadow:0 16px 50px #01041091,0 0 32px #1f63f51c;background:linear-gradient(150deg,#101f3bf9,#0a1128fc);border:1px solid #77bbff4a;border-radius:14px;z-index:6;padding:16px;backdrop-filter:blur(22px);font-size:13px;overflow:auto;scrollbar-width:thin;scrollbar-color:#426399 transparent;overscroll-behavior:contain}\n#lazyx-nexus .panel{left:70px;width:min(310px,calc(100% - 85px));top:50%;transform:translateY(-50%);max-height:calc(100% - 30px)}\n#lazyx-nexus .panel.rhs{left:auto;right:18px}\n#lazyx-nexus .panel.wide{width:min(414px,calc(100% - 80px));left:50%;transform:translate(-50%,-50%)}\n#lazyx-nexus .panel.preview{top:auto;bottom:18px;transform:none;right:18px;left:auto;width:min(280px,calc(100% - 40px))}\n#lazyx-nexus .panel h2{font-size:16px;font-weight:500;overflow-wrap:anywhere}\n#lazyx-nexus .panel p{font-size:13px;line-height:1.8;color:#bfd0e9;margin:10px 0 14px;overflow-wrap:anywhere}\n#lazyx-nexus .cap{font:11px/1.5 Consolas,monospace;letter-spacing:.14em;color:var(--ice);text-transform:uppercase}\n#lazyx-nexus .panel-head{margin-bottom:10px}\n#lazyx-nexus .panel-head button{width:27px;height:27px}\n#lazyx-nexus .panel-head .dim{overflow-wrap:anywhere}\n#lazyx-nexus .rowBtn{display:flex;justify-content:flex-start;padding:9px 7px;gap:9px;width:100%;font-size:13px;min-width:0}\n#lazyx-nexus .rowBtn .ico{color:#99b2d8}\n#lazyx-nexus .rowBtn .trail{margin-left:auto;font-size:11px;flex:none;color:#91aace}\n#lazyx-nexus .rowBtn.active{background:#53aeff24;color:#a7eeff}\n#lazyx-nexus .rowBtn .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 9px var(--accent);margin-right:4px;flex:none}\n#lazyx-nexus .cta{display:flex;width:100%;background:linear-gradient(100deg,#1184ad4d,#3267c742);color:#9eeaff;padding:9px;border:1px solid #6ad1ff40}\n#lazyx-nexus .section{margin:13px 0 5px;border-top:1px solid #8cbfff23;padding-top:11px}\n#lazyx-nexus .chip{padding:5px 10px;font-size:12px;background:#709bda18;line-height:1.5}\n#lazyx-nexus .chip.sel{color:#93eeff;background:#1399ea33}\n#lazyx-nexus .chips{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}\n#lazyx-nexus .task{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}\n#lazyx-nexus .task input{appearance:auto;accent-color:var(--ice);height:15px;width:15px;flex:none}\n#lazyx-nexus .task input:checked+span{text-decoration:line-through;color:var(--pale)}\n#lazyx-nexus .results{width:max(100%,310px);top:45px;left:50%;transform:translateX(-50%);padding:7px;max-height:360px}\n#lazyx-nexus .results .empty{padding:18px}\n#lazyx-nexus .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:4px;margin:12px 0 8px}\n#lazyx-nexus .heat button{width:100%;height:17px;background:var(--cell);border-radius:3px}\n#lazyx-nexus .heat button.sel{box-shadow:0 0 0 1px #d7fcff}\n#lazyx-nexus .trend{width:100%;height:62px;display:block;margin:5px 0 2px}\n#lazyx-nexus .panel.wide{padding:12px 16px}\n#lazyx-nexus .panel.wide .panel-head{margin-bottom:6px}\n#lazyx-nexus .panel.wide .chips{margin:6px 0}\n#lazyx-nexus .panel.wide .section{margin:7px 0 4px;padding-top:7px}\n#lazyx-nexus .panel.wide .heat{margin:7px 0;gap:3px}\n#lazyx-nexus .panel.wide .heat button{height:15px}\n#lazyx-nexus .bubble{position:absolute;pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap;background:#09152eed;color:#f4faff;border:1px solid #74dcff57;border-radius:7px;padding:6px 9px;font-size:12px;z-index:4}\n#lazyx-nexus .focus .dock,#lazyx-nexus .focus .left,#lazyx-nexus .focus .hint{display:none}\n#lazyx-nexus .screenReader{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}\n@container (max-width:855px){\n  #lazyx-nexus .unit-title .en{display:none}\n  #lazyx-nexus .twoStats{display:flex;flex-direction:column;align-items:flex-start;gap:0}\n  #lazyx-nexus .twoStats b{font-size:15px}\n  #lazyx-nexus .unit{padding:0 14px}\n  #lazyx-nexus .dock{grid-template-columns:.83fr 1.14fr 1fr}\n  #lazyx-nexus .topright{gap:10px}\n  #lazyx-nexus .demoTag{font-size:10px}\n  #lazyx-nexus .rail.left{left:10px}#lazyx-nexus .rail.right{right:10px}\n  #lazyx-nexus .world-label{font-size:13px}\n}\n@container (max-width:675px){\n  #lazyx-nexus .top{height:96px;grid-template-columns:1fr auto;gap:4px 10px;padding:6px 14px 8px}\n  #lazyx-nexus .lookup{grid-column:1/-1;order:3}#lazyx-nexus .inputWrap{height:33px}\n  #lazyx-nexus .word{font-size:17px}#lazyx-nexus .brand-mark{width:28px}#lazyx-nexus .brand-mark .lucide{width:28px}\n  #lazyx-nexus #nxTime{font-size:16px}\n  #lazyx-nexus .shell{height:789px}\n  #lazyx-nexus .dock{grid-template-columns:.82fr 1.15fr;row-gap:11px;padding:13px 0 10px}\n  #lazyx-nexus .unit:last-child{grid-column:1/-1;border:0;display:flex;gap:6px;align-items:center;border-top:1px solid var(--edge);padding-top:8px}\n  #lazyx-nexus .unit:last-child .unit-title{width:auto;flex:none;gap:3px;margin:0}\n  #lazyx-nexus .recent{grid-template-columns:1fr 1fr;min-width:0;flex:1}\n  #lazyx-nexus .recent button:nth-child(3),#lazyx-nexus .recent time{display:none}\n  #lazyx-nexus .unit-title{font-size:12px;margin-bottom:6px}\n  #lazyx-nexus .micro{gap:3px 6px}\n  #lazyx-nexus .strip{gap:2px}\n  #lazyx-nexus .donut{height:53px}#lazyx-nexus .donut span{font-size:13px}\n  #lazyx-nexus .rail{transform:none;top:auto;bottom:12px;flex-direction:row;gap:0;padding:2px}\n  #lazyx-nexus .rail .divider{display:none}\n  #lazyx-nexus .hint{display:none}\n  #lazyx-nexus .meta{top:15px;left:13px;gap:9px}\n  #lazyx-nexus .corner{right:10px;top:8px}\n  #lazyx-nexus .skip{bottom:60px}\n  #lazyx-nexus .world-label{font-size:12px;padding:5px}\n  #lazyx-nexus .world-label .num{display:none}\n  #lazyx-nexus .panel,#lazyx-nexus .panel.wide,#lazyx-nexus .panel.rhs,#lazyx-nexus .panel.preview{width:calc(100% - 24px);left:12px;right:auto;bottom:62px;top:auto;transform:none;max-height:calc(100% - 82px)}\n  #lazyx-nexus .panel.preview p{margin:4px 0 10px}\n  #lazyx-nexus .files{display:none}\n  #lazyx-nexus .results{width:100%}\n}\n@container (max-width:410px){\n  #lazyx-nexus .topright .demoTag{display:none}\n  #lazyx-nexus .recent{grid-template-columns:1fr}#lazyx-nexus .recent button:nth-child(2){display:none}\n  #lazyx-nexus .unit{padding:0 9px}\n  #lazyx-nexus .summary{gap:6px}\n  #lazyx-nexus .donut{height:43px}\n  #lazyx-nexus .twoStats b{font-size:13px}\n  #lazyx-nexus .twoStats{font-size:11px}\n  #lazyx-nexus .rail .round{width:33px;height:38px}\n  #lazyx-nexus .rail.left{left:5px}#lazyx-nexus .rail.right{right:5px}\n}\n</style>\n<style>\n#lazyx-nexus .shell{\n --entry-head:0;--entry-dock:0;--entry-tools:0;--entry-stats:0;--entry-hint:0;\n --ride-x:0px;--ride-y:0px;\n}\n#lazyx-nexus .top{opacity:var(--entry-head);transform:translateY(calc((var(--entry-head) - 1)*36px));background:linear-gradient(#080e21eb,#070f20bd)}\n#lazyx-nexus .dock{opacity:var(--entry-dock);transform:translateY(calc((1 - var(--entry-dock))*46px));z-index:2;background:linear-gradient(115deg,#091328ef,#081428df,#0c142bf0)}\n#lazyx-nexus .dock .unit{opacity:var(--entry-unit,1);translate:0 calc((1 - var(--entry-unit,1))*14px)}\n#lazyx-nexus .left,#lazyx-nexus .right{opacity:var(--entry-tools)}\n#lazyx-nexus .rail.left{translate:calc((var(--entry-tools) - 1)*30px + var(--ride-x)) var(--ride-y)}\n#lazyx-nexus .rail.right{translate:calc((1 - var(--entry-tools))*30px + var(--ride-x)) var(--ride-y)}\n#lazyx-nexus .meta,#lazyx-nexus .corner{opacity:var(--entry-stats)}\n#lazyx-nexus .hint{opacity:var(--entry-hint)}\n#lazyx-nexus .shell.entering :is(.top,.dock,.rail,.corner,.meta,.hint,.labels){pointer-events:none}\n#lazyx-nexus .shell.entering .labels button{pointer-events:none}\n#lazyx-nexus .map{overflow:visible}\n#lazyx-nexus .skip{z-index:14;bottom:18px;right:22px;letter-spacing:.04em;display:flex;align-items:center;gap:9px;font-size:12px;background:#0714289c;color:#cbdff8;padding:8px 13px;border:1px solid #a9cbff3b;border-radius:24px;backdrop-filter:blur(8px)}\n#lazyx-nexus .skip svg{width:16px;height:16px;transform:rotate(-90deg)}\n#lazyx-nexus .skip circle:last-child{stroke-dasharray:44;stroke-dashoffset:var(--progress,44)}\n#lazyx-nexus .shell .top,#lazyx-nexus .shell .dock{will-change:transform,opacity}\n#lazyx-nexus .shell.opening .top{transform-origin:50% 0;transform:perspective(840px) translateY(calc((var(--entry-head) - 1)*35px)) rotateX(calc((var(--entry-head) - 1)*18deg))}\n#lazyx-nexus .shell.opening .dock{transform-origin:50% 100%;transform:perspective(840px) translateY(calc((1 - var(--entry-dock))*46px)) rotateX(calc((1 - var(--entry-dock))*21deg))}\n#lazyx-nexus .shell .map .labels .world-label{transition:none;will-change:auto;color:#e0ebff;text-shadow:0 1px 3px #021326,0 0 5px #051329,0 0 12px #041022}\n#lazyx-nexus .shell .map .labels .world-label.today{color:#c8e9ff}\n#lazyx-nexus .shell .map .labels .world-label.picked{color:#fff}\n#lazyx-nexus .shell .recent button.locating{color:#c5f2ff;background:linear-gradient(90deg,#5395f827,transparent)}\n#lazyx-nexus .shell .recent button.locating .ico{color:#88eaff}\n#lazyx-nexus .shell .navback{max-width:calc(100% - 288px);min-width:0}\n#lazyx-nexus .shell .navback .cut{white-space:nowrap}\n#lazyx-nexus .navback .destination{color:#a0eafa}\n#lazyx-nexus .map .panel.preview{pointer-events:auto}\n#lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:nx-arrival .54s cubic-bezier(.22,.58,.28,1) both}\n@keyframes nx-arrival{from{opacity:0;translate:0 13px}to{opacity:1;translate:0 0}}\n@container (max-width:565px){\n #lazyx-nexus .shell .navback{left:10px;padding:6px 7px;gap:4px;max-width:calc(100% - 175px);font-size:12px}\n}\n@container (max-width:440px){\n #lazyx-nexus .shell .navback{max-width:calc(100% - 116px)}\n}\n@media(prefers-reduced-motion:reduce){\n #lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:none}\n}\n#lazyx-nexus .shell .top::after,#lazyx-nexus .shell .dock::after{content:\"\";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 48% 135% at var(--tide,20%) 10%,#69b7ff10,transparent 86%)}\n#lazyx-nexus .shell .top::after{background:radial-gradient(ellipse 33% 135% at calc(100% - var(--tide,20%)) 95%,#7cc7ff13,transparent 80%)}\n#lazyx-nexus .shell .rail .round[data-do=\"motion\"]{color:#bceaff}\n#lazyx-nexus .shell.opening .skip{opacity:var(--skip-lit,1)}\n#lazyx-nexus .shell:not(.opening) .skip{display:none}\n#lazyx-nexus .skip:hover{color:#fff;background:#142844}\n@container (max-width:675px){\n #lazyx-nexus .rail.left,#lazyx-nexus .rail.right{translate:0 calc((1 - var(--entry-tools))*18px)}\n #lazyx-nexus .shell>.skip{right:14px;bottom:14px}\n}\n:host{color-scheme:dark;display:block;overflow:hidden;user-select:none}\n#lazyx-nexus,#lazyx-nexus .shell{height:100%;width:100%;outline:none}\n#lazyx-nexus .shell .topright{gap:18px}\n#lazyx-nexus .shell .return{color:#bcd1ed;font-size:12px;display:flex;align-items:center;padding:6px 9px;gap:6px;border:1px solid #87acd841}\n#lazyx-nexus .shell .return svg{width:15px;height:15px}\n#lazyx-nexus .excerpt{user-select:text;max-height:10em;overflow:auto}\n#lazyx-nexus .excerpt img{display:block;width:100%;height:100px;object-fit:contain;margin-top:5px}\n#lazyx-nexus .panel .task{overflow-wrap:anywhere}\n#lazyx-nexus .panel .task .ico{flex-shrink:0;color:#75dffd}\n#lazyx-nexus .panel .task span{min-width:0}\n#lazyx-nexus .results{max-height:min(52vh,410px)}\n#lazyx-nexus .map .panel.preview{bottom:36px}\n#lazyx-nexus .vault{max-width:23vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#lazyx-nexus .shell .word,#lazyx-nexus .shell .vault{display:block}\n#lazyx-nexus .ico i:has(svg)::before{display:none;content:none}\n#lazyx-nexus .return i{display:inline-flex;align-items:center}\n#lazyx-nexus .shell #nxQuery{user-select:text;outline:none}\n#lazyx-nexus .shell .rowBtn .trail{max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#lazyx-nexus .world-label{max-width:230px;overflow:hidden;text-overflow:ellipsis}\n@container(max-width:855px){#lazyx-nexus .shell .topright{gap:4px}#lazyx-nexus .shell .return span{display:none}#lazyx-nexus .shell .return{padding:6px}}\n@container(max-width:675px){#lazyx-nexus .map .panel.preview{bottom:61px;max-height:calc(100% - 103px)}}\n@media(max-height:610px){#lazyx-nexus .dock{display:none}#lazyx-nexus .top{height:54px}#lazyx-nexus .hint{display:none}}\n@media(max-height:610px) and (max-width:675px){#lazyx-nexus .top{height:91px}}\n</style>\n<div class=\"shell opening\">\n  <header class=\"top\">\n    <button class=\"brand\" data-do=\"home\" aria-label=\"返回知识图谱\">\n      <span class=\"brand-mark ico\"><i data-lucide=\"waypoints\" data-alt=\"∴\" aria-hidden=\"true\"></i></span>\n      <span><span class=\"word\">NEXUS</span><span class=\"vault\"></span></span>\n    </button>\n    <div class=\"lookup\">\n      <label class=\"inputWrap\">\n        <span class=\"ico\"><i data-lucide=\"search\" data-alt=\"⌕\" aria-hidden=\"true\"></i></span>\n        <input id=\"nxQuery\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"搜索笔记或领域\" placeholder=\"搜索笔记、领域或日期…\" aria-controls=\"nxResults\" aria-expanded=\"false\">\n        <span class=\"key\">/</span>\n      </label>\n      <div id=\"nxResults\" class=\"floater results\" hidden></div>\n    </div>\n    <div class=\"topright\">\n<button class=\"return\" data-do=\"exit\" title=\"返回原工作区 (Esc)\" aria-label=\"返回原工作区\"><i data-lucide=\"panels-top-left\" data-alt=\"↩\"></i><span>工作区</span></button>\n      <div class=\"clock digits\"><time id=\"nxTime\">--:--:--</time><div id=\"nxDate\"></div></div>\n    </div>\n  </header>\n  <main class=\"map\" aria-label=\"三维图谱\">\n    <canvas id=\"nxSpace\" role=\"img\" aria-label=\"用蓝白色圆点和细线组成的三维知识图谱。可用搜索或文件栏访问所有笔记。\"></canvas>\n    <div class=\"labels\"></div>\n    <div class=\"meta\"><div><span class=\"ico\"><i data-lucide=\"files\" data-alt=\"▤\"></i></span>笔记 <b>—</b></div><span class=\"sep\"></span><div><span class=\"ico\"><i data-lucide=\"waypoints\" data-alt=\"◇\"></i></span>关联 <b>—</b></div></div>\n    <button class=\"navback\" data-do=\"back\" hidden></button>\n    <nav class=\"rail left\" aria-label=\"常用功能\"></nav>\n    <nav class=\"rail right\" aria-label=\"镜头控制\"></nav>\n    <div class=\"corner\"></div>\n    <div class=\"hint\"><span><i data-lucide=\"move\"></i> 拖动节点</span><span><i data-lucide=\"move-3d\"></i> 拖空白处旋转</span><span><i data-lucide=\"mouse\"></i> 滚轮缩放</span><span><i data-lucide=\"mouse-pointer-2\"></i> 单击预览 · 双击打开</span></div>\n    <div class=\"bubble cut\" hidden></div>\n    <aside class=\"floater panel\" hidden></aside>\n  </main>\n  <footer class=\"dock\">\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"tasks\"><span class=\"flex\">今日概览 <span class=\"en\">TODAY</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <div class=\"summary\"></div>\n    </section>\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"tracker\"><span class=\"flex\">活动追踪 <span class=\"en\">TRACKER</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <button class=\"micro\" data-do=\"tracker\" aria-label=\"展开打卡记录和趋势图\"></button>\n    </section>\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"recent\"><span class=\"flex\">最近编辑 <span class=\"en\">RECENT</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <div class=\"recent\"></div>\n    </section>\n  </footer>\n  <button class=\"skip\" data-do=\"skip\"><svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"7\" stroke=\"#93b9e344\" stroke-width=\"1.4\" fill=\"none\"/><circle cx=\"9\" cy=\"9\" r=\"7\" stroke=\"#b8e1ff\" stroke-linecap=\"round\" stroke-width=\"1.5\" fill=\"none\"/></svg>跳过开场</button>\n  <div class=\"screenReader\" aria-live=\"polite\"></div>\n</div>\n</div>";
+const NEXUS_TEMPLATE="<div id=\"lazyx-nexus\" lang=\"zh-CN\" aria-label=\"Lyra 知识图谱\">\n<style>\n#lazyx-nexus{\n  --ice:#64e4ff;--lit:#e9f4ff;--pale:#96abc9;--violet:#a897ff;--edge:#7db7ff24;--glaze:#0b1428f5;\n  position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;color-scheme:dark;\n  font:14px/1.5 \"Segoe UI\",\"Microsoft YaHei UI\",\"PingFang SC\",sans-serif;color:var(--lit);background:#030617;\n  -webkit-font-smoothing:antialiased;text-align:left;letter-spacing:normal\n}\n#lazyx-nexus *{box-sizing:border-box}\n#lazyx-nexus [hidden]{display:none!important}\n#lazyx-nexus :is(h1,h2,h3,p){margin:0;color:inherit}\n#lazyx-nexus button,#lazyx-nexus input{font:inherit;letter-spacing:inherit;line-height:1.4;color:inherit;border:0;box-shadow:none;min-width:0;margin:0;background:transparent}\n#lazyx-nexus button{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:left;cursor:pointer;transition:background-color .18s,color .18s;user-select:none;padding:0;white-space:normal;border-radius:7px}\n#lazyx-nexus button:hover{color:var(--ice);background:#65bcff16}\n#lazyx-nexus button:focus-visible,#lazyx-nexus input:focus-visible{outline:2px solid var(--ice);outline-offset:1px}\n#lazyx-nexus svg.lucide{width:17px;height:17px;stroke-width:1.65;flex:none}\n#lazyx-nexus .ico{display:inline-grid;place-items:center;width:19px;height:19px;flex:none}\n#lazyx-nexus .ico i:before{content:attr(data-alt);font:17px/1 \"Segoe UI Symbol\",sans-serif}\n#lazyx-nexus .ico i{display:inline-grid;place-items:center}\n#lazyx-nexus .digits{font-variant-numeric:tabular-nums}\n#lazyx-nexus .mono{font-family:Consolas,\"SFMono-Regular\",monospace;letter-spacing:.06em}\n#lazyx-nexus .flex{display:flex;align-items:center;gap:8px}\n#lazyx-nexus .split{display:flex;align-items:center;justify-content:space-between;gap:8px}\n#lazyx-nexus .dim{color:var(--pale);font-size:12px}\n#lazyx-nexus .cyan{color:var(--ice)}\n#lazyx-nexus .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#lazyx-nexus .shell{position:relative;display:flex;flex-direction:column;height:clamp(665px,68cqw,1020px);background:#030613;overflow:hidden}\n#lazyx-nexus:fullscreen .shell{height:100dvh}\n#lazyx-nexus .top{position:relative;z-index:9;display:grid;align-items:center;grid-template-columns:1fr minmax(225px,34%) 1fr;gap:15px;padding:0 24px;height:72px;flex:none;background:linear-gradient(#080e21eb,#060c1fbf);border-bottom:1px solid var(--edge)}\n#lazyx-nexus .brand{justify-self:start;gap:10px;text-align:left}\n#lazyx-nexus .brand:hover{background:transparent}\n#lazyx-nexus .brand-mark{width:39px;height:39px;background:radial-gradient(circle,#54dfff25,transparent 73%);display:grid;place-items:center;color:var(--ice);filter:drop-shadow(0 0 7px #3baeff8a)}\n#lazyx-nexus .brand-mark svg.lucide{height:34px;width:34px;stroke-width:1.35}\n#lazyx-nexus .brand-mark i:before{font-size:32px}\n#lazyx-nexus .word{display:block;font:650 20px/1.2 \"Segoe UI\",Arial,sans-serif;letter-spacing:.21em;color:#f5fbff}\n#lazyx-nexus .vault{display:block;font:11px/1.55 Consolas,monospace;color:#97adcf;letter-spacing:.075em}\n#lazyx-nexus .lookup{position:relative}\n#lazyx-nexus .inputWrap{height:38px;border-radius:9px;background:#0d1830c4;display:flex;gap:10px;align-items:center;padding:0 12px;border:1px solid #8ac8ff38;color:#88a6cd}\n#lazyx-nexus .inputWrap:focus-within{border-color:#69d8f7aa;box-shadow:0 0 14px #269bf926}\n#lazyx-nexus .inputWrap input{padding:0;width:100%;height:100%;color:var(--lit);outline:none;font-size:13px}\n#lazyx-nexus .inputWrap input::placeholder{color:#91a4c0}\n#lazyx-nexus .key{padding:0 5px;min-width:18px;border-radius:4px;border:1px solid #93baff42;background:#8dbaff0d;text-align:center;color:#90abcf;font:12px/18px Consolas,monospace}\n#lazyx-nexus .topright{display:flex;align-items:center;justify-self:end;gap:19px}\n#lazyx-nexus .clock{text-align:right;display:grid;gap:1px}\n#lazyx-nexus #nxTime{font:500 20px/1.15 Consolas,monospace;letter-spacing:.06em;color:#f0f8ff}\n#lazyx-nexus #nxDate{font:11px/1.5 \"Segoe UI\",sans-serif;color:#9bb1d4;white-space:nowrap;letter-spacing:.03em}\n#lazyx-nexus .demoTag{font:11px/1.55 Consolas,monospace;display:flex;align-items:center;gap:6px;letter-spacing:.085em;color:#adbcda}\n#lazyx-nexus .demoTag:before{content:\"\";width:5px;height:5px;border-radius:50%;background:#5cf5db;box-shadow:0 0 8px #5cf5db}\n#lazyx-nexus .map{flex:1;position:relative;isolation:isolate;min-height:0;background:radial-gradient(ellipse at 45% 50%,#0a1c45,transparent 74%),#030716}\n#lazyx-nexus canvas{display:block;position:absolute;width:100%;height:100%;inset:0;touch-action:none;user-select:none}\n#lazyx-nexus #nxSpace{cursor:grab}\n#lazyx-nexus .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}\n#lazyx-nexus .world-label{position:absolute;left:0;top:0;will-change:transform;pointer-events:auto;white-space:nowrap;gap:5px;padding:3px 7px;text-shadow:0 1px 4px #030717,0 1px 10px #030717,0 0 15px var(--accent);font-size:14px;font-weight:500;letter-spacing:.025em;color:#f0f6ff;background:radial-gradient(ellipse,#040a1ecc,transparent 76%)}\n#lazyx-nexus .world-label:hover{color:var(--accent);background:#071025da}\n#lazyx-nexus .world-label .pip{width:5px;height:5px;box-shadow:0 0 7px var(--accent);background:var(--accent);transform:rotate(45deg);flex:none}\n#lazyx-nexus .world-label .num{color:var(--accent);font:11px/1.2 Consolas,monospace;letter-spacing:0}\n#lazyx-nexus .world-label.today{font-size:12px;color:#b9f5ff;background:#08304ab3;border:1px solid #48dfff55;border-radius:20px;padding:3px 9px}\n#lazyx-nexus .meta{position:absolute;left:23px;top:17px;display:flex;align-items:center;gap:14px;pointer-events:none;color:#b0c3df;font-size:12px}\n#lazyx-nexus .meta div{display:flex;align-items:center;gap:6px}\n#lazyx-nexus .meta .ico{color:#86b4e6}\n#lazyx-nexus .meta b{font:500 15px/1.4 Consolas,monospace;color:#ecf5ff}\n#lazyx-nexus .meta .sep{width:1px;height:12px;background:#759ac755}\n#lazyx-nexus .navback{position:absolute;top:12px;left:20px;background:#0b1a32ed;color:#cceaff;border:1px solid #5491c84a;padding:6px 10px;font-size:13px}\n#lazyx-nexus .rail{position:absolute;top:50%;transform:translateY(-50%);background:linear-gradient(140deg,#121f3994,#071027a8);border:1px solid #a0caff28;backdrop-filter:blur(14px);border-radius:13px;display:flex;flex-direction:column;align-items:center;padding:4px;color:#a6bedf;gap:3px}\n#lazyx-nexus .rail.left{left:17px}\n#lazyx-nexus .rail.right{right:17px}\n#lazyx-nexus .rail .divider{width:18px;height:1px;background:var(--edge);margin:2px auto}\n#lazyx-nexus .round{width:34px;height:34px;flex:none;color:#adbfde}\n#lazyx-nexus .round.active{color:var(--ice);background:#43afff24}\n#lazyx-nexus .rail .round:is(:hover,.active){color:var(--ice);background:#55cfff1f}\n#lazyx-nexus .corner{position:absolute;right:20px;top:10px;display:flex;align-items:center;gap:5px}\n#lazyx-nexus .corner button{font-size:12px;color:#a7bcdd}\n#lazyx-nexus .corner .reset-net{border:1px solid #75b4ed38;padding:5px 9px;background:#08132cbd;gap:5px}\n#lazyx-nexus .reset-net .lucide{width:14px;height:14px}\n#lazyx-nexus .labels .world-label{pointer-events:none;color:#d2deef;font-weight:400;letter-spacing:.02em;font-size:13px;\n background:none;text-shadow:0 1px 4px #021326,0 0 8px #051329,0 0 12px #041022;padding:2px 6px;gap:0}\n#lazyx-nexus .labels .world-label .pip,#lazyx-nexus .labels .world-label .num{display:none}\n#lazyx-nexus .labels .world-label.today{color:#d0ebff;border:none;background:none;font-size:12px}\n#lazyx-nexus .labels .world-label.picked{color:#fff;background:#06162ad6}\n#lazyx-nexus .corner .label-switch{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;color:#afc2d9}\n#lazyx-nexus .corner .label-switch[aria-pressed=\"false\"]{color:#879cb7}\n#lazyx-nexus .corner .label-switch .ico,#lazyx-nexus .corner .label-switch .lucide{width:15px;height:15px}\n@container (max-width:565px){\n #lazyx-nexus .corner .label-switch span:last-child{display:none}\n #lazyx-nexus .labels .world-label{font-size:12px}\n}\n#lazyx-nexus .labels .world-label.picked{color:var(--accent);background:#08142ccc}\n@container (max-width:440px){\n #lazyx-nexus .corner .reset-net{padding:5px 6px}\n #lazyx-nexus .corner .reset-net .ico{display:none}\n #lazyx-nexus .navback:not([hidden])~.corner .reset-net{display:none}\n}\n#lazyx-nexus .world-label{background:radial-gradient(ellipse,#04091de6 11%,#04091d80 58%,transparent 79%);text-shadow:0 2px 3px #030615,0 0 7px #04091d,0 0 14px var(--accent)}\n@container (max-width:520px){\n #lazyx-nexus .corner{gap:0;right:5px}\n #lazyx-nexus .meta .ico{display:none}\n}\n#lazyx-nexus .hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#8298ba;display:flex;align-items:center;gap:15px;white-space:nowrap;font-size:11px;pointer-events:none;text-shadow:0 1px 4px #030617}\n#lazyx-nexus .hint span{display:flex;align-items:center;gap:4px}\n#lazyx-nexus .hint .lucide{width:14px;height:14px}\n#lazyx-nexus .skip{position:absolute;bottom:10px;right:16px;font-size:12px;color:var(--ice);padding:6px 10px;background:#0e1e36}\n#lazyx-nexus .dock{position:relative;display:grid;grid-template-columns:.9fr 1.14fr 1fr;gap:0;background:linear-gradient(108deg,#0b1429,#091126 50%,#0d1229);border-top:1px solid #7dbbfa35;padding:16px 0 17px;flex:none;box-shadow:0 -5px 35px #03061533}\n#lazyx-nexus .dock:before{content:\"\";position:absolute;top:-1px;height:1px;background:linear-gradient(90deg,transparent,#5cccff88,#9176ff88,transparent);left:14%;right:14%}\n#lazyx-nexus .unit{padding:0 clamp(14px,2.4cqw,36px);min-width:0}\n#lazyx-nexus .unit+.unit{border-left:1px solid #91baff20}\n#lazyx-nexus .unit-title{width:100%;justify-content:space-between;font-weight:500;color:#dceaff;font-size:13px;margin-bottom:10px}\n#lazyx-nexus .unit-title .en{color:#889fc4;font:11px/1.3 Consolas,monospace;letter-spacing:.1em}\n#lazyx-nexus .unit-title .ico{color:#7897bf}\n#lazyx-nexus .unit-title svg.lucide{width:15px;height:15px}\n#lazyx-nexus .summary{display:flex;align-items:center;gap:clamp(10px,2cqw,30px);height:80px}\n#lazyx-nexus .donut{display:grid;place-items:center;position:relative;height:66px;aspect-ratio:1;flex:none}\n#lazyx-nexus .donut svg{position:absolute;inset:0;display:block;width:100%;height:100%}\n#lazyx-nexus .donut span{font:500 16px Consolas,monospace;color:#dffbff}\n#lazyx-nexus .twoStats{display:grid;grid-template-columns:auto auto;align-items:center;gap:8px clamp(8px,1.4cqw,23px);font-size:12px;color:var(--pale)}\n#lazyx-nexus .twoStats b{font:500 17px/1.4 Consolas,monospace;letter-spacing:-.04em;color:#eff6ff;white-space:nowrap}\n#lazyx-nexus .twoStats small{font:12px \"Segoe UI\",sans-serif;color:#b4cae5}\n#lazyx-nexus .micro{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;font-size:11px;color:#aabbda;cursor:pointer}\n#lazyx-nexus .strip{display:grid;gap:3px}\n#lazyx-nexus .cell{display:block;background:var(--cell);border-radius:2px;height:11px;min-width:0}\n#lazyx-nexus .recent{display:grid;gap:2px}\n#lazyx-nexus .recent button{font-size:12px;gap:7px;padding:3px 0;justify-content:flex-start;color:#c2d2ec;max-width:100%;min-width:0}\n#lazyx-nexus .recent .ico{width:15px;height:15px;color:#839ed0}\n#lazyx-nexus .recent svg.lucide{width:14px;height:14px}\n#lazyx-nexus .recent time{color:#8ea3c6;margin-left:auto;flex:none;font-size:11px}\n\n#lazyx-nexus .brand{gap:12px}\n#lazyx-nexus .lyra-symbol{display:flex;gap:8px;align-items:center}\n#lazyx-nexus .lyra-symbol svg{stroke:none;fill:#f2f7fc}\n#lazyx-nexus .lyra-icon{width:33px;height:31px;overflow:visible}\n#lazyx-nexus .lyra-type{width:59px;height:24px;transform:translateY(2px)}\n#lazyx-nexus[data-desk] .lyra-symbol,#lazyx-nexus[data-desk] .shell .topright .return{display:none}\n@media(min-width:1041px){#lazyx-nexus[data-desk] .clock #nxTime{display:none}}\n#lazyx-nexus[data-desk] .vault{font:500 13px 'Segoe UI',sans-serif;letter-spacing:.04em}\n#lazyx-nexus[data-desk] .shell .top{background:#0a172cde}\n@container(min-width:676px){#lazyx-nexus[data-desk] .shell .top{height:57px}}\n@container(max-width:860px){#lazyx-nexus:not([data-desk]) .shell .vault{display:none}}\n</style>\n<style>\n#lazyx-nexus .floater{position:absolute;box-shadow:0 16px 50px #01041091,0 0 32px #1f63f51c;background:linear-gradient(150deg,#101f3bf9,#0a1128fc);border:1px solid #77bbff4a;border-radius:14px;z-index:6;padding:16px;backdrop-filter:blur(22px);font-size:13px;overflow:auto;scrollbar-width:thin;scrollbar-color:#426399 transparent;overscroll-behavior:contain}\n#lazyx-nexus .panel{left:70px;width:min(310px,calc(100% - 85px));top:50%;transform:translateY(-50%);max-height:calc(100% - 30px)}\n#lazyx-nexus .panel.rhs{left:auto;right:18px}\n#lazyx-nexus .panel.wide{width:min(414px,calc(100% - 80px));left:50%;transform:translate(-50%,-50%)}\n#lazyx-nexus .panel.preview{top:auto;bottom:18px;transform:none;right:18px;left:auto;width:min(280px,calc(100% - 40px))}\n#lazyx-nexus .panel h2{font-size:16px;font-weight:500;overflow-wrap:anywhere}\n#lazyx-nexus .panel p{font-size:13px;line-height:1.8;color:#bfd0e9;margin:10px 0 14px;overflow-wrap:anywhere}\n#lazyx-nexus .cap{font:11px/1.5 Consolas,monospace;letter-spacing:.14em;color:var(--ice);text-transform:uppercase}\n#lazyx-nexus .panel-head{margin-bottom:10px}\n#lazyx-nexus .panel-head button{width:27px;height:27px}\n#lazyx-nexus .panel-head .dim{overflow-wrap:anywhere}\n#lazyx-nexus .rowBtn{display:flex;justify-content:flex-start;padding:9px 7px;gap:9px;width:100%;font-size:13px;min-width:0}\n#lazyx-nexus .rowBtn .ico{color:#99b2d8}\n#lazyx-nexus .rowBtn .trail{margin-left:auto;font-size:11px;flex:none;color:#91aace}\n#lazyx-nexus .rowBtn.active{background:#53aeff24;color:#a7eeff}\n#lazyx-nexus .rowBtn .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 9px var(--accent);margin-right:4px;flex:none}\n#lazyx-nexus .cta{display:flex;width:100%;background:linear-gradient(100deg,#1184ad4d,#3267c742);color:#9eeaff;padding:9px;border:1px solid #6ad1ff40}\n#lazyx-nexus .section{margin:13px 0 5px;border-top:1px solid #8cbfff23;padding-top:11px}\n#lazyx-nexus .chip{padding:5px 10px;font-size:12px;background:#709bda18;line-height:1.5}\n#lazyx-nexus .chip.sel{color:#93eeff;background:#1399ea33}\n#lazyx-nexus .chips{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}\n#lazyx-nexus .task{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}\n#lazyx-nexus .task input{appearance:auto;accent-color:var(--ice);height:15px;width:15px;flex:none}\n#lazyx-nexus .task input:checked+span{text-decoration:line-through;color:var(--pale)}\n#lazyx-nexus .results{width:max(100%,310px);top:45px;left:50%;transform:translateX(-50%);padding:7px;max-height:360px}\n#lazyx-nexus .results .empty{padding:18px}\n#lazyx-nexus .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:4px;margin:12px 0 8px}\n#lazyx-nexus .heat button{width:100%;height:17px;background:var(--cell);border-radius:3px}\n#lazyx-nexus .heat button.sel{box-shadow:0 0 0 1px #d7fcff}\n#lazyx-nexus .trend{width:100%;height:62px;display:block;margin:5px 0 2px}\n#lazyx-nexus .panel.wide{padding:12px 16px}\n#lazyx-nexus .panel.wide .panel-head{margin-bottom:6px}\n#lazyx-nexus .panel.wide .chips{margin:6px 0}\n#lazyx-nexus .panel.wide .section{margin:7px 0 4px;padding-top:7px}\n#lazyx-nexus .panel.wide .heat{margin:7px 0;gap:3px}\n#lazyx-nexus .panel.wide .heat button{height:15px}\n#lazyx-nexus .bubble{position:absolute;pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap;background:#09152eed;color:#f4faff;border:1px solid #74dcff57;border-radius:7px;padding:6px 9px;font-size:12px;z-index:4}\n#lazyx-nexus .focus .dock,#lazyx-nexus .focus .left,#lazyx-nexus .focus .hint{display:none}\n#lazyx-nexus .screenReader{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}\n@container (max-width:855px){\n  #lazyx-nexus .unit-title .en{display:none}\n  #lazyx-nexus .twoStats{display:flex;flex-direction:column;align-items:flex-start;gap:0}\n  #lazyx-nexus .twoStats b{font-size:15px}\n  #lazyx-nexus .unit{padding:0 14px}\n  #lazyx-nexus .dock{grid-template-columns:.83fr 1.14fr 1fr}\n  #lazyx-nexus .topright{gap:10px}\n  #lazyx-nexus .demoTag{font-size:10px}\n  #lazyx-nexus .rail.left{left:10px}#lazyx-nexus .rail.right{right:10px}\n  #lazyx-nexus .world-label{font-size:13px}\n}\n@container (max-width:675px){\n  #lazyx-nexus .top{height:96px;grid-template-columns:1fr auto;gap:4px 10px;padding:6px 14px 8px}\n  #lazyx-nexus .lookup{grid-column:1/-1;order:3}#lazyx-nexus .inputWrap{height:33px}\n  #lazyx-nexus .word{font-size:17px}#lazyx-nexus .brand-mark{width:28px}#lazyx-nexus .brand-mark .lucide{width:28px}\n  #lazyx-nexus #nxTime{font-size:16px}\n  #lazyx-nexus .shell{height:789px}\n  #lazyx-nexus .dock{grid-template-columns:.82fr 1.15fr;row-gap:11px;padding:13px 0 10px}\n  #lazyx-nexus .unit:last-child{grid-column:1/-1;border:0;display:flex;gap:6px;align-items:center;border-top:1px solid var(--edge);padding-top:8px}\n  #lazyx-nexus .unit:last-child .unit-title{width:auto;flex:none;gap:3px;margin:0}\n  #lazyx-nexus .recent{grid-template-columns:1fr 1fr;min-width:0;flex:1}\n  #lazyx-nexus .recent button:nth-child(3),#lazyx-nexus .recent time{display:none}\n  #lazyx-nexus .unit-title{font-size:12px;margin-bottom:6px}\n  #lazyx-nexus .micro{gap:3px 6px}\n  #lazyx-nexus .strip{gap:2px}\n  #lazyx-nexus .donut{height:53px}#lazyx-nexus .donut span{font-size:13px}\n  #lazyx-nexus .rail{transform:none;top:auto;bottom:12px;flex-direction:row;gap:0;padding:2px}\n  #lazyx-nexus .rail .divider{display:none}\n  #lazyx-nexus .hint{display:none}\n  #lazyx-nexus .meta{top:15px;left:13px;gap:9px}\n  #lazyx-nexus .corner{right:10px;top:8px}\n  #lazyx-nexus .skip{bottom:60px}\n  #lazyx-nexus .world-label{font-size:12px;padding:5px}\n  #lazyx-nexus .world-label .num{display:none}\n  #lazyx-nexus .panel,#lazyx-nexus .panel.wide,#lazyx-nexus .panel.rhs,#lazyx-nexus .panel.preview{width:calc(100% - 24px);left:12px;right:auto;bottom:62px;top:auto;transform:none;max-height:calc(100% - 82px)}\n  #lazyx-nexus .panel.preview p{margin:4px 0 10px}\n  #lazyx-nexus .files{display:none}\n  #lazyx-nexus .results{width:100%}\n}\n@container (max-width:410px){\n  #lazyx-nexus .topright .demoTag{display:none}\n  #lazyx-nexus .recent{grid-template-columns:1fr}#lazyx-nexus .recent button:nth-child(2){display:none}\n  #lazyx-nexus .unit{padding:0 9px}\n  #lazyx-nexus .summary{gap:6px}\n  #lazyx-nexus .donut{height:43px}\n  #lazyx-nexus .twoStats b{font-size:13px}\n  #lazyx-nexus .twoStats{font-size:11px}\n  #lazyx-nexus .rail .round{width:33px;height:38px}\n  #lazyx-nexus .rail.left{left:5px}#lazyx-nexus .rail.right{right:5px}\n}\n</style>\n<style>\n#lazyx-nexus .shell{\n --entry-head:0;--entry-dock:0;--entry-tools:0;--entry-stats:0;--entry-hint:0;\n --ride-x:0px;--ride-y:0px;\n}\n#lazyx-nexus .top{opacity:var(--entry-head);transform:translateY(calc((var(--entry-head) - 1)*36px));background:linear-gradient(#080e21eb,#070f20bd)}\n#lazyx-nexus .dock{opacity:var(--entry-dock);transform:translateY(calc((1 - var(--entry-dock))*46px));z-index:2;background:linear-gradient(115deg,#091328ef,#081428df,#0c142bf0)}\n#lazyx-nexus .dock .unit{opacity:var(--entry-unit,1);translate:0 calc((1 - var(--entry-unit,1))*14px)}\n#lazyx-nexus .left,#lazyx-nexus .right{opacity:var(--entry-tools)}\n#lazyx-nexus .rail.left{translate:calc((var(--entry-tools) - 1)*30px + var(--ride-x)) var(--ride-y)}\n#lazyx-nexus .rail.right{translate:calc((1 - var(--entry-tools))*30px + var(--ride-x)) var(--ride-y)}\n#lazyx-nexus .meta,#lazyx-nexus .corner{opacity:var(--entry-stats)}\n#lazyx-nexus .hint{opacity:var(--entry-hint)}\n#lazyx-nexus .shell.entering :is(.top,.dock,.rail,.corner,.meta,.hint,.labels){pointer-events:none}\n#lazyx-nexus .shell.entering .labels button{pointer-events:none}\n#lazyx-nexus .map{overflow:visible}\n#lazyx-nexus .skip{z-index:14;bottom:18px;right:22px;letter-spacing:.04em;display:flex;align-items:center;gap:9px;font-size:12px;background:#0714289c;color:#cbdff8;padding:8px 13px;border:1px solid #a9cbff3b;border-radius:24px;backdrop-filter:blur(8px)}\n#lazyx-nexus .skip svg{width:16px;height:16px;transform:rotate(-90deg)}\n#lazyx-nexus .skip circle:last-child{stroke-dasharray:44;stroke-dashoffset:var(--progress,44)}\n#lazyx-nexus .shell .top,#lazyx-nexus .shell .dock{will-change:transform,opacity}\n#lazyx-nexus .shell.opening .top{transform-origin:50% 0;transform:perspective(840px) translateY(calc((var(--entry-head) - 1)*35px)) rotateX(calc((var(--entry-head) - 1)*18deg))}\n#lazyx-nexus .shell.opening .dock{transform-origin:50% 100%;transform:perspective(840px) translateY(calc((1 - var(--entry-dock))*46px)) rotateX(calc((1 - var(--entry-dock))*21deg))}\n#lazyx-nexus .shell .map .labels .world-label{transition:none;will-change:auto;color:#e0ebff;text-shadow:0 1px 3px #021326,0 0 5px #051329,0 0 12px #041022}\n#lazyx-nexus .shell .map .labels .world-label.today{color:#c8e9ff}\n#lazyx-nexus .shell .map .labels .world-label.picked{color:#fff}\n#lazyx-nexus .shell .recent button.locating{color:#c5f2ff;background:linear-gradient(90deg,#5395f827,transparent)}\n#lazyx-nexus .shell .recent button.locating .ico{color:#88eaff}\n#lazyx-nexus .shell .navback{max-width:calc(100% - 288px);min-width:0}\n#lazyx-nexus .shell .navback .cut{white-space:nowrap}\n#lazyx-nexus .navback .destination{color:#a0eafa}\n#lazyx-nexus .map .panel.preview{pointer-events:auto}\n#lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:nx-arrival .54s cubic-bezier(.22,.58,.28,1) both}\n@keyframes nx-arrival{from{opacity:0;translate:0 13px}to{opacity:1;translate:0 0}}\n@container (max-width:565px){\n #lazyx-nexus .shell .navback{left:10px;padding:6px 7px;gap:4px;max-width:calc(100% - 175px);font-size:12px}\n}\n@container (max-width:440px){\n #lazyx-nexus .shell .navback{max-width:calc(100% - 116px)}\n}\n@media(prefers-reduced-motion:reduce){\n #lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:none}\n}\n#lazyx-nexus .shell .top::after,#lazyx-nexus .shell .dock::after{content:\"\";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 48% 135% at var(--tide,20%) 10%,#69b7ff10,transparent 86%)}\n#lazyx-nexus .shell .top::after{background:radial-gradient(ellipse 33% 135% at calc(100% - var(--tide,20%)) 95%,#7cc7ff13,transparent 80%)}\n#lazyx-nexus .shell .rail .round[data-do=\"motion\"]{color:#bceaff}\n#lazyx-nexus .shell.opening .skip{opacity:var(--skip-lit,1)}\n#lazyx-nexus .shell:not(.opening) .skip{display:none}\n#lazyx-nexus .skip:hover{color:#fff;background:#142844}\n@container (max-width:675px){\n #lazyx-nexus .rail.left,#lazyx-nexus .rail.right{translate:0 calc((1 - var(--entry-tools))*18px)}\n #lazyx-nexus .shell>.skip{right:14px;bottom:14px}\n}\n:host{color-scheme:dark;display:block;overflow:hidden;user-select:none}\n#lazyx-nexus,#lazyx-nexus .shell{height:100%;width:100%;outline:none}\n#lazyx-nexus .shell .topright{gap:18px}\n#lazyx-nexus .shell .return{color:#bcd1ed;font-size:12px;display:flex;align-items:center;padding:6px 9px;gap:6px;border:1px solid #87acd841}\n#lazyx-nexus .shell .return svg{width:15px;height:15px}\n#lazyx-nexus .excerpt{user-select:text;max-height:10em;overflow:auto}\n#lazyx-nexus .excerpt img{display:block;width:100%;height:100px;object-fit:contain;margin-top:5px}\n#lazyx-nexus .panel .task{overflow-wrap:anywhere}\n#lazyx-nexus .panel .task .ico{flex-shrink:0;color:#75dffd}\n#lazyx-nexus .panel .task span{min-width:0}\n#lazyx-nexus .results{max-height:min(52vh,410px)}\n#lazyx-nexus .map .panel.preview{bottom:36px}\n#lazyx-nexus .vault{max-width:23vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#lazyx-nexus .shell .word,#lazyx-nexus .shell .vault{display:block}\n#lazyx-nexus .ico i:has(svg)::before{display:none;content:none}\n#lazyx-nexus .return i{display:inline-flex;align-items:center}\n#lazyx-nexus .shell #nxQuery{user-select:text;outline:none}\n#lazyx-nexus .shell .rowBtn .trail{max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#lazyx-nexus .world-label{max-width:230px;overflow:hidden;text-overflow:ellipsis}\n@container(max-width:855px){#lazyx-nexus .shell .topright{gap:4px}#lazyx-nexus .shell .return span{display:none}#lazyx-nexus .shell .return{padding:6px}}\n@container(max-width:675px){#lazyx-nexus .map .panel.preview{bottom:61px;max-height:calc(100% - 103px)}}\n@media(max-height:610px){#lazyx-nexus .dock{display:none}#lazyx-nexus .top{height:54px}#lazyx-nexus .hint{display:none}}\n@media(max-height:610px) and (max-width:675px){#lazyx-nexus .top{height:91px}}\n</style>\n<div class=\"shell opening\">\n  <header class=\"top\">\n    <button class=\"brand\" data-do=\"home\" aria-label=\"返回知识图谱\">\n      <span class=\"lyra-symbol\"><svg class=\"lyra-icon\" viewBox=\"0 0 36 34\" aria-hidden=\"true\"><defs><linearGradient id=\"lyra-wire-top\" x1=\"0\" y1=\"1\" x2=\".9\" y2=\"0\"><stop stop-color=\"#9aabff\"/><stop offset=\".58\" stop-color=\"var(--lyra-accent,#71e7ff)\"/><stop offset=\"1\" stop-color=\"#e5f7ff\"/></linearGradient><radialGradient id=\"lyra-gleam-top\"><stop stop-color=\"#c9f3ff\" stop-opacity=\".92\"/><stop offset=\".23\" stop-color=\"#7acbff\" stop-opacity=\".48\"/><stop offset=\"1\" stop-color=\"#428aff\" stop-opacity=\"0\"/></radialGradient></defs><path d=\"M29.7 6 21.8 14 9.9 9 3.8 24.2 16.2 29.4 21.8 14\" fill=\"none\" stroke=\"url(#lyra-wire-top)\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.6\"/><g fill=\"#a6eaff\" class=\"lyra-nodes\"><circle cx=\"9.9\" cy=\"9\" r=\"2.4\"/><circle cx=\"3.8\" cy=\"24.2\" r=\"2.15\" fill=\"#b3caff\"/><circle cx=\"16.2\" cy=\"29.4\" r=\"2.45\" fill=\"#a9dbff\"/><circle cx=\"21.8\" cy=\"14\" r=\"2.55\" fill=\"#d3f8ff\"/></g><circle class=\"lyra-halo\" cx=\"29.7\" cy=\"6\" r=\"11\" fill=\"url(#lyra-gleam-top)\"/><path d=\"M29.7 -.5C30.6 4.3 31.2 5 36 6 31.2 7 30.6 7.7 29.7 12.5 28.8 7.7 28.2 7 23.4 6 28.2 5 28.8 4.3 29.7 -.5Z\" fill=\"#f4fdff\"/></svg><svg class=\"lyra-type\" viewBox=\"0 0 54 22\" aria-hidden=\"true\"><title>Lyra</title><path fill-rule=\"evenodd\" d=\"M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z\"/></svg></span><span class=\"vault\"></span>\n    </button>\n    <div class=\"lookup\">\n      <label class=\"inputWrap\">\n        <span class=\"ico\"><i data-lucide=\"search\" data-alt=\"⌕\" aria-hidden=\"true\"></i></span>\n        <input id=\"nxQuery\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"搜索笔记或领域\" placeholder=\"搜索笔记、领域或日期…\" aria-controls=\"nxResults\" aria-expanded=\"false\">\n        <span class=\"key\">/</span>\n      </label>\n      <div id=\"nxResults\" class=\"floater results\" hidden></div>\n    </div>\n    <div class=\"topright\">\n<button class=\"return\" data-do=\"exit\" title=\"返回工作台 (Esc)\" aria-label=\"返回原工作区\"><i data-lucide=\"panels-top-left\" data-alt=\"↩\"></i><span>工作台</span></button>\n      <div class=\"clock digits\"><time id=\"nxTime\">--:--:--</time><div id=\"nxDate\"></div></div>\n    </div>\n  </header>\n  <main class=\"map\" aria-label=\"三维图谱\">\n    <canvas id=\"nxSpace\" role=\"img\" aria-label=\"用蓝白色圆点和细线组成的三维知识图谱。可用搜索或文件栏访问所有笔记。\"></canvas>\n    <div class=\"labels\"></div>\n    <div class=\"meta\"><div><span class=\"ico\"><i data-lucide=\"files\" data-alt=\"▤\"></i></span>笔记 <b>—</b></div><span class=\"sep\"></span><div><span class=\"ico\"><i data-lucide=\"waypoints\" data-alt=\"◇\"></i></span>关联 <b>—</b></div></div>\n    <button class=\"navback\" data-do=\"back\" hidden></button>\n    <nav class=\"rail left\" aria-label=\"常用功能\"></nav>\n    <nav class=\"rail right\" aria-label=\"镜头控制\"></nav>\n    <div class=\"corner\"></div>\n    <div class=\"hint\"><span><i data-lucide=\"move\"></i> 拖动节点</span><span><i data-lucide=\"move-3d\"></i> 拖空白处旋转</span><span><i data-lucide=\"mouse\"></i> 滚轮缩放</span><span><i data-lucide=\"mouse-pointer-2\"></i> 单击预览 · 双击打开</span></div>\n    <div class=\"bubble cut\" hidden></div>\n    <aside class=\"floater panel\" hidden></aside>\n  </main>\n  <footer class=\"dock\">\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"tasks\"><span class=\"flex\">今日概览 <span class=\"en\">TODAY</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <div class=\"summary\"></div>\n    </section>\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"tracker\"><span class=\"flex\">活动追踪 <span class=\"en\">TRACKER</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <button class=\"micro\" data-do=\"tracker\" aria-label=\"展开打卡记录和趋势图\"></button>\n    </section>\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"recent\"><span class=\"flex\">最近编辑 <span class=\"en\">RECENT</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <div class=\"recent\"></div>\n    </section>\n  </footer>\n  <button class=\"skip\" data-do=\"skip\"><svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"7\" stroke=\"#93b9e344\" stroke-width=\"1.4\" fill=\"none\"/><circle cx=\"9\" cy=\"9\" r=\"7\" stroke=\"#b8e1ff\" stroke-linecap=\"round\" stroke-width=\"1.5\" fill=\"none\"/></svg>跳过开场</button>\n  <div class=\"screenReader\" aria-live=\"polite\"></div>\n</div>\n</div>";
 function mountNexus(plugin,session,root,stats,animate,today){
 const app=plugin.app,document=root.ownerDocument,window=document.defaultView,$=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
 const listeners=new window.AbortController();session.dispose(()=>listeners.abort());
@@ -327,7 +328,7 @@ function dock(){
  updateSummary();uiIcons();
 }
 
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce=!plugin.options.motion;
 let play=!reduce,attachments=false,selected=null,sector=null,panelMode='',hover=null,dirty=true;
 let W=0,H=0,dpr=1,mobile=false,base=null,bg=null,phase=0,intro=reduce||!animate?1:0;
 const neutral=()=>({x:0,y:0,z:0,scale:1,yaw:0,pitch:0,roll:0,panX:0,panY:0});
@@ -353,13 +354,13 @@ function chromeAt(t){
     introWasVisible=opening
  }
 }
-const tuning={glow:1,density:1,motion:1,showDock:true,locate:2.8};
+const tuning={glow:1,density:1,motion:plugin.options.speed/.6,showDock:true,locate:2.8};
 const globalView=()=>({zone:null,note:null,detail:0,focus:0,spread:0});
 let view=globalView(),journey=null,settling=null;
 const ease=(a,b,t)=>.5-.5*cos(pi*clamp((t-a)/(b-a),0,1));
 let labelsOn=true;
 const shade=(color,a)=>color+Math.round(255*clamp(a,0,1)).toString(16).padStart(2,'0');
-const coreObj={name:'NEXUS · 单击返回全局',type:'home',i:7,color:'#dfedff',x:0,y:0,z:.105};
+const coreObj={name:'Lyra · 单击返回全局',type:'home',i:7,color:'#dfedff',x:0,y:0,z:.105};
 const systems=[coreObj,...groups];
 const colors=['#a8ceff','#b1c5ff','#d0ceff','#b6d0ff','#bed6ff','#c0e5ff','#caccff'];
 const poles=[[-.726,-.071,.066],[-.374,-.51,-.17],[.249,-.539,-.22],[.733,-.24,-.085],[.704,.351,.146],[.026,.552,.174],[-.522,.386,.161]];
@@ -1388,6 +1389,675 @@ session.updateLinks=(final=true)=>{if(!session.alive())return;if(final){clearTim
 session.dispose(()=>cancelAnimationFrame(frame));
 const ro=new ResizeObserver(()=>{if(abs(map.clientWidth-W)>.6||abs(map.clientHeight-H)>.6)resize()});ro.observe(map);session.dispose(()=>ro.disconnect());
 const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;dirty=true});io.observe(root);session.dispose(()=>io.disconnect());
+session.locate=file=>{const n=byPath.get(file?.path);if(n)chooseNote(n)};
 resize();controls();chromeAt(intro);paint();
 frame=requestAnimationFrame(step);
 }
+const LYRA_MARK="<svg class=\"lyra-icon\" viewBox=\"0 0 36 34\" aria-hidden=\"true\"><defs><linearGradient id=\"lyra-wire-top\" x1=\"0\" y1=\"1\" x2=\".9\" y2=\"0\"><stop stop-color=\"#9aabff\"/><stop offset=\".58\" stop-color=\"var(--lyra-accent,#71e7ff)\"/><stop offset=\"1\" stop-color=\"#e5f7ff\"/></linearGradient><radialGradient id=\"lyra-gleam-top\"><stop stop-color=\"#c9f3ff\" stop-opacity=\".92\"/><stop offset=\".23\" stop-color=\"#7acbff\" stop-opacity=\".48\"/><stop offset=\"1\" stop-color=\"#428aff\" stop-opacity=\"0\"/></radialGradient></defs><path d=\"M29.7 6 21.8 14 9.9 9 3.8 24.2 16.2 29.4 21.8 14\" fill=\"none\" stroke=\"url(#lyra-wire-top)\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.6\"/><g fill=\"#a6eaff\" class=\"lyra-nodes\"><circle cx=\"9.9\" cy=\"9\" r=\"2.4\"/><circle cx=\"3.8\" cy=\"24.2\" r=\"2.15\" fill=\"#b3caff\"/><circle cx=\"16.2\" cy=\"29.4\" r=\"2.45\" fill=\"#a9dbff\"/><circle cx=\"21.8\" cy=\"14\" r=\"2.55\" fill=\"#d3f8ff\"/></g><circle class=\"lyra-halo\" cx=\"29.7\" cy=\"6\" r=\"11\" fill=\"url(#lyra-gleam-top)\"/><path d=\"M29.7 -.5C30.6 4.3 31.2 5 36 6 31.2 7 30.6 7.7 29.7 12.5 28.8 7.7 28.2 7 23.4 6 28.2 5 28.8 4.3 29.7 -.5Z\" fill=\"#f4fdff\"/></svg><svg class=\"lyra-type\" viewBox=\"0 0 54 22\" aria-hidden=\"true\"><title>Lyra</title><path fill-rule=\"evenodd\" d=\"M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z\"/></svg>";
+const LYRA_CSS="/* All workspace paint is reversible. Keep the native titlebar buttons, editor,\n   tab drag zones, plugin containers, resizers and status bar in their own DOM. */\n@media screen {\nbody.lyra-on {\n --lyra-gap:clamp(10px,1.2vw,20px);--lyra-line:#82b9fa45;--lyra-text:#e1ebff;--lyra-muted:#9aaecc;\n --lyra-panel:linear-gradient(125deg,#3873ab1a,transparent 43%,#7776ff09),rgba(8,19,43,var(--lyra-glass));\n --lyra-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 15px 38px #02071536;\n --titlebar-background:#09172b;--titlebar-background-focused:#0c1a31;\n --status-bar-background:#09152c;--status-bar-border-color:#5885b22e;--status-bar-text-color:#a8bedc;\n --status-bar-position:relative;--status-bar-radius:0;\n}\nbody.lyra-on .app-container{background:radial-gradient(ellipse at 68% 15%,#203765,transparent 60%),radial-gradient(ellipse at 85% 91%,#211f55,transparent 49%),radial-gradient(ellipse at 0% 75%,#064764,transparent 40%),#060f22}\nbody.lyra-on .horizontal-main-container{\n position:relative;isolation:isolate;min-height:0;min-width:0;box-sizing:border-box;align-items:stretch;\n padding:var(--lyra-gap) var(--lyra-gap) 8px;gap:var(--lyra-gap);background:transparent;\n}\nbody.lyra-on .lyra-sky{position:absolute;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%;opacity:var(--lyra-opacity);transition:opacity .9s ease}\nbody.lyra-on.lyra-writing .lyra-sky{opacity:calc(var(--lyra-opacity) * .14);transition-duration:.56s}\nbody.lyra-on.lyra-graph .lyra-sky{opacity:0}\nbody.lyra-on .lyra-head {\n flex:0 0 56px;display:flex;align-items:center;position:relative;user-select:none;gap:10px;\n background:linear-gradient(110deg,#09182bea,#0d1935de 55%,#09152cef);border-bottom:1px solid #80c9ff33;\n box-shadow:0 5px 22px #010c1b40;padding:0 18px;-webkit-app-region:drag;color:var(--lyra-text);\n}\nbody.lyra-on.is-hidden-frameless:not(.is-fullscreen) .lyra-head{padding-right:calc(16px + var(--frame-right-space,140px));padding-left:calc(18px + var(--frame-left-space,0px))}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container{padding-inline:6px}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container:is(:before,:after){display:none}\nbody.lyra-on.is-hidden-frameless .titlebar{background:transparent!important;pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container{pointer-events:auto;background:transparent!important}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button{\n --icon-size:16px;-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:34px;flex:none;\n background:transparent;border:none;box-shadow:none;border-radius:8px;padding:0 9px;margin:0;cursor:pointer;\n color:#b3c9e7;font:500 13px/1.25 var(--font-interface);text-transform:none;letter-spacing:normal;white-space:nowrap\n}\nbody.lyra-on .lyra-glyph{display:inline-flex;align-items:center;justify-content:center}\nbody.lyra-on .lyra-head [data-lyra=brand]{gap:8px;padding:0 9px 0 0;margin-right:8px;color:#f2f7fc}\nbody.lyra-on .lyra-head [data-lyra=brand] svg{stroke:none;stroke-width:0;fill:currentColor;flex:none}\nbody.lyra-on .lyra-head .lyra-icon{width:33px;height:31px;overflow:visible}\nbody.lyra-on .lyra-head .lyra-type{height:24px;width:59px;transform:translateY(2px)}\nbody.lyra-on .lyra-nodes{filter:drop-shadow(0 0 2px #62caff78)}\n@keyframes lyraVegaPulse{0%,100%{opacity:.58}50%{opacity:1}}\nbody.lyra-on.lyra-motion:not(.lyra-writing) .lyra-halo{animation:lyraVegaPulse 7s ease-in-out infinite}\nbody.lyra-on .lyra-head :is([data-lyra=desk],[data-lyra=graph]){height:100%;border-radius:0;padding:0 12px}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button:hover{background-color:#62bcff16;color:#e3f9ff}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#48b1f71c,transparent 90%)}\nbody.lyra-on .lyra-head :is([data-lyra=desk],[data-lyra=graph])[aria-pressed=true]:after{content:'';position:absolute;height:2px;bottom:0;left:10px;right:10px;background:var(--lyra-accent);box-shadow:0 0 10px #38bfee85}\nbody.lyra-on .lyra-head .lyra-space{flex:1;min-width:6px}\nbody.lyra-on .lyra-head [data-lyra=command]{width:clamp(178px,21vw,300px);justify-content:flex-start;background:#20335361;border:1px solid #7094c84d;color:#c4d8f4}\nbody.lyra-on .lyra-head kbd{margin-left:auto;border-radius:4px;padding:0 5px;background:#95c4ff0a;border:1px solid #789fce54;font:11px/19px var(--font-monospace)}\nbody.lyra-on .lyra-head time{font:15px/1.2 var(--font-monospace);color:#d3eaff;padding-left:16px;margin-right:4px;border-left:1px solid #31435e;letter-spacing:1px}\nbody.lyra-on .lyra-rail{align-self:flex-start;flex:0 0 48px;display:flex;flex-direction:column;align-items:center;max-height:100%;overflow:auto;scrollbar-width:none;gap:6px;padding:8px 0;border:1px solid var(--lyra-line);border-radius:14px;background:linear-gradient(165deg,#0e2344dc,#0d1e3aaa);box-shadow:var(--lyra-shadow)}\nbody.lyra-on .lyra-rail[hidden]{display:none}\nbody.lyra-on .lyra-rail button{width:35px;height:36px;--icon-size:18px;padding:0}\nbody.lyra-on .lyra-rail button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #80deff36,0 0 18px #34cced11;background-color:#289edf10}\nbody.lyra-on .lyra-rail hr{height:1px;flex:none;width:21px;background:#91d6ff31;margin:2px 0;border:0}\nbody.lyra-on .lyra-context{flex:0 0 clamp(250px,27vw,375px);align-self:stretch;position:relative}\nbody.lyra-on.lyra-overlay .lyra-context{position:absolute;right:var(--lyra-gap);top:var(--lyra-gap);bottom:10px;width:min(330px,100% - 90px);z-index:var(--layer-sidedock,10);border-radius:15px;background:#0c1931}\nbody.lyra-on .workspace {\n background:transparent!important;min-width:0;min-height:0;\n --background-primary:#0a1830;--background-primary-alt:#0c1a32;--background-secondary:#0b1931;--background-secondary-alt:#0c1d39;\n --background-modifier-border:#80b6f42a;--background-modifier-border-hover:#96caff55;--divider-color:#83bbff35;\n --text-normal:var(--lyra-text);--text-muted:var(--lyra-muted);--text-faint:#819abe;--text-accent:var(--lyra-accent);\n --icon-color:#9db8dc;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#cff9ff;\n --tab-container-background:transparent;--tab-background-active:transparent;--tab-outline-color:transparent;\n --tab-text-color:#a2bbda;--tab-text-color-active:#e0f4ff;--tab-text-color-focused-active:#e0f4ff;--tab-text-color-focused-active-current:#e0f4ff;\n --tab-divider-color:#a9d6ff20;--tab-radius-active:0px;--tab-curve:0px;\n --nav-item-color:#b7cce5;--nav-item-color-active:#d7f8ff;--nav-item-background-active:#2976a84d;--nav-item-background-hover:#569bea22;\n --interactive-accent:#24678d;--interactive-accent-hover:#267ca7;--background-modifier-hover:#72beff16;\n}\nbody.lyra-on .workspace :is(.workspace-split,.workspace-tabs,.workspace-tab-container,.workspace-leaf,.workspace-leaf-content){background:transparent}\nbody.lyra-on .workspace .mod-root.workspace-split {\n min-width:0;overflow:hidden;border:1px solid var(--lyra-line);border-top-color:#abdbff59;border-radius:15px;\n background:linear-gradient(110deg,rgba(8,19,42,.92),rgba(9,20,44,var(--lyra-glass)) 56%,rgba(16,29,58,.3) 98%),linear-gradient(0deg,rgba(14,26,60,.22),transparent 60%);box-shadow:var(--lyra-shadow)\n}\nbody.lyra-on .workspace :is(.mod-left-split,.mod-right-split){background:linear-gradient(145deg,#102745ed,#081329ed);border-radius:14px;box-shadow:inset 0 0 0 1px var(--lyra-line);overflow:hidden}\nbody.lyra-on .workspace .mod-left-split{margin-right:var(--lyra-gap)}\nbody.lyra-on .workspace .mod-right-split{margin-left:var(--lyra-gap)}\nbody.lyra-on .workspace .workspace-leaf-content[data-type=markdown] :is(.view-content,.markdown-reading-view,.markdown-preview-view,.markdown-source-view,.cm-editor,.cm-scroller,.cm-gutters):not(.daily,.daily *,.markdown-embed *){background-color:transparent}\nbody.lyra-on .workspace .workspace-leaf-content :is(.view-header,.view-header-title-container:after){background:transparent;border-color:#9fbfff17}\nbody.lyra-on .workspace .workspace-tab-header-container{background:#0b1a32a6;border-bottom:1px solid #9fbfff26}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container-inner{padding:0 5px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container{height:42px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header{border:0;border-radius:0;margin:0}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active{\n background:linear-gradient(90deg,#48a7ff,var(--lyra-accent)) top/100% 2px no-repeat,linear-gradient(180deg,#204463aa,#19335750);\n box-shadow:0 2px 12px #1cb2ff13;color:#e0f4ff\n}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active .workspace-tab-header-inner-icon{color:var(--lyra-accent)}\nbody.lyra-on .workspace :is(.nav-file-title,.nav-folder-title).is-active{color:#dcf6ff;background-color:#3379a745;box-shadow:inset 2px 0 var(--lyra-accent)}\nbody.lyra-on .workspace-ribbon.mod-left{background:#0b1c36d9;border-radius:12px;position:relative;margin:0 8px 0 0;padding-top:var(--header-height)}\nbody.lyra-on .workspace-ribbon.mod-left:before{display:none}\nbody.lyra-on .workspace-ribbon .sidebar-toggle-button{background:transparent}\nbody.lyra-on.lyra-compact:not(.lyra-right) .workspace .mod-root .sidebar-toggle-button{display:none}\nbody.lyra-on .workspace .mod-root :is(.workspace-tab-header-inner-title,.view-header-title){font-weight:500}\nbody.lyra-on .workspace .mod-root .cm-scroller::-webkit-scrollbar-thumb,body.lyra-on .workspace .markdown-preview-view::-webkit-scrollbar-thumb{background:#92bbeb3b}\nbody.lyra-on .workspace-leaf-content:is([data-type=calendar],[data-type=copilot-chat-view]){--background-primary:#0a1930;--background-secondary:#10223f;--interactive-accent:#24678d;--text-normal:#d2e5fc;--text-muted:#a6bfdf;--color-accent:var(--lyra-accent);color:var(--text-normal)}\nbody.lyra-on .status-bar{position:relative;flex:none;align-self:stretch;display:flex;min-height:24px;max-height:34px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;color:#9db8da;background:#09162dc9;border:0;border-top:1px solid #7cabdf25;border-radius:0}\nbody.lyra-on.lyra-compact .horizontal-main-container .workspace-ribbon,\nbody.lyra-on.lyra-compact .workspace .lyra-shelf{display:none!important}\nbody.lyra-on.lyra-compact .workspace .workspace-tabs:has(+.lyra-shelf)>.workspace-leaf-resize-handle{display:none}\nbody.lyra-on.lyra-compact:not(.lyra-left) .workspace .mod-left-split,\nbody.lyra-on.lyra-compact:not(.lyra-right) .workspace .mod-right-split{\n position:absolute!important;left:-200vw!important;right:auto!important;top:0!important;pointer-events:none;opacity:0\n}\nbody.lyra-on.lyra-compact.lyra-left .workspace .mod-left-split{\n position:absolute;z-index:var(--layer-sidedock,10);left:calc(48px + 2 * var(--lyra-gap));top:var(--lyra-gap);height:calc(100% - var(--lyra-gap) - 8px);\n max-width:calc(100% - 92px);background:#0c1c35fa;box-shadow:inset 0 0 0 1px #6ec9ff4d,0 14px 45px #03091591;\n}\nbody.lyra-on.lyra-compact.lyra-right .workspace .mod-right-split{max-width:min(465px,45vw)}\nbody.lyra-on .modal.lyra-settings{background:linear-gradient(145deg,#10233e,#09162c);color:var(--lyra-text);border:1px solid var(--lyra-line);border-radius:16px;--text-normal:#e0eeff;--text-muted:#99b4d5;--background-modifier-border:#85b1e830;--interactive-accent:#23789b;--background-modifier-form-field:#0a1529}\n@media(max-width:1040px){\n body.lyra-on .lyra-head{gap:5px}\n body.lyra-on .lyra-head time{display:none}\n body.lyra-on .lyra-context{flex-basis:236px}\n}\n@media(max-width:815px){\n body.lyra-on .lyra-head [data-lyra=command]{width:34px;background:transparent;border:0}\n body.lyra-on .lyra-head :is([data-lyra=command],[data-lyra=focus]) :is(.lyra-label,kbd){display:none}\n body.lyra-on .lyra-head :is([data-lyra=desk],[data-lyra=graph]){padding-inline:7px}\n body.lyra-on .lyra-head [data-lyra=brand]{margin-right:0;padding:0}\n}\n@media(max-width:630px){\n body.lyra-on .lyra-head :is(.lyra-type,.lyra-label){display:none}\n body.lyra-on .lyra-head{gap:1px}\n body.lyra-on .lyra-head button{padding-inline:5px}\n body.lyra-on.lyra-compact.lyra-right .workspace .mod-right-split{position:absolute;right:10px;top:10px;bottom:10px;height:auto;max-width:calc(100% - 85px);z-index:var(--layer-sidedock,10)}\n}\n}\n/* Lyra 2.0 · native notes. Retain the user's daily-note palette and print styles. */\n@media screen {\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-source-view.mod-cm6, .markdown-preview-view):not(.daily, .daily *, .markdown-embed *) {\n    --font-text-size: var(--lyra-font, 16px);\n    --font-adaptive-normal: var(--font-text-size);\n    --line-height-normal: 1.83;\n    --text-normal: color-mix(in srgb, var(--lyra-text) 93%, #0d2039);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #809abc;\n    --text-accent: var(--lyra-accent);\n    --text-accent-hover: color-mix(in srgb, var(--lyra-accent) 58%, white);\n    --bold-color: #ebfbff;\n    --italic-color: #bfd8f6;\n    --caret-color: var(--lyra-accent);\n    --text-selection: #3986c364;\n    --text-highlight-bg: #d7a54750;\n    --hr-color: #7fb7fd44;\n    --indentation-guide-color: #86b3ef2e;\n    --indentation-guide-color-active: #79c5f482;\n\n    --h1-color: #effaff;\n    --h2-color: #a7ddff;\n    --h3-color: #d3dfff;\n    --h4-color: #bed6fd;\n    --h5-color: #c6c8ed;\n    --h6-color: #a8bcdd;\n    --h1-size: 2.08em;\n    --h2-size: 1.43em;\n    --h3-size: 1.14em;\n    --h4-size: 1.08em;\n    --h5-size: 1em;\n    --h6-size: .97em;\n    --h1-weight: 600;\n    --h2-weight: 600;\n    --h3-weight: 600;\n    --h1-letter-spacing: .01em;\n    --h2-letter-spacing: .02em;\n    --h1-line-height: 1.36;\n    --h2-line-height: 1.55;\n    --h3-line-height: 1.55;\n    --inline-title-size: var(--h1-size);\n    --inline-title-line-height: var(--h1-line-height);\n    --inline-title-weight: var(--h1-weight);\n    --inline-title-color: var(--h1-color);\n    --inline-title-margin-bottom: .45em;\n\n    --link-color: var(--lyra-accent);\n    --link-color-hover: var(--text-accent-hover);\n    --link-external-color: #98d8ff;\n    --link-external-color-hover: #caf0ff;\n    --link-unresolved-color: #cabfff;\n    --link-unresolved-opacity: .85;\n    --link-unresolved-decoration-color: #c5b1fd99;\n    --tag-color: #8ce5ff;\n    --tag-color-hover: #d5f6ff;\n    --tag-background: #1643616e;\n    --tag-background-hover: #23577896;\n    --tag-border-color: #75dbfd3b;\n    --tag-border-color-hover: #75dbfd77;\n    --tag-border-width: 1px;\n    --tag-radius: 6px;\n    --tag-size: .86em;\n    --tag-padding-x: .53em;\n    --tag-padding-y: .13em;\n    --list-marker-color: #88c7f5;\n    --list-marker-color-hover: var(--lyra-accent);\n    --list-marker-color-collapsed: var(--lyra-accent);\n    --checkbox-color: var(--lyra-accent);\n    --checkbox-color-hover: var(--text-accent-hover);\n    --checkbox-marker-color: #0a1c32;\n    --checkbox-border-color: #7391b5;\n    --checkbox-border-color-hover: var(--lyra-accent);\n    --checklist-done-color: var(--lyra-muted);\n\n    --code-normal: #d4e6fa;\n    --code-background: #061124cf;\n    --code-border-width: 1px;\n    --code-border-color: #84b9f838;\n    --code-radius: 9px;\n    --code-size: .93em;\n    --code-keyword: #d7a7ff;\n    --code-comment: #80a7c7;\n    --code-string: #9ce5c6;\n    --code-value: #ffbd83;\n    --code-function: #91e7ff;\n    --code-property: #a1c5ff;\n    --code-tag: #91d2ff;\n    --code-important: #ffabbc;\n    --code-operator: #b2cbec;\n    --code-punctuation: #cad8f4;\n    --code-bracket-background: #456b9675;\n\n    --blockquote-border-thickness: 2px;\n    --blockquote-border-color: #75d5ff;\n    --blockquote-color: #c8e5fb;\n    --blockquote-background-color: #17436a44;\n    --callout-default: 117, 213, 255;\n    --callout-info: 117, 213, 255;\n    --callout-blend-mode: normal;\n    --callout-radius: 9px;\n    --callout-border-opacity: .25;\n    --callout-title-weight: 600;\n    --table-background: #08182d55;\n    --table-border-color: #8ebafb30;\n    --table-header-border-color: #8ebafb38;\n    --table-header-background: #3d78aa33;\n    --table-header-background-hover: #3d78aa55;\n    --table-header-color: #9ce2ff;\n    --table-header-weight: 600;\n    --table-text-color: var(--text-normal);\n    --table-text-size: calc(var(--font-text-size) * .93);\n    --table-header-size: var(--table-text-size);\n    --table-line-height: 1.6;\n    --table-row-background-hover: #65bbff11;\n    --table-row-alt-background-hover: #65bbff16;\n    --table-selection: #4facff38;\n    --table-selection-border-color: var(--lyra-accent);\n\n    --metadata-label-text-color: var(--lyra-muted);\n    --metadata-label-text-color-hover: #d0e6ff;\n    --metadata-input-text-color: var(--lyra-text);\n    --metadata-divider-color: #7ca4d928;\n    --metadata-divider-color-hover: #7ca4d949;\n    --metadata-divider-color-focus: var(--lyra-accent);\n    --metadata-property-background-hover: #4b98d315;\n    --metadata-property-background-active: #4b98d321;\n    --metadata-input-background-active: #142c48;\n    --metadata-property-radius: 6px;\n  }\n\n  /* Keep folding affordances, native selections, mixed-language titles and\n     editable line contents intact. The decorative stripe only paints in reading mode. */\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.inline-title, .markdown-rendered h1, .HyperMD-header-1):not(.daily *) {\n    text-shadow: 0 2px 20px #89c7ff21;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:not(.daily *, .callout *, .el-embed *) {\n    padding-inline-start: .62em;\n    background-image: linear-gradient(var(--lyra-accent),var(--lyra-accent));\n    background-position: left center;\n    background-repeat: no-repeat;\n    background-size: 3px .88em;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:dir(rtl) { background-position: right center; }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered blockquote, .cm-blockquote-border):not(.daily *) {\n    border-radius: 2px 8px 8px 2px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered blockquote:not(.daily *) {\n    background-image: linear-gradient(100deg, #21608b32, transparent);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.math-block, .math-inline, .cm-math):not(.daily *) {\n    color: #c2e5ff;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered pre:not(.daily *) {\n    line-height: 1.66;\n    box-shadow: 0 4px 15px #02072120;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered :not(pre) > code, .cm-s-obsidian .cm-line:not(.HyperMD-codeblock) span.cm-inline-code):not(.daily *, .obsidian-search-match-highlight) {\n    --code-background: #5d9dd729;\n    --code-normal: #aeeeff;\n    --code-radius: 4px;\n    --code-border-width: 0px;\n    background-color: var(--code-background);\n    color: var(--code-normal);\n  }\n\n  /* Obsidian's own command palette, quick switcher, completion and search\n     menus retain their handlers, item measurements and keyboard focus. */\n  body.lyra-on :is(.prompt, .suggestion-container) {\n    --prompt-background: #0d1d34;\n    --prompt-border-color: #38536f;\n    --prompt-border-width: 1px;\n    --suggestion-background: #0d1d34;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #8ea6c8;\n    --text-accent: var(--lyra-accent);\n    --background-modifier-hover: #1b3855;\n    --background-modifier-border: #83aee929;\n    --background-secondary: #10233b;\n    --background-primary: #0d1d34;\n    --caret-color: var(--lyra-accent);\n    color: var(--lyra-text);\n    border-color: #38536f;\n    border-radius: 13px;\n    box-shadow: 0 22px 70px #02091470;\n  }\n  body.lyra-on .prompt input.prompt-input {\n    color: var(--lyra-text);\n    border-color: #83aee937;\n    caret-color: var(--lyra-accent);\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) .suggestion-item {\n    border-radius: 7px;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container:not(.combobox), .combobox.has-input-focus)\n  .suggestion-item.is-selected {\n    background-color: #1b3855;\n    color: #9cecff;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) :is(.suggestion-highlight, .suggestion-hotkey) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .prompt .prompt-instructions {\n    color: var(--lyra-muted);\n    border-color: #83aee929;\n  }\n}\n.lyra-context{min-height:0;min-width:0;container-type:size}\n.lyra-context[hidden],.lyra-context [hidden]{display:none!important}\n.lyra-context .lyc-grid{\n height:100%;min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);\n grid-template-rows:minmax(136px,1.1fr) minmax(223px,1fr) auto;\n color:var(--lyra-text);font:13px/1.45 var(--font-interface);overflow:auto;scrollbar-width:thin\n}\n.lyra-context .lyc-grid *{box-sizing:border-box}\n.lyra-context .lyc-grid button{\n background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;\n font:inherit;min-width:0;border:0;border-radius:6px;gap:6px;padding:0;margin:0;box-shadow:none;\n cursor:var(--cursor-link,pointer);height:auto;letter-spacing:normal;text-transform:none\n}\n.lyra-context .lyc-grid button:enabled:hover{background-color:#6fbff41a;color:var(--lyra-accent)}\n.lyra-context .lyc-grid button:focus-visible{outline:2px solid var(--lyra-accent);outline-offset:-1px}\n.lyra-context .lyc-grid button:disabled{pointer-events:auto;opacity:1;cursor:default}\n.lyra-context .lyc-grid .lyc-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}\n.lyra-context .lyc-grid .lyc-icon svg{height:16px;width:16px;stroke-width:1.8}\n.lyra-context .lyc-grid .lyc-card{\n position:relative;display:flex;flex-flow:column;min-width:0;overflow:hidden;\n border-radius:15px;border:1px solid var(--lyra-line);border-top-color:#abdbff59;\n background:var(--lyra-panel);box-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 12px 26px #02071526\n}\n.lyra-context .lyc-card::before{content:\"\";position:absolute;top:0;height:1px;width:62%;left:8%;background:linear-gradient(90deg,transparent,#7aeaff8a,transparent);pointer-events:none}\n.lyra-context .lyc-grid .lyc-local{background:radial-gradient(ellipse at 52% 60%,#1a41785e,#06122b91 80%),var(--lyra-panel)}\n.lyra-context .lyc-head,.lyra-context .lyc-tabs,.lyra-context .lyc-jump{display:flex;align-items:center;gap:8px;padding:0 12px 0 15px;flex:none;height:42px;font-weight:500}\n.lyra-context .lyc-head>.lyc-icon{color:#88deff}\n.lyra-context .lyc-head small{margin-left:auto;font:10px var(--font-monospace);letter-spacing:.09em;color:#90afd6}\n.lyra-context .lyc-head button,.lyra-context .lyc-jump button,.lyra-context .lyc-tabs button[data-lyc=expand]{width:25px;height:25px;color:#a4bde1}\n.lyra-context .lyc-portal{position:relative;min-height:0;flex:1;container-type:size}\n.lyra-context .lyc-reticle,.lyra-context .lyc-reticle::before,.lyra-context .lyc-reticle::after{\n position:absolute;border:1px solid #84d4ff48;border-radius:50%;pointer-events:none\n}\n.lyra-context .lyc-reticle{\n width:84cqmin;height:84cqmin;left:calc(50% - 42cqmin);top:calc(49% - 42cqmin);\n box-shadow:inset 0 0 32px #3289ff18,0 0 22px #298bff0c\n}\n.lyra-context .lyc-reticle::before{content:\"\";inset:-5%;border:0;background:repeating-conic-gradient(#94daff92 0 .6deg,transparent .7deg 5deg);mask-image:radial-gradient(closest-side,transparent 96%,black 96.5%)}\n.lyra-context .lyc-reticle::after{content:\"\";inset:7%;border-color:#68d7ff64 transparent #68d7ff64 #68d7ff1a}\n@keyframes lyc-turn{to{transform:rotate(1turn)}}\n@media(prefers-reduced-motion:no-preference){.lyra-context .lyc-animated .lyc-reticle{animation:lyc-turn var(--lyc-rotation,180s) linear infinite}}\n.lyra-context .lyc-land,.lyra-context .lyc-wires{position:absolute;inset:0;width:100%;height:100%}\n.lyra-context .lyc-wires path{fill:none;stroke:#87baff66;stroke-width:.9px}\n.lyra-context .lyc-land .lyc-node{\n position:absolute;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;\n background:radial-gradient(circle,#93c4ff2b,transparent 72%)\n}\n.lyra-context .lyc-node::after{content:\"\";width:5px;height:5px;border-radius:50%;background:#e7f8ff;box-shadow:0 0 5px #82dfff,0 0 11px #569aff}\n.lyra-context .lyc-node:nth-child(3n)::after{background:#b5dbff;width:4px;height:4px}\n.lyra-context .lyc-node.lyc-core::after,.lyra-context .lyc-node.is-selected::after,.lyra-context .lyc-node:hover::after{\n width:9px;height:9px;box-shadow:0 0 6px #75e3ff,0 0 15px 3px #588dff,0 0 39px 6px #67abff65;background:white\n}\n.lyra-context .lyc-node.is-selected{outline:1px solid var(--lyra-accent)}\n.lyra-context .lyc-state{position:absolute;bottom:5px;left:0;right:0;color:var(--lyra-muted);text-align:center;font-size:11px;pointer-events:none}\n.lyra-context .lyc-grid .lyc-preview{\n position:absolute;bottom:5px;left:5%;width:90%;display:block;text-align:left;z-index:2;\n background:#0d1f3ced;border:1px solid var(--lyra-line);padding:6px 9px;color:var(--lyra-text);font-size:12px\n}\n.lyra-context .lyc-grid .lyc-preview:hover{background:#142f53}\n.lyra-context .lyc-preview :is(strong,span),.lyra-context .lyc-launch small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.lyra-context .lyc-preview span{color:var(--lyra-muted);font-size:11px}\n.lyra-context .lyc-grid .lyc-tray{background:linear-gradient(130deg,#0d254176,#11183980),var(--lyra-panel)}\n.lyra-context .lyc-tabs{font-size:12px;gap:4px;padding-left:9px;border-bottom:1px solid #83b7ff1c}\n.lyra-context .lyc-tabs button{position:relative;height:100%;color:#a2bad9;padding:0 9px}\n.lyra-context .lyc-tabs [data-lyc=expand]{margin-left:auto;padding:0}\n.lyra-context .lyc-tabs button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#53d4ff16,transparent 80%);border-radius:0}\n.lyra-context .lyc-tabs button[aria-pressed=true]::after{content:\"\";position:absolute;bottom:0;left:8px;right:8px;height:1px;background:var(--lyra-accent);box-shadow:0 0 7px #36dbff77}\n.lyra-context .lyc-track,.lyra-context .lyc-cal{display:flex;min-height:0;flex:1;flex-flow:column;padding:0 14px 13px}\n.lyra-context .lyc-pick{display:flex;background:#040e2382;border-radius:7px;padding:3px;margin:10px 0}\n.lyra-context .lyc-pick button{flex:1;font-size:11.5px;color:var(--lyra-muted);height:23px}\n.lyra-context .lyc-pick button[aria-pressed=true]{background:#2850739c;color:#97edff}\n.lyra-context .lyc-map{display:grid;flex:1;min-height:0;grid-template-rows:15px minmax(0,1fr) 15px;gap:5px;align-content:center}\n.lyra-context .lyc-months,.lyra-context .lyc-heat{\n display:grid;grid-template-columns:25px repeat(12,minmax(0,1fr));gap:3px;\n color:#adc6e8;font-size:10.5px;line-height:1;align-items:center;white-space:nowrap\n}\n.lyra-context .lyc-heat{grid-template-rows:repeat(7,minmax(0,1fr))}\n.lyra-context .lyc-heat button.lyc-cell{display:block;background:var(--lyc-fill,#1d3455);border-radius:2.5px;width:100%;height:100%}\n.lyra-context .lyc-heat button.lyc-now{box-shadow:inset 0 0 0 1px #a0d4ffad}\n.lyra-context .lyc-heat button.lyc-cell:enabled:hover{background:var(--lyc-fill,#1d3455);filter:brightness(1.45)}\n.lyra-context .lyc-key{display:flex;align-items:center;font-size:11px;gap:4px;white-space:nowrap;color:#9eb7db}\n.lyra-context .lyc-key span{margin-right:auto}\n.lyra-context .lyc-key b{font-weight:500;color:var(--lyra-accent)}\n.lyra-context .lyc-key i{height:9px;width:9px;background:#1d3455;border-radius:2px}\n.lyra-context .lyc-jump{height:36px;gap:4px;padding:0;font-size:12px}\n.lyra-context .lyc-jump button[data-lyc=now]{width:auto;margin-right:auto;color:var(--lyra-text)}\n.lyra-context .lyc-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:1fr;flex:1;min-height:0;align-items:center;justify-items:center;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;color:#b8d7fc}\n.lyra-context .lyc-days span{font-size:10px;color:#809abe}\n.lyra-context .lyc-days button{width:100%;height:100%;position:relative}\n.lyra-context .lyc-days button:enabled::after{content:\"\";position:absolute;width:3px;height:3px;border-radius:50%;background:var(--lyra-accent);bottom:0}\n.lyra-context .lyc-days button:disabled{color:#8499b7}\n.lyra-context .lyc-days button.lyc-today{background:#194564;color:#8be8ff;box-shadow:inset 0 0 0 1px #367692}\n.lyra-context .lyc-grid .lyc-launch{\n display:flex;align-items:stretch;text-align:left;gap:8px;padding:14px 16px;font-size:13px;\n background:linear-gradient(120deg,#13284ad9,#252550cb)\n}\n.lyra-context .lyc-launch span:first-child{display:flex;align-items:center;gap:7px}\n.lyra-context .lyc-launch .lyc-icon:first-child{color:#baaaff;filter:drop-shadow(0 0 6px #9072e7)}\n.lyra-context .lyc-launch .lyc-icon:last-child{margin-left:auto}\n.lyra-context .lyc-launch small{font-size:12px;color:#a8bfe0;line-height:1.6}\n.lyra-context .lyc-launch:hover{border-color:#9ecdf9a8}\n@container(max-height:540px){\n .lyra-context .lyc-grid{gap:8px}\n .lyra-context .lyc-head,.lyra-context .lyc-tabs{height:34px}\n .lyra-context .lyc-grid .lyc-launch{padding:10px 14px}\n .lyra-context .lyc-launch small{display:none}\n .lyra-context .lyc-pick{margin:7px 0}\n}";
+// Ribbon from the approved workspace. Never run the background while the main graph is visible.
+function lyraSky(ribbon,options,signal){
+const win=ribbon.ownerDocument.defaultView,hctx=ribbon.getContext('2d');
+if(!hctx)return {sync(){}};
+function rand(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}}
+const tau=Math.PI*2,cos=Math.cos,sin=Math.sin,lerp=(a,b,t)=>a+(b-a)*t;
+function fit(c,ct){
+ let w=c.clientWidth,h=c.clientHeight,k=Math.min(win.devicePixelRatio||1,2,Math.sqrt(2700000/Math.max(1,w*h)));
+ if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}
+ ct.setTransform(k,0,0,k,0,0);ct.clearRect(0,0,w,h);return [w,h]
+}
+function point(ct,x,y,size,energy){
+ ct.globalAlpha=energy;
+ if(size>=1.16){
+ const g=ct.createRadialGradient(x,y,0,x,y,7.3*size);
+ g.addColorStop(0,"rgba(221,250,255,.92)");g.addColorStop(.13,"rgba(131,199,255,.56)");g.addColorStop(.38,"rgba(86,154,255,.18)");g.addColorStop(1,"rgba(83,138,243,0)");
+ ct.fillStyle=g;ct.fillRect(x-size*7.3,y-size*7.3,size*14.6,size*14.6)
+ }
+ ct.fillStyle=size>1.32?"#f5ffff":"#b3d7ff";ct.beginPath();ct.arc(x,y,size,0,tau);ct.fill();ct.globalAlpha=1
+}
+function connect(items,max,near,ratio){
+ const edges=[[],[],[],[]],used=new Set();
+ items.forEach((a,i)=>{
+ const d=items.map((b,k)=>[k,Math.hypot((a.x-b.x)*ratio,a.y-b.y,(a.z-b.z)*.6)]).filter(([k,d])=>d>0&&d<max).sort((a,b)=>a[1]-b[1]);
+ d.slice(0,near).forEach(([k,s])=>{let id=Math.min(k,i)*items.length+Math.max(k,i);if(used.has(id))return;used.add(id);edges[Math.min(3,Math.floor(4*(1-s/max)))].push([i,k])})
+ });
+ return edges
+}
+
+const rng=rand(61729),noise=()=>rng()+rng()+rng()-1.5;
+let ambient=0,prevAmbient=-1;
+const particles=Array.from({length:160},()=>[rng(),rng(),rng(),rng()]);
+const strands=[0,1,2].map(n=>{
+ const verts=Array.from({length:n===0?450:n===1?300:215},(_,i)=>{
+ const x=rng()*1.14-.07,y=noise(),z=noise();
+ return {x,y:y*.118,z:z*.10,s:rng(),phase:rng()*tau}
+ });
+ const edges=connect(verts,.14,6,2.8);
+ return {verts,edges,n}
+});
+function ambientFrame(){
+ const [w,h]=fit(ribbon,hctx);if(!w||!h)return;
+ const t=ambient*.19,ct=hctx;
+ ct.globalCompositeOperation="lighter";
+ particles.forEach(([x,y,z,f])=>point(ct,w*x+sin(t+f*5)*8,h*y+cos(t*.82+z*8)*10,z>.965?1.38:.24+.6*z,.28+f*.26+sin(f*tau+t)*.16));
+ for(const {verts,edges,n} of strands){
+ const a=ct.createLinearGradient(0,h*.3,w,h*.55);
+ a.addColorStop(0,"#57f1ff");a.addColorStop(.27,"#4591ff");a.addColorStop(.57,n===0?"#64d7ff":"#6e90ff");a.addColorStop(.74,"#8a95ff");a.addColorStop(1,"#c79aff");
+ function warp(x,d,z){
+ const u=x+.016*cos(t*.8+5*x+n)+z*.25;
+ const k=sin(u*12.6+t*.86+n*1.8),l=cos(u*8.22-t*.66+2*n);
+ let y=n===0?.188+.064*k+.055*l:n===1?.764+.144*k-.065*l:.516-.13*k+.079*l;
+ y+=d*(.8+.32*l)+z*.46*k;
+ return {x:u*w,y:y*h}
+ }
+ const v=verts.map(o=>warp(o.x,o.y,o.z));
+ ct.strokeStyle=a;
+ for(let g=0;g<4;g++){
+ ct.globalAlpha=(.09+.07*g)*[1,.84,.43][n];ct.beginPath();ct.lineWidth=.72;
+ edges[g].forEach(([i,j])=>{ct.moveTo(v[i].x,v[i].y);ct.lineTo(v[j].x,v[j].y)});ct.stroke();
+ }
+ if(n!==2){
+ for(let j=0;j<18;j++){
+ ct.beginPath();ct.globalAlpha=.032+(j%8===0?.045:0);ct.lineWidth=j%8===0?1.1:.55;
+ for(let i=-4;i<=104;i++){
+ let p=warp(i*.01,(j-9)*.0045+.02*cos(i*.07+t+j*.15),.043*sin(j*.14+t));
+ ct.lineTo(p.x,p.y)
+ }ct.stroke();
+ }
+ }
+ ct.globalAlpha=1;
+ verts.forEach((o,i)=>{
+ const a=(.68+.31*sin(t*2+o.phase))*[1,.87,.55][n];
+ point(ct,v[i].x,v[i].y,o.s>.934?1.5+o.phase*.14:.37+o.s*.65,a)
+ });
+ for(let i=0;i<6;i++){
+ const x=((i*.18+ambient*.017+n*.16)%1.12)-.06;
+ const pos=warp(x,.015*sin(t+i),0);
+ point(ct,pos.x,pos.y,1.9,n===0?.89:.5)
+ }
+ }
+ ct.globalCompositeOperation="source-over";
+}
+let timer=0,frame=0,last=0;
+const doc=ribbon.ownerDocument;
+function stop(){win.clearTimeout(timer);win.cancelAnimationFrame(frame);frame=timer=last=0}
+function active(){return !signal.aborted && ribbon.isConnected && !doc.hidden && !doc.body.classList.contains("lyra-graph") && options.intensity>0}
+function tick(now){
+ frame=0;
+ if(!active()||!options.motion||doc.body.classList.contains('lyra-writing')){last=0;return}
+ ambient+=last?Math.min(90,now-last)*options.speed/1000:0;
+ last=now;ambientFrame();
+ timer=win.setTimeout(()=>{frame=win.requestAnimationFrame(tick)},42)
+}
+function sync(){
+ stop();if(!active())return;
+ if(options.motion&&!doc.body.classList.contains('lyra-writing'))frame=win.requestAnimationFrame(tick);
+ else ambientFrame();
+}
+const ro=new win.ResizeObserver(sync);
+ro.observe(ribbon);
+doc.addEventListener("visibilitychange",sync,{signal});
+signal.addEventListener('abort',()=>{stop();ro.disconnect()},{once:true});
+sync();return {sync};
+}
+// Read-only projections of the active note and the same daily-note data used on the home graph.
+function mountLyraContext({app,doc,el,plugin,signal,openFile,openGraph,openNative,settings,setIcon}) {
+ const {workspace,vault,metadataCache:cache}=app, win=doc.defaultView;
+ const {sin,cos,PI}=Math, tau=PI*2, DAY=86400000;
+ const $=q=>el.querySelector(q), get=path=>path?vault.getAbstractFileByPath(path):null;
+ const folder='Calendar/Journal/Daily/', trackerPath='Calendar/Tracker.md';
+ const cleanup=[], events=new win.AbortController();
+ let disposed=false, active=null, selected=null, nodes=[], graphKey='', previewSeq=0;
+ let category=0, mode='track', today=dayInShanghai(), month=today.slice(0,7), stats=null;
+ let dirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
+ const days=new Map(), fmt=ms=>new Date(ms).toISOString().slice(0,10);
+ const utc=iso=>Date.parse(iso+'T00:00:00Z');
+ const icon=name=>'<span class="lyc-icon" data-lyc-icon="'+name+'" aria-hidden="true"></span>';
+ const action=(id,title,svg)=>'<button type="button" data-lyc="'+id+'" title="'+title+'" aria-label="'+title+'">'+icon(svg)+'</button>';
+ const labels=['Java','算法','英语','健身'], codes=['#8cc8ff','#b9adff','#77dfcf','#76e5ff'];
+ el.classList.add('lyra-context');
+ el.innerHTML='<div class="lyc-grid">'+
+  '<section class="lyc-card lyc-local"><div class="lyc-head">'+icon('waypoints')+'局部图谱<small>LOCAL</small>'+action('graph','展开知识图谱','maximize-2')+'</div>'+
+  '<div class="lyc-portal"><div class="lyc-reticle" aria-hidden="true"></div><div class="lyc-land"></div>'+
+  '<span class="lyc-state"></span><button type="button" class="lyc-preview" data-lyc="preview" hidden><strong></strong><span></span></button></div></section>'+
+  '<section class="lyc-card lyc-tray"><div class="lyc-tabs"><button type="button" data-lyc="track">'+icon('chart-no-axes-combined')+'Tracker</button>'+
+  '<button type="button" data-lyc="calendar">'+icon('calendar-days')+'日历</button>'+action('expand','打开 Tracker','arrow-up-right')+'</div>'+
+  '<div class="lyc-track"><div class="lyc-pick">'+labels.map((name,i)=>'<button type="button" data-category="'+i+'">'+name+'</button>').join('')+'</div>'+
+  '<div class="lyc-map"><div class="lyc-months"></div><div class="lyc-heat"></div><div class="lyc-key" aria-live="polite"></div></div></div>'+
+  '<div class="lyc-cal" hidden><div class="lyc-jump"><button type="button" data-lyc="now" title="回到本月"></button>'+action('prev','上个月','chevron-left')+action('next','下个月','chevron-right')+'</div><div class="lyc-days"></div></div></section>'+
+  '<button type="button" class="lyc-card lyc-launch" data-lyc="copilot"><span>'+icon('sparkles')+'Copilot'+icon('arrow-up-right')+'</span><small></small></button></div>';
+ for(const n of el.querySelectorAll('[data-lyc-icon]')) setIcon(n,n.dataset.lycIcon);
+ const land=$('.lyc-land'), preview=$('.lyc-preview'), grid=$('.lyc-grid');
+ const live=()=>!disposed&&!signal?.aborted;
+ const visible=()=>live()&&!el.hidden&&el.isConnected&&el.clientWidth>0;
+ function listen(emitter,event,handler) {
+   if(!emitter?.on || !emitter?.offref)return;
+   const ref=emitter.on(event,handler);
+   cleanup.push(()=>emitter.offref(ref));
+ }
+ function closePreview() {
+   previewSeq++;selected=null;preview.hidden=true;clearTimeout(previewTimeout);
+   $('.lyc-node.is-selected')?.classList.remove('is-selected');
+ }
+ async function showPreview(file,button) {
+   closePreview();const id=previewSeq;
+   selected=file;button.classList.add('is-selected');
+   preview.querySelector('strong').textContent=(file.basename||file.name)+' ↗';
+   const text=preview.querySelector('span');
+   text.textContent=file.path;
+   // Keep the selected dot unobscured so the second click still lands on it.
+   preview.style.top=parseFloat(button.style.top)>55?'5px':'auto';
+   preview.style.bottom=parseFloat(button.style.top)>55?'auto':'5px';
+   preview.title='打开 '+file.path;preview.hidden=false;
+   if(file.extension!=='md')return;
+   try{
+     const source=await vault.cachedRead(file);
+     if(!live()||id!==previewSeq)return;
+     const summary=source.slice(0,8000).replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/,'')
+       .replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g,'').replace(/[#>*_[\]\x60]/g,'').replace(/\s+/g,' ').trim();
+     text.textContent=summary.slice(0,130)||file.path;
+   }catch{/* Deleted between selection and preview. */}
+ }
+ function renderGraph() {
+   if(!visible())return;
+   const path=active?.path, links=cache.resolvedLinks||{}, files=new Map();
+   if(path&&get(path)) {
+     for(const to of Object.keys(links[path]||{}))if(to!==path)files.set(to,get(to));
+     for(const from of Object.keys(links))if(from!==path&&links[from]?.[path])files.set(from,get(from));
+   }
+   // Markdown first. Only direct neighbours are dots. No synthetic links.
+   const all=[...files.values()].filter(f=>f?.extension).sort((a,b)=>
+     Number(b.extension==='md')-Number(a.extension==='md')||
+     Number(!!links[path]?.[b.path])-Number(!!links[path]?.[a.path])||
+     Number(a.path.startsWith(folder))-Number(b.path.startsWith(folder))||
+     (a.path.startsWith(folder)?b.path.localeCompare(a.path):a.path.localeCompare(b.path,'zh-CN')));
+   const next=path&&get(path)?[active,...all.slice(0,36)]:[];
+   const pairs=[];
+   for(let i=1;i<next.length;i++){
+     pairs.push([0,i]);
+     for(let j=1;j<i;j++)if(links[next[i].path]?.[next[j].path]||links[next[j].path]?.[next[i].path])pairs.push([j,i]);
+   }
+   const key=JSON.stringify([next.map(f=>f.path),pairs,all.length]);
+   if(graphKey===key&&next.every((f,i)=>nodes[i]===f))return;
+   graphKey=key;nodes=next;closePreview();
+   const main=nodes[0];
+   $('.lyc-launch small').textContent=main?'在 Copilot 中讨论「'+(main.basename||main.name)+'」':'打开 Copilot 对话';
+   const state=$('.lyc-state');
+   state.textContent=!main?'打开笔记查看关联':!all.length?'暂无已解析关联':all.length>36?'已显示 36 / '+all.length+' 个关联':'';
+   state.hidden=!state.textContent;
+   const n=nodes.length-1;
+   const positions=nodes.map((f,i)=>{
+     if(!i)return [50,49];
+     const a=(i-1)*(n<9?tau/n:2.39996323)-.78;
+     const radius=n<9?.69+.19*sin(i*4.4):.33+.62*Math.sqrt((i-1)/(n-1));
+     return [50+45*radius*cos(a),49+44*radius*sin(a)];
+   });
+   const wires=pairs.map(([a,b])=>'M'+positions[a].join(' ')+'L'+positions[b].join(' ')).join('');
+   land.innerHTML='<svg class="lyc-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="'+wires+'"/></svg>';
+   nodes.forEach((f,i)=>{
+     const b=doc.createElement('button');
+     b.type='button';b.dataset.node=String(i);b.className='lyc-node'+(i?'':' lyc-core');
+     b.style.left=positions[i][0]+'%';b.style.top=positions[i][1]+'%';
+     b.title=f.path+' · 单击预览，双击打开';b.setAttribute('aria-label',(i?'关联文件 ':'当前文件 ')+f.path);
+     land.appendChild(b);
+   });
+ }
+ function readIndex(){
+   days.clear();
+   for(const f of vault.getMarkdownFiles()){
+     if(!f.path.startsWith(folder)||!/^\d{4}-\d\d-\d\d$/.test(f.basename))continue;
+     if(f.path===folder+f.basename+'.md'||!days.has(f.basename))days.set(f.basename,f.path);
+   }
+ }
+ function dateCell(day,cls,content,title,style=''){
+   const path=days.get(day),label=day+' · '+title;
+   return '<button type="button" class="'+cls+'" data-day="'+day+'" title="'+label+'" aria-label="'+label+'" '+(path?'':'disabled')+' style="'+style+'">'+content+'</button>';
+ }
+ function calendar(){
+   const start=utc(month+'-01'), date=new Date(start), last=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+   $('[data-lyc=now]').textContent=month.slice(0,4)+' 年 '+Number(month.slice(5))+' 月';
+   let html=Array.from('一二三四五六日',x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat((date.getUTCDay()+6)%7);
+   for(let i=1;i<=last;i++){
+     const day=fmt(start+(i-1)*DAY);
+     html+=dateCell(day,day===today?'lyc-today':'',i,days.has(day)?'打开日记':'暂无日记');
+   }
+   $('.lyc-days').innerHTML=html;
+ }
+ function heat(){
+   const track=$('.lyc-track');
+   for(const b of track.querySelectorAll('button[data-category]')) b.setAttribute('aria-pressed',String(Number(b.dataset.category)===category));
+   const key=$('.lyc-key'),heat=$('.lyc-heat'),months=$('.lyc-months');
+   if(!stats){key.textContent='读取活动记录…';return}
+   const end=utc(today),offset=(new Date(end).getUTCDay()+6)%7;
+   // Align to Monday. Omit the incomplete week before the 84-day window.
+   const start=end-(77+offset)*DAY;
+   let monthLine='', previous='', count=0, squares='';
+   const first=utc(stats.dates[0]), tone=codes[category];
+   for(let col=0;col<12;col++){
+     const ms=start+col*7*DAY, mm=fmt(ms).slice(5,7);
+     if(mm!==previous&&col<11&&!(col===0&&new Date(ms).getUTCDate()>23)){
+       monthLine+='<span style="grid-row:1;grid-column:'+(col+2)+' / span 2">'+Number(mm)+'月</span>';previous=mm;
+     }
+   }
+   for(let row=0;row<7;row++){
+     squares+='<span>'+(row%2?'':'周'+'一二三四五六日'[row])+'</span>';
+     for(let col=0;col<12;col++){
+       const ms=start+(7*col+row)*DAY;
+       if(ms>end){squares+='<span></span>';continue}
+       const day=fmt(ms), idx=(ms-first)/DAY, yes=!!stats.series[category][idx], duration=stats.durations[category]?.[idx];
+       if(yes)count++;
+       const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
+       const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
+       squares+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',labels[category]+' · '+detail,yes?'--lyc-fill:color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':'');
+     }
+   }
+   months.innerHTML=monthLine;
+   heat.innerHTML=squares;
+   key.innerHTML='<span>近 12 周　<b>'+count+'</b> 天有记录</span><i></i>未记录<i style="background:'+tone+'"></i>已打卡';
+ }
+ function updateTabs(){
+   const isTrack=mode==='track', expand=$('[data-lyc=expand]');
+   $('.lyc-track').hidden=!isTrack;$('.lyc-cal').hidden=isTrack;
+   for(const b of el.querySelectorAll('.lyc-tabs [data-lyc]'))if(b!==expand)b.setAttribute('aria-pressed',String(b.dataset.lyc===mode));
+   expand.title=isTrack?'打开 Tracker':'打开 Calendar';expand.setAttribute('aria-label',expand.title);
+   expand.hidden=isTrack&&!get(trackerPath);
+ }
+ async function load(){
+   if(!visible()||reading||!dirty)return;
+   reading=true;dirty=false;const version=invalidated;
+   try {
+     readIndex();calendar();updateTabs();
+     const result=await nexusStats(app,today);
+     if(!live()||invalidated!==version)return;
+     stats=result;heat();
+   }catch{
+     if(live())$('.lyc-key').textContent='无法读取日记记录';
+   }finally{
+     reading=false;
+     if(live()&&dirty)queueLoad();
+   }
+ }
+ function queueLoad(){
+   clearTimeout(dataTimeout);dataTimeout=setTimeout(load,550);
+ }
+ function invalidate(file,oldPath){
+   const relevant=path=>typeof path==='string'&&(path.startsWith(folder)||path===trackerPath);
+   if(!relevant(file?.path)&&!relevant(oldPath))return;
+   dirty=true;invalidated++;queueLoad();
+ }
+ function refresh(file){
+   if(!live())return;
+   if(file!==undefined)active=file;
+   if(!visible())return;
+   const now=dayInShanghai();
+   if(now!==today){
+     if(month===today.slice(0,7))month=now.slice(0,7);
+     today=now;dirty=true;invalidated++;
+   }
+   grid.classList.toggle('lyc-animated',!!settings.motion);
+   grid.style.setProperty('--lyc-rotation',120/Math.max(.1,Number(settings.speed)||.6)+'s');
+   renderGraph();load();
+ }
+ function select(name){
+   if(!live())return;
+   if(name==='local'){
+     $('.lyc-local').scrollIntoView?.({block:'nearest'});refresh();return;
+   }
+   mode=name==='calendar'?'calendar':'track';
+   updateTabs();refresh();
+ }
+ function open(f){if(f?.path&&get(f.path)===f)openFile(f)}
+ el.addEventListener('click',event=>{
+   const b=event.target.closest?.('button');
+   if(!b||!el.contains(b)||b.disabled)return;
+   const {node,day,lyc,category:pick}=b.dataset;
+   if(node!==undefined){
+     const file=nodes[Number(node)];
+     if(!file || event.detail>2)return;
+     if(!event.detail||event.detail===2){closePreview();open(file)}
+     else showPreview(file,b);
+     return;
+   }
+   if(lyc==='preview'){const f=selected;closePreview();open(f);return}
+   if(lyc==='graph'){openGraph(selected||active||undefined);return}
+   closePreview();
+   if(lyc==='copilot')openNative('copilot-chat-view');
+   else if(lyc==='expand'){if(mode==='track')open(get(trackerPath));else openNative('calendar')}
+   else if(lyc==='track'||lyc==='calendar')select(lyc);
+   else if(pick!==undefined){category=Number(pick);heat()}
+   else if(day)open(get(days.get(day)));
+   else if(lyc==='prev'||lyc==='next'||lyc==='now'){
+     const d=new Date(utc(month+'-01'));
+     d.setUTCMonth(d.getUTCMonth()+(lyc==='prev'?-1:1));
+     month=lyc==='now'?today.slice(0,7):fmt(+d).slice(0,7);calendar();
+   }
+ },{signal:events.signal});
+ el.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview()},{signal:events.signal});
+ $('.lyc-portal').addEventListener('mouseleave',()=>{previewTimeout=setTimeout(closePreview,750)},{signal:events.signal});
+ $('.lyc-portal').addEventListener('mouseenter',()=>clearTimeout(previewTimeout),{signal:events.signal});
+ function queueGraph(){clearTimeout(graphTimeout);graphTimeout=setTimeout(renderGraph,280)}
+ for(const event of ['create','delete','modify','rename'])listen(vault,event,invalidate);
+ listen(cache,'resolved',queueGraph);
+ const dateTimer=setInterval(()=>{if(visible()&&today!==dayInShanghai())refresh()},60000);
+ function destroy(){
+   if(disposed)return;
+   disposed=true;events.abort();clearInterval(dateTimer);
+   clearTimeout(graphTimeout);clearTimeout(dataTimeout);clearTimeout(previewTimeout);
+   for(const off of cleanup)off();
+   signal?.removeEventListener('abort',destroy);
+   el.replaceChildren();stats=null;days.clear();nodes=[];
+ }
+ signal?.addEventListener('abort',destroy,{once:true});
+ updateTabs();heat();refresh(workspace.getActiveFile?.()||null);
+ return {refresh,select,destroy};
+}
+// Everything here is a sibling of Obsidian's existing workspace. Never move a leaf
+// or rewrite its state. CSS classes are removed on unload or when styling is off.
+class LyraDesk {
+ constructor(plugin){
+   this.plugin=plugin;this.o=plugin.options;this.app=plugin.app;this.ws=this.app.workspace;
+   this.doc=this.ws.containerEl?.ownerDocument||document;this.win=this.doc.defaultView;
+   this.body=this.doc.body;this.abort=new this.win.AbortController();this.signal=this.abort.signal;
+   this.nodes=[];this.events=[];this.buttons={};this.compact=this.o.compact;
+   this.left='';this.right=false;this.focus=false;this.pane='track';this.expanded=false;
+ }
+ add(parent,tag,cls,before=null){
+   const el=this.doc.createElement(tag);el.className=cls;
+   parent.insertBefore(el,before);this.nodes.push(el);return el
+ }
+ button(bar,key,label,icon,title=''){
+   const b=this.doc.createElement('button');b.type='button';b.dataset.lyra=key;
+   b.setAttribute('aria-label',label);b.title=label;bar.append(b);
+   if(icon){const slot=this.doc.createElement('span');slot.className='lyra-glyph';setIcon(slot,icon);b.append(slot)}
+   if(title){const t=this.doc.createElement('span');t.textContent=title;t.className='lyra-label';b.append(t)}
+   (this.buttons[key]??=[]).push(b);
+   b.addEventListener('mousedown',e=>{if(e.button===0)e.preventDefault()},{signal:this.signal});
+   b.addEventListener('click',()=>this.action(key),{signal:this.signal});return b
+ }
+ mount(){
+   const {doc,win,ws,signal,body}=this;
+   const main=doc.querySelector('.horizontal-main-container'),container=main?.parentElement;
+   if(!main||!container||!main.querySelector('.workspace'))throw Error('Native workspace missing');
+   this.main=main;
+   this.style=this.add(doc.head,'style','lyra-css');this.style.textContent=LYRA_CSS;
+   this.sky=this.add(main,'canvas','lyra-sky',main.firstChild);this.sky.setAttribute('aria-hidden','true');
+   const head=this.head=this.add(container,'header','lyra-head',main);
+   const logo=this.button(head,'brand','Lyra · 知识图谱');logo.innerHTML=LYRA_MARK;
+   this.button(head,'graph','知识图谱','orbit','图谱');
+   this.button(head,'desk','工作台','panels-top-left','工作台');
+   const spacer=doc.createElement('div');spacer.className='lyra-space';head.append(spacer);
+   const cmd=this.button(head,'command','打开命令面板','terminal','命令面板');
+   let key;try{key=this.app.hotkeyManager?.printHotkeyForCommand?.('command-palette:open')}catch{}
+   if(key&&key.length<23){const kbd=doc.createElement('kbd');kbd.textContent=key;cmd.append(kbd)}
+   this.button(head,'panes','切换简洁与原有多窗格布局','panels-left-bottom');
+   this.button(head,'focus','切换专注模式','scan','专注');
+   const clock=this.clock=doc.createElement('time');head.append(clock);
+   const now=()=>{clock.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'})};
+   now();this.clockTimer=win.setInterval(now,1000);
+   const rail=this.rail=this.add(main,'nav','lyra-rail',this.sky.nextSibling);
+   rail.setAttribute('aria-label','Lyra 工作台工具');
+   for(const item of [['files','文件列表','folder-closed'],['search','搜索笔记','search'],['command','命令面板','square-terminal'],['local','局部图谱','waypoints'],null,['track','活动追踪','chart-no-axes-combined'],['calendar','日历','calendar-days'],['chat','Copilot','bot'],null,['preferences','外观与动效','sliders-horizontal'],['more','原生功能区与设置','ellipsis']]){
+     if(item)this.button(rail,...item);else rail.append(doc.createElement('hr'))
+   }
+   const aside=this.aside=this.add(main,'aside','lyra-context');aside.setAttribute('aria-label','关联与学习追踪');
+   this.apply();
+   this.canvas=lyraSky(this.sky,this.o,signal);
+   this.context=mountLyraContext({app:this.app,doc,el:aside,plugin:this.plugin,signal,
+     openFile:file=>this.openFile(file),openGraph:file=>this.plugin.show(false,file),
+     openNative:type=>this.openNative(type),settings:this.o,setIcon});
+   const on=(event,callback)=>this.events.push(ws.on(event,callback));
+   on('active-leaf-change',leaf=>this.active(leaf));
+   on('file-open',file=>{
+     if(this.plugin.session&&!this.plugin.session.busy&&file&&this.lastFile!==file)this.plugin.hide();
+     this.lastFile=file;this.update()
+   });
+   this.lastFile=ws.getActiveFile();this.recent=ws.getMostRecentLeaf?.(ws.rootSplit);
+   this.collapsed=[ws.leftSplit?.collapsed,ws.rightSplit?.collapsed];
+   on('layout-change',()=>{
+     const c=[ws.leftSplit?.collapsed,ws.rightSplit?.collapsed];
+     if(this.collapsed[0]!==c[0])this.left=c[0]?'':(this.left||'native');
+     if(this.collapsed[1]!==c[1])this.right=!c[1];
+     this.collapsed=c;this.update()
+   });
+   doc.addEventListener('input',e=>{if(e.target.closest?.('.mod-root .cm-editor,.mod-root .inline-title'))this.writing()},{capture:true,signal});
+   doc.addEventListener('beforeinput',e=>{if(e.target.closest?.('.mod-root .cm-editor,.mod-root .inline-title'))this.writing()},{capture:true,signal});
+   doc.addEventListener('focusin',e=>{
+     if(e.target.closest?.('.mod-left-split')&&!this.left)this.nativeSide('left');
+     if(e.target.closest?.('.mod-right-split')&&!this.right)this.nativeSide('right')
+   },{signal});
+   doc.addEventListener('pointerdown',e=>{
+     if(this.compact&&this.left&&e.target.closest?.('.mod-root')&&!body.classList.contains('is-grabbing')){this.left='';this.update()}
+   },{signal});
+   win.addEventListener('resize',()=>this.update(),{signal});
+   this.sync()
+ }
+ writing(){
+   if(this.plugin.session||!this.o.dim||this.signal.aborted)return;
+   this.win.clearTimeout(this.pause);
+   if(!this.body.classList.contains('lyra-writing')){
+     this.body.classList.add('lyra-writing');this.canvas.sync()
+   }
+   this.pause=this.win.setTimeout(()=>{this.body.classList.remove('lyra-writing');this.canvas.sync()},1700)
+ }
+ active(leaf){
+   if(!leaf||this.signal.aborted)return;
+   const node=leaf.containerEl;if(node?.ownerDocument!==this.doc)return;
+   if(node.closest('.mod-left-split'))this.nativeSide('left',leaf.view?.getViewType?.());
+   else if(node.closest('.mod-right-split'))this.nativeSide('right');
+   else if(node.closest('.mod-root')){
+     this.recent=leaf;
+     if(this.compact&&!this.focus)this.left='';
+     if(node.closest('.lyra-shelf')){this.compact=false;this.focus=false}
+     this.update()
+   }
+ }
+ nativeSide(side,type){
+   if(this.plugin.session&&!this.plugin.session.busy)this.plugin.hide();
+   this.focus=false;
+   if(side==='left'){this.left=type||this.left||'native'}
+   else{this.right=true}
+   this.update()
+ }
+ update(){
+   if(this.scheduled||this.signal.aborted)return;
+   this.scheduled=this.win.requestAnimationFrame(()=>{this.scheduled=0;this.sync()})
+ }
+ apply(){
+   const o=this.o;
+   this.body.classList.add('lyra-on');this.body.classList.toggle('lyra-motion',o.motion);
+   if(!o.dim)this.body.classList.remove('lyra-writing');
+   this.vars={'--lyra-accent':o.accent,'--lyra-font':o.size+'px','--lyra-opacity':o.intensity/100,'--lyra-glass':1-o.trans/100};
+   for(const [k,v] of Object.entries(this.vars))this.body.style.setProperty(k,String(v));
+   this.canvas?.sync();this.sync()
+ }
+ scene(on){this.body.classList.toggle('lyra-graph',on);this.canvas?.sync();this.sync()}
+ sync(){
+   if(this.signal.aborted)return;
+   const {ws,doc,body,win}=this,graph=!!this.plugin.session;
+   const root=doc.querySelector('.workspace-split.mod-root');
+   const panes=root?.querySelectorAll('.workspace-tabs');
+   const active=ws.activeLeaf?.containerEl;
+   // Only tuck away the pre-existing pinned Tracker group. User splits stay visible.
+   const shelf=Array.from(ws.getLeavesOfType('markdown')).find(l=>{
+     const state=l.getViewState?.();
+     return (l.pinned||state?.pinned)&&(l.view?.file?.path||state?.state?.file)==='Calendar/Tracker.md'&&root?.contains(l.containerEl)
+   })?.containerEl.closest('.workspace-tabs');
+   if(this.shelf!==shelf){this.shelf?.classList.remove('lyra-shelf');this.shelf=shelf}
+   if(shelf){
+     const sibling=[...shelf.parentElement.children].some(n=>n!==shelf&&n.matches('.workspace-tabs,.workspace-split'));
+     shelf.classList.toggle('lyra-shelf',!!(sibling&&panes?.length>1&&!shelf.contains(active)))
+   }
+   const compact=this.compact||this.focus;
+   const left=!this.focus&&!!this.left,right=!this.focus&&this.right;
+   const narrow=win.innerWidth<810;
+   const hasAside=this.compact&&!this.focus&&!right&&(!narrow||this.expanded);
+   for(const [k,v] of Object.entries({'compact':compact,'left':left,'right':right,'focus':this.focus,'overlay':narrow&&hasAside})){
+     body.classList.toggle('lyra-'+k,!!v)
+   }
+   this.aside.hidden=!hasAside||graph;
+   this.rail.hidden=this.focus||!compact;
+   for(const [k,on] of Object.entries({graph,desk:!graph,focus:!graph&&this.focus,panes:!compact,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
+     for(const b of this.buttons[k])b.setAttribute('aria-pressed',String(!!on))
+   }
+   this.buttons.focus[0].querySelector('.lyra-label').textContent=this.focus&&!graph?'退出专注':'专注';
+   if(!this.aside.hidden)this.context?.refresh(ws.getActiveFile())
+ }
+ async openFile(file){
+   if(!file||this.app.vault.getAbstractFileByPath(file.path)!==file)return;
+   try{if(this.win.innerWidth<810)this.expanded=false;
+     const leaf=this.ws.getLeaf('tab');await leaf.openFile(file,{active:true});this.update()
+   }catch{new Notice('无法打开这篇笔记。')}
+ }
+ async openNative(type){
+   const leaf=this.ws.getLeavesOfType(type)[0];
+   if(!leaf){new Notice('请先在 Obsidian 中打开'+({'calendar':'日历','copilot-chat-view':' Copilot ','search':'搜索','file-explorer':'文件列表'}[type]||'对应')+'窗格。');return}
+   const left=leaf.containerEl.closest('.mod-left-split'),right=leaf.containerEl.closest('.mod-right-split');
+   this.focus=false;this.expanded=false;
+   if(left)this.left=type;
+   if(right)this.right=true;
+   this.sync();
+   try{
+     await this.ws.revealLeaf(leaf);
+     if(this.signal.aborted)return;
+     if(type==='search')this.command('global-search:open');
+     this.update()
+   }catch{new Notice('请通过原有多窗格布局打开对应面板。')}
+ }
+ returnToNote(){
+   const leaf=this.recent?.containerEl?.isConnected?this.recent:this.ws.getMostRecentLeaf?.(this.ws.rootSplit);
+   if(!leaf?.containerEl?.closest('.mod-root')||leaf.containerEl.closest('.lyra-shelf'))return;
+   this.ws.setActiveLeaf(leaf,{focus:true});
+   if(leaf.view?.getMode?.()==='source')leaf.view.editor?.focus();
+ }
+ command(id){
+   try{if(this.app.commands.executeCommandById(id)!==false)return}catch{}
+   new Notice('请先在 Obsidian 中启用对应的核心插件。')
+ }
+ action(key){
+   if(key==='graph'||key==='brand'){if(!this.plugin.session)this.plugin.show(false);return}
+   this.plugin.hide();
+   switch(key){
+    case 'desk':this.focus=false;break;
+    case 'preferences':this.plugin.preferences();return;
+    case 'command':this.command('command-palette:open');return;
+    case 'focus':
+      if(!this.focus&&this.doc.activeElement?.closest?.('.mod-left-split,.mod-right-split'))this.returnToNote();
+      this.focus=!this.focus;break;
+    case 'panes':case 'more':this.focus=false;this.compact=!this.compact;this.left='';this.right=this.expanded=false;break;
+    case 'search':case 'files':{
+      const type=key==='search'?'search':'file-explorer';
+      if(this.compact&&this.left===type){this.left='';this.returnToNote();break}
+      return this.openNative(type)
+    }
+    case 'chat':if(this.compact&&this.right){this.right=false;this.returnToNote();break}return this.openNative('copilot-chat-view');
+    case 'track':case 'calendar':case 'local':
+      this.expanded=!(this.expanded&&this.pane===key);this.pane=key;
+      this.right=false;this.left='';this.focus=false;this.compact=true;
+      this.sync();this.context.select(key);return;
+   }
+   this.sync()
+ }
+ destroy(){
+   if(this.signal.aborted)return;
+   this.abort.abort();this.win.clearInterval(this.clockTimer);this.win.clearTimeout(this.pause);this.win.cancelAnimationFrame(this.scheduled);
+   for(const ref of this.events)this.ws.offref(ref);
+   try{this.context?.destroy()}catch(e){console.warn('[Lyra]',e)}
+   this.shelf?.classList.remove('lyra-shelf');
+   for(const n of this.nodes)n.remove();
+   for(const k of Object.keys(this.vars||{}))this.body.style.removeProperty(k);
+   for(const k of ['on','motion','focus','compact','left','right','overlay','graph','writing'])this.body.classList.remove('lyra-'+k)
+ }
+}
+// Only plugin preferences are persisted, and only after an explicit user change.
+const LYRA_DEFAULTS=()=>({enabled:true,home:true,compact:true,intensity:82,trans:39,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
+function lyraPrefs(data){
+ const o=LYRA_DEFAULTS();
+ for(const k of Object.keys(o))if(typeof o[k]==='boolean'&&typeof data?.[k]==='boolean')o[k]=data[k];
+ for(const [key,min,max] of [['intensity',0,100],['trans',0,85],['speed',.3,2],['size',12,26]]){
+   if(Number.isFinite(data?.[key]))o[key]=Math.max(min,Math.min(max,data[key]));
+ }
+ if(/^#[a-fA-F0-9]{6}$/.test(data?.accent))o.accent=data.accent;
+ return o;
+}
+function lyraPreferences(plugin,container){
+ const values=plugin.options;
+ container.empty();
+ container.createEl('h2',{text:'Lyra · 工作台'});
+ const toggle=(key,title,desc)=>new Setting(container).setName(title).setDesc(desc).addToggle(c=>c.setValue(values[key]).onChange(v=>plugin.change(key,v)));
+ const slide=(key,title,min,max,step,suffix='')=>{
+   const row=new Setting(container).setName(title);
+   const show=()=>row.setDesc(values[key]+suffix);show();
+   row.addSlider(c=>c.setLimits(min,max,step).setValue(values[key]).setDynamicTooltip().onChange(v=>{plugin.change(key,v);show()}))
+ };
+ toggle('enabled','工作台美化','关闭后保留三维图谱和 Obsidian 原有工作台。');
+ toggle('home','启动时显示知识图谱','关闭后直接进入笔记。');
+ toggle('compact','简洁布局','默认收起侧栏和下方的 Tracker 分屏。工具栏可随时切换多窗格。');
+ slide('intensity','星网亮度',0,100,1,'%');
+ slide('trans','面板透明度',0,85,1,'%');
+ slide('size','笔记字号',12,26,1,' px');
+ new Setting(container).setName('强调色').addColorPicker(c=>c.setValue(values.accent).onChange(v=>plugin.change('accent',v)));
+ toggle('motion','动态效果','控制背景流动、星光和下次打开图谱时的动画。');
+ slide('speed','星网速度',.3,2,.1,' ×');
+ toggle('dim','输入时减弱星网','书写期间暂停背景，停笔后自动恢复。');
+ new Setting(container).setName('恢复 Lyra 默认外观').addButton(c=>c.setButtonText('恢复默认').onClick(()=>{plugin.change(null);lyraPreferences(plugin,container)}));
+}
+class LyraTab extends PluginSettingTab{
+ constructor(app,plugin){super(app,plugin);this.owner=plugin}
+ display(){lyraPreferences(this.owner,this.containerEl)}
+}
+class LyraModal extends Modal{
+ constructor(plugin){super(plugin.app);this.owner=plugin}
+ onOpen(){this.modalEl.classList.add('lyra-settings');lyraPreferences(this.owner,this.contentEl)}
+ onClose(){this.contentEl.empty();this.owner.quick=null}
+}
+class Lyra extends NexusHome{
+ async onload(){
+   this.dead=false;
+   let raw=null;
+   try{raw=await this.loadData()}catch{new Notice('Lyra 设置未能读取，暂用默认值。')}
+   if(this.dead)return;
+   this.options=lyraPrefs(raw);this.writes=Promise.resolve();this.desk=null;
+   this.addSettingTab(new LyraTab(this.app,this));
+   this.addCommand({id:'preferences',name:'外观与动效设置',callback:()=>this.preferences()});
+   this.addCommand({id:'focus',name:'切换专注模式',callback:()=>this.tool('focus')});
+   this.addCommand({id:'panes',name:'切换简洁与原有多窗格布局',callback:()=>this.tool('panes')});
+   this.addCommand({id:'locate',name:'在三维图谱中定位当前笔记',callback:()=>this.show(false,this.app.workspace.getActiveFile())});
+   super.onload()
+ }
+ ready(){
+   this.layoutReady=true;
+   if(this.options.enabled)this.mount();
+   if(this.options.home&&!this.everShown)this.show(true)
+ }
+ mount(){
+   if(this.dead||!this.layoutReady||this.desk)return;
+   const desk=new LyraDesk(this);
+   try{desk.mount();this.desk=desk}
+   catch(err){desk.destroy();console.error('[Lyra] Workbench',err);new Notice('Lyra 工作台未能加载，已保留原有界面。')}
+ }
+ tool(action){
+   this.hide();
+   if(!this.desk){new Notice('请在 Lyra 设置中启用工作台美化。');return}
+   this.desk.action(action)
+ }
+ preferences(){
+   this.hide();
+   if(!this.quick){this.quick=new LyraModal(this);this.quick.open()}
+ }
+ change(key,value){
+   if(key===null)Object.assign(this.options,LYRA_DEFAULTS());
+   else Object.assign(this.options,lyraPrefs({...this.options,[key]:value}));
+   if(!this.options.enabled){
+     if(this.desk){this.hide();this.desk.destroy();this.desk=null}
+   }else{
+     if(!this.desk){this.hide();this.mount()}
+     if(this.desk){if(!key||key==='compact')this.desk.compact=this.options.compact;this.desk.apply()}
+   }
+   const saved={...this.options};
+   this.writes=this.writes.then(()=>this.saveData(saved)).catch(()=>new Notice('Lyra 设置未能保存。'))
+ }
+ onunload(){
+   this.quick?.close();super.onunload();this.desk?.destroy();this.desk=null;this.layoutReady=false
+ }
+}
+module.exports=Lyra;

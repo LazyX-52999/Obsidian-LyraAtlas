@@ -1,0 +1,18 @@
+/* Scope display changes to the two recognized chart containers. */
+.lyra-bar-container{max-width:100%;min-width:0;height:auto!important}
+.lyra-bar-container>canvas.lyra-year-source{display:none!important}
+.lyra-year-bars{width:100%;max-width:100%;min-width:0;box-sizing:border-box;user-select:none;padding:14px 0 12px;line-height:1.5;color:var(--text-normal)}
+.lyra-year-bars :is(.lyra-year-title,.split){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.lyra-year-bars .lyra-year-title strong{color:var(--text-normal);font-size:16px}
+.lyra-year-bars .lyra-year-title>div{display:flex;align-items:center;gap:6px}
+.lyra-year-bars button[data-switch]{height:30px;min-width:30px;padding:0 8px;border:1px solid var(--background-modifier-border);background-color:var(--background-secondary);border-radius:7px;box-shadow:none;font-size:18px;color:var(--text-normal);cursor:pointer}
+.lyra-year-bars button[data-switch="0"]{font-size:13px;min-width:74px;font-variant-numeric:tabular-nums}
+.lyra-year-bars button[data-switch]:hover{color:var(--text-accent);background:var(--background-modifier-hover)}
+.lyra-year-bars .section{padding:10px 0 3px;font-size:12px;color:var(--text-muted)}
+.lyra-year-bars .atlas-plot{display:flex;width:100%;min-width:0}
+.lyra-year-bars .atlas-plot svg{display:block;max-width:none;min-height:0;height:calc(140px * var(--scale));fill:var(--text-muted);font:10px system-ui;overflow:visible}
+.lyra-year-bars .atlas-plot .atlas-scale{width:calc(38px * var(--scale));flex:none}
+.lyra-year-bars .atlas-chart{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-color:var(--interactive-accent) var(--background-secondary);scrollbar-width:auto}
+.lyra-year-bars .atlas-chart [data-sample]:hover{fill:var(--background-modifier-hover)}
+.lyra-year-bars .atlas-chart::-webkit-scrollbar{height:10px}
+.lyra-year-bars .atlas-chart::-webkit-scrollbar-thumb{background:var(--interactive-accent);border-radius:5px}

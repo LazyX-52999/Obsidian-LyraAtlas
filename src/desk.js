@@ -1,6 +1,13 @@
-// Everything here is a sibling of Obsidian's existing workspace. Never move a leaf
-// or rewrite its state. CSS classes are removed on unload or when styling is off.
+// Keep each native leaf and ribbon action in its own container. Obsidian owns
+// ribbon order, the visibility menu, drag gestures and third-party callbacks.
 const {Menu:LyraMenu}=require('obsidian');
+const lyraRibbonItems=new WeakMap();
+const lyraTools=[
+ ['files','文件列表','folder-closed'],['search','搜索笔记','search'],
+ ['local','局部图谱','waypoints'],['track','活动追踪','chart-no-axes-combined'],
+ ['calendar','日历','calendar-days'],['chat','Copilot','bot'],
+ ['preferences','外观与动效','sliders-horizontal'],['more','其他标签页与工具','ellipsis']
+];
 class LyraDesk {
  constructor(plugin){
    this.plugin=plugin;this.o=plugin.options;this.app=plugin.app;this.ws=this.app.workspace;
@@ -22,16 +29,48 @@ class LyraDesk {
    b.addEventListener('mousedown',e=>{if(e.button===0)e.preventDefault()},{signal:this.signal});
    b.addEventListener('click',()=>this.action(key),{signal:this.signal});return b
  }
- mount(){
+ installTools(){
+   const {plugin,main}=this;
+   const rail=main.querySelector('.workspace-ribbon.mod-left');
+   if(!rail||!plugin.addRibbonIcon){
+     // A minimal host without a desktop ribbon still needs access to its tools.
+     this.rail=this.add(main,'nav','lyra-rail',this.sky.nextSibling);
+     this.rail.setAttribute('aria-label','Lyra 工作台工具');
+     for(const item of lyraTools)this.button(this.rail,...item);
+     return;
+   }
+   this.rail=rail;
+   rail.classList.add('lyra-rail');
+   // addRibbonIcon registers cleanup with the plugin. Reuse its buttons
+   // when users toggle styling so that hidden items and native order survive.
+   let tools=lyraRibbonItems.get(plugin);
+   if(!tools)lyraRibbonItems.set(plugin,tools=new Map());
+   this.tools=tools;
+   for(const [key,title,icon] of lyraTools){
+     let element=tools.get(key);
+     if(!element){
+       element=plugin.addRibbonIcon(icon,'Lyra · '+title,()=>plugin.desk?.action(key));
+       element.dataset.lyra=key;
+       tools.set(key,element);
+     }
+     if(element.hasAttribute('data-lyra-off')){
+       element.hidden=false;
+       element.removeAttribute('data-lyra-off');
+     }
+     this.buttons[key]=[element];
+   }
+ }
+ mount(startHome=false){
    const {doc,win,ws,signal,body}=this;
    const main=doc.querySelector('.horizontal-main-container'),container=main?.parentElement;
    if(!main||!container||!main.querySelector('.workspace'))throw Error('Native workspace missing');
    this.main=main;
+   this.showingGraph=startHome||!!this.plugin.session;
+   body.classList.toggle('lyra-graph',this.showingGraph);
    this.style=this.add(doc.head,'style','lyra-css');this.style.textContent=LYRA_CSS;
    this.sky=this.add(main,'canvas','lyra-sky',main.firstChild);this.sky.setAttribute('aria-hidden','true');
    const head=this.head=this.add(container,'header','lyra-head',main);
    const logo=this.button(head,'brand','Lyra · 知识图谱');logo.innerHTML=LYRA_MARK;
-   this.button(head,'graph','知识图谱','orbit','图谱');
    this.button(head,'desk','工作台','panels-top-left','工作台');
    const spacer=doc.createElement('div');spacer.className='lyra-space';head.append(spacer);
    const cmd=this.button(head,'command','打开命令面板','terminal','命令面板');
@@ -39,20 +78,18 @@ class LyraDesk {
    if(key&&key.length<23){const kbd=doc.createElement('kbd');kbd.textContent=key;cmd.append(kbd)}
    this.button(head,'focus','切换专注模式','scan','专注');
    const clock=this.clock=doc.createElement('time');head.append(clock);
-   const now=()=>{clock.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'})};
-   now();this.clockTimer=win.setInterval(now,1000);
-   const rail=this.rail=this.add(main,'nav','lyra-rail',this.sky.nextSibling);
-   rail.setAttribute('aria-label','Lyra 工作台工具');
-   for(const item of [['files','文件列表','folder-closed'],['search','搜索笔记','search'],['command','命令面板','square-terminal'],['local','局部图谱','waypoints'],null,['track','活动追踪','chart-no-axes-combined'],['calendar','日历','calendar-days'],['chat','Copilot','bot'],null,['preferences','外观与动效','sliders-horizontal'],['more','其他标签页与工具','ellipsis']]){
-     if(item)this.button(rail,...item);else rail.append(doc.createElement('hr'))
-   }
+   const time=new Intl.DateTimeFormat('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+   const now=()=>{clock.textContent=time.format(new Date())};
+   const wide=win.matchMedia('(min-width:1041px)');
+   const tick=()=>{
+     win.clearInterval(this.clockTimer);
+     if(wide.matches&&!doc.hidden){now();this.clockTimer=win.setInterval(now,1000)}
+   };
+   wide.addEventListener('change',tick,{signal});
+   doc.addEventListener('visibilitychange',tick,{signal});tick();
+   this.installTools();
    const aside=this.aside=this.add(main,'aside','lyra-context');aside.setAttribute('aria-label','关联与学习追踪');
    this.apply();
-   this.canvas=lyraSky(this.sky,this.o,signal);
-   this.context=mountLyraContext({app:this.app,doc,el:aside,plugin:this.plugin,signal,
-     openFile:file=>this.openFile(file),openDay:day=>this.plugin.openDay(day,file=>this.openFile(file)),
-     openGraph:file=>this.plugin.show(false,file),
-     openNative:type=>this.openNative(type),settings:this.o,setIcon});
    const on=(event,callback)=>this.events.push(ws.on(event,callback));
    on('active-leaf-change',leaf=>this.active(leaf));
    on('file-open',file=>{
@@ -80,7 +117,7 @@ class LyraDesk {
    this.sync()
  }
  writing(){
-   if(this.plugin.session||!this.o.dim||this.signal.aborted)return;
+   if(this.showingGraph||!this.o.dim||!this.canvas||this.signal.aborted)return;
    this.win.clearTimeout(this.pause);
    if(!this.body.classList.contains('lyra-writing')){
      this.body.classList.add('lyra-writing');this.canvas.sync()
@@ -118,7 +155,12 @@ class LyraDesk {
    for(const [k,v] of Object.entries(this.vars))this.body.style.setProperty(k,String(v));
    this.canvas?.sync();this.sync()
  }
- scene(on){this.body.classList.toggle('lyra-graph',on);this.canvas?.sync();this.sync()}
+ scene(on){
+   this.showingGraph=on;
+   this.body.classList.toggle('lyra-graph',on);
+   if(this.plugin.dead)return;
+   this.canvas?.sync();this.sync()
+ }
  // Show only the active tab group, even inside a nested horizontal/vertical
  // split. Keep each native group attached so implicit switching and plugin
  // unloading restore all pinned tabs, handles and original proportions.
@@ -155,21 +197,12 @@ class LyraDesk {
      this.selectGroup(leaf.containerEl.closest('.workspace-split.mod-root'),leaf.containerEl);
      this.ws.setActiveLeaf(leaf,{focus:true});this.update()
    });
-   // Run each original ribbon action through its existing click handler.
-   // This also preserves actions whose plugin does not register a command.
-   let first=true;
-   for(const el of this.main.querySelectorAll('.workspace-ribbon.mod-left .side-dock-ribbon-action')){
-     const name=el.getAttribute('aria-label')||el.title;
-     if(!name||el.hidden||el.classList.contains('is-hidden'))continue;
-     if(first){menu.addSeparator();first=false}
-     add(name,'square-arrow-out-up-right',()=>el.click())
-   }
    const box=button.getBoundingClientRect();
    menu.showAtPosition({x:box.right+8,y:box.top});
  }
  sync(){
    if(this.signal.aborted)return;
-   const {ws,doc,body,win}=this,graph=!!this.plugin.session;
+   const {ws,doc,body,win}=this,graph=this.showingGraph;
    const root=doc.querySelector('.workspace-split.mod-root');
    const active=ws.activeLeaf?.containerEl;
    this.selectGroup(root,active&&root?.contains(active)?active:this.recent?.containerEl);
@@ -180,12 +213,18 @@ class LyraDesk {
      body.classList.toggle('lyra-'+k,!!v)
    }
    this.aside.hidden=!hasAside||graph;
-   this.rail.hidden=this.focus;
-   for(const [k,on] of Object.entries({graph,desk:!graph,focus:!graph&&this.focus,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
+   for(const [k,on] of Object.entries({brand:graph,desk:!graph,focus:!graph&&this.focus,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
      for(const b of this.buttons[k])b.setAttribute('aria-pressed',String(!!on))
    }
    this.buttons.focus[0].querySelector('.lyra-label').textContent=this.focus&&!graph?'退出专注':'专注';
-   if(!this.aside.hidden)this.context?.refresh(ws.getActiveFile())
+   if(graph)return;
+   if(!this.canvas&&this.o.intensity>0)this.canvas=lyraSky(this.sky,this.o,this.signal);
+   if(this.aside.hidden)return;
+   if(this.context)this.context.refresh(ws.getActiveFile());
+   else this.context=mountLyraContext({app:this.app,doc,el:this.aside,plugin:this.plugin,signal:this.signal,
+     openFile:file=>this.openFile(file),openDay:day=>this.plugin.openDay(day,file=>this.openFile(file)),
+     openGraph:file=>this.plugin.show(false,file),
+     openNative:type=>this.openNative(type),settings:this.o,setIcon});
  }
  async openFile(file){
    if(!file||this.app.vault.getAbstractFileByPath(file.path)!==file)return;
@@ -219,7 +258,11 @@ class LyraDesk {
    new Notice('请先在 Obsidian 中启用对应的核心插件。')
  }
  action(key){
-   if(key==='graph'||key==='brand'){if(!this.plugin.session)this.plugin.show(false);return}
+   if(key==='graph'||key==='brand'){
+     if(this.plugin.session)this.plugin.session.home?.();
+     else this.plugin.show(false);
+     return
+   }
    this.plugin.hide();
    switch(key){
     case 'desk':this.focus=false;break;
@@ -239,7 +282,7 @@ class LyraDesk {
       if(this.left||this.right)this.returnToNote();
       this.expanded=!(this.expanded&&this.pane===key);this.pane=key;
       this.right=false;this.left='';this.focus=false;
-      this.sync();this.context.select(key);return;
+      this.sync();this.context?.select(key);return;
    }
    this.sync()
  }
@@ -249,6 +292,11 @@ class LyraDesk {
    for(const ref of this.events)this.ws.offref(ref);
    try{this.context?.destroy()}catch(e){console.warn('[Lyra]',e)}
    this.menu?.hide();
+   this.rail?.classList.remove('lyra-rail');
+   if(this.tools)for(const button of this.tools.values()){
+     button.removeAttribute('aria-pressed');
+     if(!button.hidden){button.setAttribute('data-lyra-off','');button.hidden=true}
+   }
    for(const node of this.parked)node.classList.remove('lyra-shelf');
    this.parked.clear();
    for(const n of this.nodes)n.remove();

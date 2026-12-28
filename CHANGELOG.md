@@ -2,6 +2,22 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.2.0 · Lyra Atlas
+
+- Click a top-level folder to explore its notes. Use the Lyra logo to return to the graph. The workspace shares Obsidian’s ribbon and stops the main graph when you leave it.
+- **New note edit.** Checking or unchecking a task in **今日概览** updates the matching line in today’s daily note. If Tasks is enabled, a completion date may change too. Study time now sums Super Simple Time Tracker blocks, including running intervals.
+- Open a full year of check-ins, study bars and weight trends from the graph. Customize eight chart colors. In `Calendar/Tracker.md`, supported Java and Algorithm bar charts gain separate year controls and horizontal scrolling.
+- Download the optional `Lyra.Startup.css` asset and enable it as a CSS snippet to see the star field during plugin loading. The plugin itself still needs only `main.js` and `manifest.json`.
+
+### 中文
+
+- 主图谱按实际顶层文件夹分组，点击大节点可查看子目录中的笔记。点击 Lyra 标志返回图谱，左侧仅保留日记时间线。调整镜头速度和拖动时相邻节点的跟随效果。
+- 首页底部的三个面板从各自入口向上展开。“最近编辑”最多列出 10 篇笔记。
+- **新增日记写入操作。** 在“今日概览”勾选或取消勾选任务，会同步修改当日日记中的对应行。启用 Tasks 时可能一并更新完成日期。任务按原小节分组，学习时长改为合计日记中的所有 Super Simple Time Tracker 计时块，包含正在计时的时段。
+- “活动追踪”支持按年横向浏览打卡记录、学习时长和体重趋势。可自定义八项图表颜色。`Calendar/Tracker.md` 中符合条件的 Java 和算法柱状图可独立切换年份、横向滚动，原笔记内容保持不变。
+- 工作台使用 Obsidian 原生功能区，调整侧栏与表头样式。离开主图谱时停止渲染，工作台背景在输入时可暂停。
+- 如需在插件加载时显示星网，可另行下载 `Lyra.Startup.css`，在“设置 → 外观 → CSS 代码片段”启用。常规升级仍只需替换 `main.js` 与 `manifest.json`。
+
 ## 2.1.1 · Lyra Atlas
 
 - The community directory and plugin settings now use **Lyra Atlas**. The desktop interface, plugin ID and installation folder stay the same.

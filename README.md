@@ -6,52 +6,68 @@ Find a note on a 3D map, open it in Obsidian’s native editor, and keep its lin
 
 ![Lyra’s graph with a note search field, linked clusters and a daily summary](./images/graph.png)
 
+*Screenshots show an earlier layout with sample notes. Version 2.2 uses your folder names and places Lyra tools on the native ribbon.*
+
 ## Quick start
 
-1. Download `main.js` and `manifest.json` from the **same** [GitHub release](https://github.com/LazyX-52999/lyra/releases/latest).
-2. Put both files directly in `<vault>/.obsidian/plugins/lazyx-nexus/`. Use your vault’s configuration folder if you renamed `.obsidian`. Keep the folder name `lazyx-nexus`, the plugin ID inherited from NEXUS. Styles are included in `main.js`.
-3. Restart Obsidian and enable **Lyra Atlas** under **Settings → Community plugins**. If upgrading, replace just the two files and keep your existing `data.json`.
-4. In the graph, press `/` and search for a filename. Click a result to follow the camera to the note and preview it. Double-click a node or press `Enter` on a selected note to open a new tab.
+Search for **Lyra Atlas** by **LazyX** under **Settings → Community plugins → Browse**. Install and enable it. If you prefer a manual installation, download `main.js` and `manifest.json` from the [same release](https://github.com/LazyX-52999/Obsidian-LyraAtlas/releases/latest). Put both in `<vault>/.obsidian/plugins/lazyx-nexus/`, then restart Obsidian and enable the plugin. If you renamed your vault’s configuration folder, use that path in place of `.obsidian`. Keep `data.json` when upgrading.
 
-| Control | What it does |
-| --- | --- |
-| 图谱 · Graph | Drag empty space to rotate, scroll to zoom, or drag a node to see which neighbors follow. |
-| 工作台 · Workspace | Write in the original editor. Use the left rail for files and search, or **…** to switch to a hidden tab group. |
-| 专注 · Focus | Hide the rail and side panels while writing. |
-| 日历 · Calendar | **Clicking an empty date creates a daily note immediately.** Check the daily folder and template before clicking. |
-| Tracker | Scroll through the year. The arrow buttons change years. Clicking a cell only opens an existing note. |
+1. Click a folder node to explore the notes inside it, including nested folders. Drag a node to pull its neighbors, drag the background to rotate, or scroll to zoom.
+2. Press `/` to find a file or folder. Click a result to preview it, or double-click a note node to open it in a new tab. Press `Esc` to step back.
+3. Choose **工作台** to write in Obsidian’s editor. Use the native ribbon to open files, search or reorder tools. **…** lists other tab groups. **专注** hides side panels. Click the Lyra logo to return to the graph.
 
-The graph and workspace can be used without any other community plugin. Under **Settings → Lyra Atlas**, switch off **工作台美化** to keep the graph with your usual workspace, or **启动时显示知识图谱** to skip the graph at startup.
+The graph and workspace work without additional community plugins. In **Settings → Lyra Atlas**, turn off **工作台美化** for your usual workspace or **启动时显示知识图谱** to skip the graph on startup.
 
 ### Daily notes and privacy
 
-- Lyra checks **Periodic Notes** with daily notes enabled, then the core **Daily notes** plugin. With no configured folder it uses `Calendar/Journal/Daily/` if present, otherwise the vault root. An explicitly empty folder also means the vault root. New files use `YYYY-MM-DD.md`. The destination folder must already exist.
-- Lyra reads filenames, paths, link metadata, previews, daily notes and the selected template locally. It sends no telemetry or vault data over the network. It saves preferences when you change them. Creating a missing daily note from the calendar is the only action that writes note content. Lyra leaves existing notes intact.
-- A template containing `<%` needs **Templater** with its new-file trigger enabled. Only use trusted templates. Templater runs its own code, and other plugins such as Copilot or sync tools follow their own data policies.
-- Tracker understands four predefined activities. Graph groups use a preset folder mapping. “Today” follows `Asia/Shanghai`. The [Chinese guide](#中文指南) below includes an example note and the exact field names.
+Lyra reads filenames, paths, links, previews, daily notes and the selected template locally. It sends no telemetry or vault data over the network. Changing settings saves plugin preferences. Two actions can write note content.
+
+- **Clicking an empty calendar date creates a daily note immediately.** Lyra checks Periodic Notes with daily notes enabled, then the core Daily notes plugin. With no configured folder it uses an existing `Calendar/Journal/Daily/` folder or the vault root. An explicitly empty folder selects the root. The folder must exist. New notes use `YYYY-MM-DD.md`. A template containing `<%` requires Templater with its new-file trigger enabled. Use trusted templates only.
+- **Checking or unchecking an item in 今日概览 changes the matching line in today’s note.** Tasks are grouped by heading. If Tasks is enabled, the change can include a completion date. If Lyra detects conflicting edits, run **刷新图谱与学习记录** before trying again. Handle recurring tasks that create extra lines directly in the editor.
+
+Other plugins such as Templater, Copilot and sync tools have their own permissions and data policies.
+
+### Today and activity
+
+- **今日概览** sums all `simple-time-tracker` blocks from Super Simple Time Tracker in today’s note, including running intervals. “Today” uses `Asia/Shanghai`.
+- **活动追踪** reads daily fields for Java, algorithms, English and workouts. Scroll horizontally or switch years to review the heatmap, study bars and weight trend. Choose colors under **活动追踪配色**.
+- **最近编辑** lists up to ten recently modified notes.
+- If the Charts plugin already renders bar charts titled `Java Time` and `Algorithm Time` in `Calendar/Tracker.md`, Lyra adds independent year controls and horizontal scrolling in Reading view and Live Preview. The bars use the daily fields described below. The original chart code stays intact.
+
+Use `java`, `algorithm`, `words` and `workout` for daily check-ins. Add `javatime` or `algorithmtime` as a quoted duration such as `"01:15"` on a checked-in day to plot study hours. Use `weight` for kilograms. These fields feed the charts. Only timer blocks count toward today’s study time. See the [example note](#用日记记录活动).
+
+### Optional startup animation
+
+To show a star field while Obsidian loads plugins, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) or the release asset `Lyra.Startup.css` as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. The effect starts when Obsidian applies vault styles. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
 
 ## 中文指南
 
-从 2.1.1 起，插件列表中的名称为 **Lyra Atlas**，工作台内仍显示 Lyra。请核对作者 LazyX 和插件 ID `lazyx-nexus`。
+在“设置 → 第三方插件 → 浏览”搜索 **Lyra Atlas**，核对作者 LazyX 后安装并启用。工作台沿用 Lyra 字标，插件 ID 为 `lazyx-nexus`。
 
-从[同一版本的发布页](https://github.com/LazyX-52999/lyra/releases/latest)下载 `main.js` 和 `manifest.json`，放入仓库的 `.obsidian/plugins/lazyx-nexus/`。插件沿用 NEXUS 的 ID，目录名保留 `lazyx-nexus`。重启 Obsidian，在“设置 → 第三方插件”启用 Lyra Atlas。升级时保留已有的 `data.json`，只替换这两个文件。
+如需手动安装，从[同一版本的发布页](https://github.com/LazyX-52999/Obsidian-LyraAtlas/releases/latest)下载 `main.js` 和 `manifest.json`，放入仓库的 `.obsidian/plugins/lazyx-nexus/`。重启 Obsidian，在“设置 → 第三方插件”启用 Lyra Atlas。升级时保留已有的 `data.json`，只替换这两个文件。
 
-Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与模板，不上传仓库数据或使用统计。更改外观设置时会保存偏好。只有主动点击月历中的空白日期才会创建日记，Lyra 不改写已有笔记。其他插件的联网、同步及脚本行为由各自的设置决定。
+Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与模板，不上传仓库数据或使用统计。更改插件设置时会保存偏好。**点击月历空白日期会创建日记，勾选或取消勾选“今日概览”中的任务会改动当日日记的对应行。** 其他插件的联网、同步及脚本行为由各自的设置决定。
 
 ### 先找一篇笔记
 
-按 `/` 输入文件名、路径、领域或日期。单击结果，镜头会逐步移向目标并显示摘要。双击节点，或在选中笔记后按 `Enter`，即可在新标签页打开。按 `Esc` 可以逐层返回。要搜索笔记正文，请使用工作台左侧的原生搜索。
+首页的大节点使用顶层文件夹的实际名称。单击大节点即可查看其中的笔记，包括子目录里的笔记。根目录下的文件归入以仓库命名的节点。全局视图会精简密集节点，背景细网只表现空间层次，关联数只统计 Obsidian 已解析的文件关系。
 
-全局图谱按顶层文件夹分组。当前识别 `Java`、`ComputerBasics`、`AI`、`copilot`、`University`、`Calendar` 和 `Workout`，其中 `copilot` 归入 AI。其他位置的文件归入“个人项目”。分组暂不可自定义，文件仍可通过搜索找到。背景细网用于表现空间层次，关联数只统计 Obsidian 已解析的文件关系。
+按 `/` 输入文件名、路径、文件夹名或日期。单击结果，镜头会逐步移向目标并显示摘要。双击笔记节点，或在选中笔记后按 `Enter`，即可在新标签页打开。按 `Esc` 可以逐层返回。要搜索笔记正文，请使用工作台左侧的原生搜索。点击首页底部的“最近编辑”可展开最近修改的 10 篇笔记，点击左侧日历图标可进入日记时间线。
 
 ### 在工作台继续写作
 
 ![Lyra 工作台中的原生编辑器、局部图谱和活动面板](./images/workspace.png)
 
-- **切换标签组**　简洁工作台一次展示一个编辑标签组。点击左侧底部的 **…** 可找回其他组中的标签、原生功能区操作及 Obsidian 设置。关闭“工作台美化”即可恢复原来的分栏显示。
+*截图展示旧版工作台和示例数据。2.2 起，工具入口已并入原生功能区。*
+
+- **切换标签组**　工作台一次展示一个编辑标签组。点击左侧的 **…** 切换到其他组中的标签。可用原生功能区的拖动和右键菜单管理图标。关闭“工作台美化”即可恢复原来的分栏显示。点击 Lyra 标志返回主图谱。
 - **查看相邻笔记**　局部图谱展示当前文件和最多 36 个直接关联的文件。悬停可查看文件名，底部显示仓库内路径，便于区分同名文件。双击节点或点击底部信息栏打开文件。
 - **专心输入**　点击“专注”收起辅助面板。可在“设置 → Lyra Atlas”调整字号、强调色、面板透明度、背景亮度及动效，也可以开启“输入时减弱星网”。
 - **可选入口**　内置月历和热力图可独立使用。跳转到 Calendar 或 Copilot 需要对应插件已启用并有可用窗格。存在 `Calendar/Tracker.md` 时，Tracker 标题栏会提供打开原笔记的入口。
+
+### 可选的启动动画
+
+如果希望在加载插件时就看到星网，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 或发布页附件 `Lyra.Startup.css` 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。效果从 Obsidian 读取仓库样式后开始。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
 
 ### 配置日历
 
@@ -70,13 +86,21 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 模板含有 `<%` 时，需开启 Templater 的新建文件触发选项。Lyra 不执行这些脚本，Templater 可能在创建后处理新文件。请先检查模板来源。找不到配置的目录或模板时，Lyra 会提示原因并停止创建。
 
+### 今日概览
+
+点击图谱底部的“今日概览”，可按日记原有小节查看整篇日记中的 `- [ ]` 和 `- [x]` 任务。同名任务按所在行区分。勾选后，日记对应行同步更新。在日记中编辑任务，概览也会刷新。启用 Tasks 时可能一并写入完成日期。若日记已变动，请在命令面板运行“刷新图谱与学习记录”再试。需要生成新行的重复任务，请直接在日记中处理。
+
+“学习时长”合计当日日记里 Super Simple Time Tracker 的所有 `simple-time-tracker` 计时块，包括进行中的时段。暂停期间不计时，父记录和子时段不会重复相加。没有可用计时记录时显示“—”。首页和日历的“今天”按上海时区判断。
+
 ### 用日记记录活动
 
-工作台的 Tracker 按自然年展示。拖动底部滚动条查看其他月份，用年份两侧的箭头切换年份，点击年份回到今年。键盘聚焦热力图后，左右方向键跨周，上下方向键跨日，`Home` 和 `End` 跳到年初和年末。点击格子只会打开已有日记。图谱首页的活动详情保留近 12 周概览。
+点击图谱底部的“活动追踪”，展开全年热力图。拖动底部滚动条查看其他月份，用年份两侧的箭头切换年份，点击年份回到今年。选择 Java 或算法可查看时长柱状图，选择健身可查看体重折线和趋势线。在“设置 → Lyra Atlas → 活动追踪配色”可分别调整四类热力图、两张柱状图和两条曲线的颜色。
 
-![工作台 Tracker 的年份切换、热力图与日期提示](./images/tracker.png)
+工作台的 Tracker 也按自然年展示。键盘聚焦热力图后，左右方向键跨周，上下方向键跨日，`Home` 和 `End` 跳到年初和年末。点击这里的格子只会打开已有日记。
 
-下面是一篇示例日记。可把这段内容放入按日期命名的 Markdown 文件中。
+![活动追踪的年份切换、全年热力图和时长柱状图](./images/tracker.png)
+
+把以下内容放入按日期命名的 Markdown 日记中，即可记录 Java、算法和英语三项打卡。
 
 ```markdown
 ---
@@ -88,20 +112,25 @@ words: true
 workout: false
 ---
 
+## 学习计划
 - [x] 复习集合框架
 - [ ] 完成一道练习题
 ```
 
-该示例记录了 Java、算法和英语三项打卡。若它是今天的日记，首页会显示学习时长 **1 小时 40 分钟**，以及 **1 / 2** 项任务已完成。
+Java 和算法柱状图将分别记录 75 分钟和 25 分钟，纵轴单位为小时。若它是今天的日记，今日任务会显示 **1 / 2**。这篇示例没有计时块，所以“今日概览”的学习时长仍显示“—”。
 
 | 活动 | 打卡字段 | 可选字段 |
 | --- | --- | --- |
 | Java | `java` | `javatime` |
 | 算法 | `algorithm` | `algorithmtime` |
 | 英语 | `words` | — |
-| 健身 | `workout` | `weight`，用于首页体重趋势，单位为千克 |
+| 健身 | `workout` | `weight`，体重，单位为千克 |
 
-字段名不区分大小写。也可在正文中写 `[java:: 1] [javaTime:: 01:15]`，无需安装 Dataview。建议用 `true` 或 `false` 表示打卡，用引号包裹 YAML 时间值。只有已打卡的 Java 和算法时长计入学习总时长。未填写时长的打卡仍会计入天数。日历与首页的“今天”按上海时区判断。
+字段名不区分大小写。也可在正文中写 `[java:: 1] [javaTime:: 01:15]`，无需安装 Dataview。建议用 `true` 或 `false` 表示打卡，用引号包裹 YAML 时间值。Java、算法柱状图只统计已打卡且填有有效时长的日期。未填写时长的打卡仍会计入天数。
+
+### 给 Tracker 笔记的柱状图添加年份切换
+
+当 Charts 插件在 `Calendar/Tracker.md` 渲染标题为 `Java Time` 或 `Algorithm Time` 的柱状图时，Lyra 会在阅读视图和实时预览中为每张图分别提供年份切换和横向滚动条。两张图均按上述日记字段绘制。若图表由 DataviewJS 生成，仍需启用原先负责渲染的插件。Lyra 不修改图表源码，停用 Lyra 即恢复原图。
 
 ## Build and test
 
@@ -112,7 +141,7 @@ node build.cjs
 node --test
 ```
 
-The build writes `main.js` and `manifest.json`. Test changes in a separate vault before using them with your notes. All screenshots above use synthetic data.
+The build writes `main.js` and `manifest.json`. The optional CSS snippet ships separately. Test changes in a separate vault before using them with your notes. All screenshots above use synthetic data.
 
 Lyra was developed with AI coding assistance. See the [development history](./DEVELOPMENT.md) for how the early versions were reconstructed.
 

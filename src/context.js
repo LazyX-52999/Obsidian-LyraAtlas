@@ -8,13 +8,13 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  let disposed=false, active=null, selected=null, nodes=[], graphKey='';
  let category=0, mode='track', today=dayInShanghai(), month=today.slice(0,7), stats=null;
  let year=Number(today.slice(0,4)), positionedYear=null;
- const dayCache=new Map();
+ const dayCache=plugin.dayCache;
  let dirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
  const days=new Map(), fmt=ms=>new Date(ms).toISOString().slice(0,10);
  const utc=iso=>Date.parse(iso+'T00:00:00Z');
  const icon=name=>'<span class="lyc-icon" data-lyc-icon="'+name+'" aria-hidden="true"></span>';
  const action=(id,title,svg)=>'<button type="button" data-lyc="'+id+'" aria-label="'+title+'">'+icon(svg)+'</button>';
- const labels=['Java','算法','英语','健身'], codes=['#8cc8ff','#b9adff','#77dfcf','#76e5ff'];
+ const labels=['Java','算法','英语','健身'];
  el.classList.add('lyra-context');
  el.innerHTML='<div class="lyc-grid">'+
   '<section class="lyc-card lyc-local"><div class="lyc-head">'+icon('waypoints')+'局部图谱<small>LOCAL</small>'+action('graph','展开知识图谱','maximize-2')+'</div>'+
@@ -298,7 +298,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    showYear();
    if(!stats){months.replaceChildren();squares.replaceChildren();key.textContent='读取活动记录…';return}
    const offset=(new Date(utc(stats.dates[0])).getUTCDay()+6)%7;
-   const cols=Math.ceil((stats.dates.length+offset)/7), tone=codes[category];
+   const cols=Math.ceil((stats.dates.length+offset)/7), tone=lyraHeat(settings)[category];
    let monthLine='',count=0,grid='';
    const focused=squares.contains(doc.activeElement);
    const target=squares.querySelector('[tabindex="0"]')?.dataset.day;
@@ -359,8 +359,9 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    reading=true;dirty=false;const version=invalidated,requested=year;
    try {
      readIndex();calendar();updateTabs();
-     const result=await nexusStats(app,today,{year,cache:dayCache});
+     const result=await nexusStats(app,today,{year,cache:dayCache,alive:()=>live()&&version===invalidated&&visible()});
      if(!live()||invalidated!==version)return;
+     if(!result){dirty=true;return}
      stats=result;heat();
    }catch{
      if(live()&&invalidated===version)$('.lyc-key').textContent='无法读取日记记录';
@@ -448,5 +449,5 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  }
  signal?.addEventListener('abort',destroy,{once:true});
  updateTabs();heat();refresh(workspace.getActiveFile?.()||null);
- return {refresh,select,destroy};
+ return {refresh,select,destroy,repaint:heat};
 }

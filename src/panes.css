@@ -257,6 +257,45 @@
     background-color: #0c1e38c7;
     border-color: var(--lyra-line);
   }
+  /* Third-party tracker controls inherit the workbench surface. Keep colored
+     data points, chart legends, thresholds and SVG fills owned by each plugin. */
+  body.lyra-on .workspace-leaf-content[data-type=markdown]
+  :is(.block-language-simple-time-tracker,.simple-time-tracker,.block-language-tracker,.block-language-heatmap-calendar,.heatmap-calendar) {
+    --background-primary: #0a1b33;
+    --background-secondary: #112844;
+    --background-primary-alt: #0c213d;
+    --background-secondary-alt: #173357;
+    --background-modifier-form-field: #0a1c35;
+    --background-modifier-border: #76b7e83b;
+    --background-modifier-hover: #568bd226;
+    --interactive-normal: #173451;
+    --interactive-hover: #214a6c;
+    --text-normal: var(--lyra-text);
+    --text-muted: #adc4e1;
+    --text-faint: #8aa6c9;
+    --icon-color: #b5ccef;
+    --table-header-background: #163255;
+    --table-border-color: #7ebaf536;
+    --table-row-background-hover: #569bea22;
+    --heatmap-calendar-default-bg-color: #1b3353;
+    color: var(--text-normal);
+  }
+  body.lyra-on .workspace-leaf-content[data-type=markdown]
+  :is(.block-language-simple-time-tracker,.simple-time-tracker)
+  :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=datetime-local],textarea) {
+    color-scheme: dark;
+    color: var(--lyra-text);
+    caret-color: var(--lyra-accent);
+    background-color: var(--background-modifier-form-field);
+    border-color: var(--background-modifier-border);
+    box-shadow: inset 0 0 0 1px #90c7f51a;
+    border-radius: 6px;
+  }
+  body.lyra-on .workspace-leaf-content[data-type=markdown]
+  :is(.block-language-simple-time-tracker,.simple-time-tracker) :is(input,textarea):focus-visible {
+    border-color: var(--lyra-accent);
+    box-shadow: 0 0 0 2px #4fc6ff24;
+  }
   body.lyra-on .app-container .status-bar {
     --status-bar-background: #09162dc9;
     --status-bar-text-color: #a3bfe1;

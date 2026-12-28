@@ -299,8 +299,47 @@
 #lazyx-nexus .world-label{max-width:230px;overflow:hidden;text-overflow:ellipsis}
 @container(max-width:855px){#lazyx-nexus .shell .topright{gap:4px}#lazyx-nexus .shell .return span{display:none}#lazyx-nexus .shell .return{padding:6px}}
 @container(max-width:675px){#lazyx-nexus .map .panel.preview{bottom:61px;max-height:calc(100% - 103px)}}
-@media(max-height:610px){#lazyx-nexus .dock{display:none}#lazyx-nexus .top{height:54px}#lazyx-nexus .hint{display:none}}
+@media(max-height:610px){#lazyx-nexus .dock{padding:8px 0}#lazyx-nexus .dock .unit-title{margin:0}#lazyx-nexus .dock :is(.recent,.summary,.micro){display:none}#lazyx-nexus .top{height:54px}#lazyx-nexus .hint{display:none}}
 @media(max-height:610px) and (max-width:675px){#lazyx-nexus .top{height:91px}}
+
+#lazyx-nexus .dock .unit{cursor:pointer}
+#lazyx-nexus .unit-title[aria-expanded=true]{color:var(--ice)}
+#lazyx-nexus .unit-title[aria-expanded=true] .ico{transform:rotate(135deg)}
+#lazyx-nexus .unit-title .ico{transition:transform .26s}
+#lazyx-nexus .map .panel.atlas-up{width:var(--fly-width);left:var(--fly-left);max-height:calc(100% - 25px);bottom:11px;top:auto;right:auto;transform:none;transform-origin:50% 100%;padding:15px 17px;background:linear-gradient(144deg,#122644f7,#0a172efc 62%,#0e1830fa);border:1px solid #7cbaff47;box-shadow:0 12px 32px #01041066,0 1px 0 #9cdcff29 inset;z-index:8}
+#lazyx-nexus .atlas-up .cap{font-size:10px;letter-spacing:.15em}
+#lazyx-nexus .atlas-up .panel-head{margin-bottom:8px}
+#lazyx-nexus .panel .atlas-section{font-size:12px;color:#94b5d7;padding:9px 0 4px;margin:7px 0 2px;border-top:1px solid var(--edge);font-weight:500}
+#lazyx-nexus .panel.atlas-up .task{padding:6px 3px;line-height:1.45;border-radius:5px}
+#lazyx-nexus .panel.atlas-up .task:hover{background:#7abafe12}
+#lazyx-nexus .panel.atlas-up .task input{cursor:pointer}
+#lazyx-nexus .study-time{font-variant-numeric:tabular-nums;font-size:clamp(12px,1.34cqw,18px)}
+#lazyx-nexus .atlas-up.recent-panel .rowBtn{padding-block:8px}
+#lazyx-nexus .atlas-up .section{margin-top:10px;padding-top:10px}
+#lazyx-nexus .atlas-filters{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0 12px;gap:5px}
+#lazyx-nexus .atlas-filters .chips{margin:0}
+#lazyx-nexus .atlas-years{display:flex;gap:3px;align-items:center}
+#lazyx-nexus .atlas-years button{padding:1px 7px;font-size:20px;color:#abc9ee}
+#lazyx-nexus .atlas-years [data-year="0"]{font:13px/2 system-ui;color:#e1efff}
+#lazyx-nexus .atlas-calendar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;margin:7px 0}
+#lazyx-nexus .atlas-weekdays{color:#90accc;font:11px/17px system-ui;padding-top:23px}
+#lazyx-nexus :is(.atlas-chart,.atlas-scroll){position:relative;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-color:#51799d #0c1832;scrollbar-width:thin}
+#lazyx-nexus .atlas-months,#lazyx-nexus .atlas-up .heat{display:grid;grid-template-columns:repeat(var(--weeks),14px);gap:3px;width:max-content;padding:2px}
+#lazyx-nexus .atlas-months{font:11px/17px system-ui;color:#96b3d8}
+#lazyx-nexus .atlas-up .heat{margin:0;padding-bottom:9px;grid-template-rows:repeat(7,14px)}
+#lazyx-nexus .atlas-up .heat button{display:block;width:14px;height:14px;padding:0}
+#lazyx-nexus .atlas-up .heat button:is(.sel,:hover,:focus-visible){outline:1px solid #dcf9ff;outline-offset:0;box-shadow:0 0 6px #71ccff88}
+#lazyx-nexus .atlas-day{font-size:12px;font-variant-numeric:tabular-nums;min-height:17px}
+#lazyx-nexus .atlas-trend{border-top:2px solid;display:inline-block;width:16px;margin-right:6px;vertical-align:middle}
+#lazyx-nexus .atlas-plot{display:flex;min-width:0}
+#lazyx-nexus .atlas-plot svg{display:block;height:140px;max-width:none;fill:#99b4d7;font:10px system-ui}
+#lazyx-nexus .atlas-scale{flex:none;width:38px}
+#lazyx-nexus .atlas-chart{flex:1;min-width:0}
+#lazyx-nexus .atlas-chart [data-sample]:hover{fill:#a0d8ff12}
+@container(max-width:675px){
+ #lazyx-nexus .map .panel.atlas-up{padding:12px}
+ #lazyx-nexus .atlas-filters .chip{padding:5px 7px}
+}
 </style>
 <div class="shell opening">
   <header class="top">
@@ -310,7 +349,7 @@
     <div class="lookup">
       <label class="inputWrap">
         <span class="ico"><i data-lucide="search" data-alt="⌕" aria-hidden="true"></i></span>
-        <input id="nxQuery" autocomplete="off" spellcheck="false" aria-label="搜索笔记或领域" placeholder="搜索笔记、领域或日期…" aria-controls="nxResults" aria-expanded="false">
+        <input id="nxQuery" autocomplete="off" spellcheck="false" aria-label="搜索笔记或文件夹" placeholder="搜索笔记、文件夹或日期…" aria-controls="nxResults" aria-expanded="false">
         <span class="key">/</span>
       </label>
       <div id="nxResults" class="floater results" hidden></div>
@@ -321,14 +360,14 @@
     </div>
   </header>
   <main class="map" aria-label="三维图谱">
-    <canvas id="nxSpace" role="img" aria-label="用蓝白色圆点和细线组成的三维知识图谱。可用搜索或文件栏访问所有笔记。"></canvas>
+    <canvas id="nxSpace" role="img" aria-label="用蓝白色圆点和细线组成的三维知识图谱。可用搜索或文件夹访问所有笔记。"></canvas>
     <div class="labels"></div>
     <div class="meta"><div><span class="ico"><i data-lucide="files" data-alt="▤"></i></span>笔记 <b>—</b></div><span class="sep"></span><div><span class="ico"><i data-lucide="waypoints" data-alt="◇"></i></span>关联 <b>—</b></div></div>
     <button class="navback" data-do="back" hidden></button>
     <nav class="rail left" aria-label="常用功能"></nav>
     <nav class="rail right" aria-label="镜头控制"></nav>
     <div class="corner"></div>
-    <div class="hint"><span><i data-lucide="move"></i> 拖动节点</span><span><i data-lucide="move-3d"></i> 拖空白处旋转</span><span><i data-lucide="mouse"></i> 滚轮缩放</span><span><i data-lucide="mouse-pointer-2"></i> 单击预览 · 双击打开</span></div>
+    <div class="hint"><span><i data-lucide="move"></i> 拖动节点</span><span><i data-lucide="move-3d"></i> 拖空白处旋转</span><span><i data-lucide="mouse"></i> 滚轮缩放</span><span><i data-lucide="mouse-pointer-2"></i> 单击文件夹展开 · 双击笔记打开</span></div>
     <div class="bubble cut" hidden></div>
     <aside class="floater panel" hidden></aside>
   </main>

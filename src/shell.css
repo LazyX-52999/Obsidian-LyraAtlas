@@ -2,7 +2,7 @@
    tab drag zones, plugin containers, resizers and status bar in their own DOM. */
 @media screen {
 body.lyra-on {
- --lyra-gap:clamp(10px,1.2vw,20px);--lyra-line:#82b9fa45;--lyra-text:#e1ebff;--lyra-muted:#9aaecc;
+ --lyra-gap:clamp(10px,1.2vw,20px);--lyra-rail-width:48px;--lyra-line:#82b9fa45;--lyra-text:#e1ebff;--lyra-muted:#9aaecc;
  --lyra-panel:linear-gradient(125deg,#3873ab1a,transparent 43%,#7776ff09),rgba(8,19,43,var(--lyra-glass));
  --lyra-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 15px 38px #02071536;
  --titlebar-background:#09172b;--titlebar-background-focused:#0c1a31;
@@ -37,10 +37,11 @@ body.lyra-on .lyra-head [data-lyra=brand]{gap:8px;padding:0 9px 0 0;margin-right
 body.lyra-on .lyra-head [data-lyra=brand] svg{stroke:none;stroke-width:0;fill:currentColor;flex:none}
 body.lyra-on .lyra-head .lyra-icon{width:28px;height:28px;overflow:visible}
 body.lyra-on .lyra-head .lyra-type{height:24px;width:59px;transform:translateY(2px)}
-body.lyra-on .lyra-head :is([data-lyra=desk],[data-lyra=graph]){height:100%;border-radius:0;padding:0 12px}
+body.lyra-on .lyra-head [data-lyra=desk]{height:100%;border-radius:0;padding:0 12px}
 body.lyra-on :is(.lyra-head,.lyra-rail) button:hover{background-color:#62bcff16;color:#e3f9ff}
 body.lyra-on :is(.lyra-head,.lyra-rail) button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#48b1f71c,transparent 90%)}
-body.lyra-on .lyra-head :is([data-lyra=desk],[data-lyra=graph])[aria-pressed=true]:after{content:'';position:absolute;height:2px;bottom:0;left:10px;right:10px;background:var(--lyra-accent);box-shadow:0 0 10px #38bfee85}
+body.lyra-on .lyra-head [data-lyra=brand][aria-pressed=true]{background:none;color:#effaff}
+body.lyra-on .lyra-head [data-lyra=desk][aria-pressed=true]:after{content:'';position:absolute;height:2px;bottom:0;left:10px;right:10px;background:var(--lyra-accent);box-shadow:0 0 10px #38bfee85}
 body.lyra-on .lyra-head .lyra-space{flex:1;min-width:6px;align-self:stretch;-webkit-app-region:drag}
 body.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right,
 body.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right .titlebar-button{pointer-events:auto!important;-webkit-app-region:no-drag!important}
@@ -49,15 +50,48 @@ body.lyra-on.is-hidden-frameless .titlebar{-webkit-app-region:no-drag!important;
 body.lyra-on .lyra-head [data-lyra=command]{width:clamp(178px,21vw,300px);justify-content:flex-start;background:#20335361;border:1px solid #7094c84d;color:#c4d8f4}
 body.lyra-on .lyra-head kbd{margin-left:auto;border-radius:4px;padding:0 5px;background:#95c4ff0a;border:1px solid #789fce54;font:11px/19px var(--font-monospace)}
 body.lyra-on .lyra-head time{font:15px/1.2 var(--font-monospace);color:#d3eaff;padding-left:16px;margin-right:4px;border-left:1px solid #31435e;letter-spacing:1px}
-body.lyra-on .lyra-rail{align-self:flex-start;flex:0 0 48px;display:flex;flex-direction:column;align-items:center;max-height:100%;overflow:auto;scrollbar-width:none;gap:6px;padding:8px 0;border:1px solid var(--lyra-line);border-radius:14px;background:linear-gradient(165deg,#0e2344dc,#0d1e3aaa);box-shadow:var(--lyra-shadow)}
-body.lyra-on .lyra-rail[hidden]{display:none}
-body.lyra-on .lyra-rail button{width:35px;height:36px;--icon-size:18px;padding:0}
-body.lyra-on .lyra-rail button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #80deff36,0 0 18px #34cced11;background-color:#289edf10}
-body.lyra-on .lyra-rail hr{height:1px;flex:none;width:21px;background:#91d6ff31;margin:2px 0;border:0}
+/* Keep the native ribbon in its layout slot. Minimal can attach a floating
+   ribbon, a frame cap and a hover margin to the left dock. Normalize all
+   three without changing Obsidian's saved order or hidden actions. */
+body.lyra-on .app-container .horizontal-main-container .lyra-rail:is(.workspace-ribbon.mod-left,nav){
+ --ribbon-width:var(--lyra-rail-width);--ribbon-background:transparent;--ribbon-background-collapsed:transparent;
+ --background-primary:#0a1c36;--background-secondary:#0b203e;--hider-ribbon-display:flex;
+ --icon-color:#aec5e4;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#e1faff;--background-modifier-hover:#62bcff16;
+ position:relative;inset:auto;z-index:auto;display:flex!important;flex:0 0 var(--lyra-rail-width);flex-direction:column;
+ box-sizing:border-box;width:var(--lyra-rail-width);height:auto;max-height:100%;min-height:0;align-self:flex-start;
+ align-items:center;justify-content:flex-start;gap:4px;padding:7px 0;margin:0;
+ background:linear-gradient(165deg,#0e2344ed,#0d1e3aba);border:1px solid var(--lyra-line);border-radius:14px;
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:none;box-shadow:var(--lyra-shadow);
+ opacity:1;visibility:visible;pointer-events:auto;transition:none;transform:none;filter:none;-webkit-app-region:no-drag
+}
+body.lyra-on .app-container .horizontal-main-container .workspace>.workspace-ribbon.mod-left.lyra-rail{margin-inline-end:var(--lyra-gap)}
+body.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .sidebar-toggle-button.mod-left{display:none}
+body.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .workspace-ribbon-collapse-btn{position:static;flex:0 0 32px}
+body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::before,
+body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::after{content:none;display:none}
+body.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left :is(.side-dock-actions,.side-dock-settings){
+ display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:4px;padding:0;margin:0;
+ width:100%;height:auto;overflow:visible;opacity:1;position:static;transition:none;background:transparent
+}
+body.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left .workspace-ribbon-collapse-btn{
+ position:relative;inset:auto;height:32px;min-height:32px;padding:0;margin:0;
+ background:transparent;border:0;opacity:1;-webkit-app-region:no-drag
+}
+body.lyra-on .app-container .horizontal-main-container .lyra-rail :is(.side-dock-ribbon-action,button[data-lyra]){
+ --icon-size:18px;flex:none;width:35px;height:35px;margin:0;padding:0;border-radius:8px;
+ align-items:center;justify-content:center;-webkit-app-region:no-drag
+}
+body.lyra-on .horizontal-main-container .lyra-rail [data-lyra][aria-pressed=true]{
+ color:var(--lyra-accent);box-shadow:inset 0 0 0 1px #80deff36,0 0 14px #34cced11;background-color:#289edf10
+}
+body.lyra-on.lyra-focus .app-container .horizontal-main-container .lyra-rail:is(.workspace-ribbon.mod-left,nav){display:none!important}
 body.lyra-on .lyra-context{flex:0 0 clamp(250px,27vw,375px);align-self:stretch;position:relative}
 body.lyra-on.lyra-overlay .lyra-context{position:absolute;right:var(--lyra-gap);top:var(--lyra-gap);bottom:10px;width:min(330px,100% - 90px);z-index:var(--layer-sidedock,10);border-radius:15px;background:#0c1931}
 body.lyra-on .workspace {
- background:transparent!important;min-width:0;min-height:0;
+ position:relative;background:transparent!important;min-width:0;min-height:0;
+ --bg1:#0b1c35;--bg2:#0a182f;--bg3:#142a47;--tx1:var(--lyra-text);--tx2:var(--lyra-muted);--tx3:#8aa6c9;
+ --ui1:#81b9fc2b;--ui2:#84c8ff50;--ui3:#88dbff9c;--background-modifier-form-field:#08172d;
+ --interactive-normal:#152b49;--interactive-hover:#1b3858;--text-on-accent:#ebfaff;
  --background-primary:#0a1830;--background-primary-alt:#0c1a32;--background-secondary:#0b1931;--background-secondary-alt:#0c1d39;
  --background-modifier-border:#80b6f42a;--background-modifier-border-hover:#96caff55;--divider-color:#83bbff35;
  --text-normal:var(--lyra-text);--text-muted:var(--lyra-muted);--text-faint:#819abe;--text-accent:var(--lyra-accent);
@@ -93,10 +127,6 @@ body.lyra-on .workspace .mod-root :is(.workspace-tab-header-inner-title,.view-he
 body.lyra-on .workspace .mod-root .cm-scroller::-webkit-scrollbar-thumb,body.lyra-on .workspace .markdown-preview-view::-webkit-scrollbar-thumb{background:#92bbeb3b}
 body.lyra-on .workspace-leaf-content:is([data-type=calendar],[data-type=copilot-chat-view]){--background-primary:#0a1930;--background-secondary:#10223f;--interactive-accent:#24678d;--text-normal:#d2e5fc;--text-muted:#a6bfdf;--color-accent:var(--lyra-accent);color:var(--text-normal)}
 body.lyra-on .status-bar{position:relative;flex:none;align-self:stretch;display:flex;min-height:24px;max-height:34px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;color:#9db8da;background:#09162dc9;border:0;border-top:1px solid #7cabdf25;border-radius:0}
-/* Keep the ribbon's actions available through Lyra's ellipsis. Neither
-   Minimal's floating ribbon nor the frame's draggable top cap may paint. */
-body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left,
-body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left::before,
 body.lyra-on .workspace .mod-root .lyra-shelf{display:none!important}
 body.lyra-on .workspace .mod-root:is(.workspace-split),body.lyra-on .workspace .mod-root .workspace-split{min-height:0;min-width:0}
 body.lyra-on .workspace .workspace-split:has(>.lyra-shelf)>:is(.workspace-split,.workspace-tabs):not(.lyra-shelf){flex:1 1 0!important}
@@ -106,9 +136,13 @@ body.lyra-on:not(.lyra-right) .workspace .mod-right-split{
  position:absolute!important;left:-200vw!important;right:auto!important;top:0!important;pointer-events:none;opacity:0
 }
 body.lyra-on.lyra-left .workspace .mod-left-split{
- position:absolute;z-index:var(--layer-sidedock,10);left:calc(48px + 2 * var(--lyra-gap));top:var(--lyra-gap);height:calc(100% - var(--lyra-gap) - 8px);
+ position:absolute;z-index:var(--layer-sidedock,10);left:0;top:0;height:100%;
  max-width:calc(100% - 92px);background:#0c1c35fa;box-shadow:inset 0 0 0 1px #6ec9ff4d,0 14px 45px #03091591;
 }
+body.lyra-on.lyra-left .workspace>.lyra-rail~.workspace-split.mod-left-split{left:calc(var(--lyra-rail-width) + var(--lyra-gap))}
+body.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-container{padding-left:0;transition:none}
+body.lyra-on.ribbon-vertical-expand.labeled-nav:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-header-container{margin-left:0;transition:none}
+body.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-sidedock-vault-profile{padding-left:8px;transition:none}
 body.lyra-on.lyra-right .workspace .mod-right-split{max-width:min(465px,45vw)}
 body.lyra-on .modal.lyra-settings{background:linear-gradient(145deg,#10233e,#09162c);color:var(--lyra-text);border:1px solid var(--lyra-line);border-radius:16px;--text-normal:#e0eeff;--text-muted:#99b4d5;--background-modifier-border:#85b1e830;--interactive-accent:#23789b;--background-modifier-form-field:#0a1529}
 @media(max-width:1040px){
@@ -119,7 +153,7 @@ body.lyra-on .modal.lyra-settings{background:linear-gradient(145deg,#10233e,#091
 @media(max-width:815px){
  body.lyra-on .lyra-head [data-lyra=command]{width:34px;background:transparent;border:0}
  body.lyra-on .lyra-head :is([data-lyra=command],[data-lyra=focus]) :is(.lyra-label,kbd){display:none}
- body.lyra-on .lyra-head :is([data-lyra=desk],[data-lyra=graph]){padding-inline:7px}
+ body.lyra-on .lyra-head [data-lyra=desk]{padding-inline:7px}
  body.lyra-on .lyra-head [data-lyra=brand]{margin-right:0;padding:0}
 }
 @media(max-width:630px){

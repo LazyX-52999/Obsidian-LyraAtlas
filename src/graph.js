@@ -23,7 +23,7 @@ class NexusHome extends Plugin {
    if(!old)return;
    this.session=null;this.desk?.scene(false);
    for(const fn of old.cleanups.reverse()){try{fn()}catch(err){console.warn('[Lyra] Cleanup failed',err)}}
-   old.host.remove();
+   old.host.remove();this.trackerNote?.queue();
    if(old.previous?.isConnected&&old.previous.focus)old.previous.focus({preventScroll:true});
  }
  async show(animate,target){
@@ -54,7 +54,7 @@ class NexusHome extends Plugin {
      const outside=e=>{if(s.alive()&&!e.composedPath().includes(host)&&e.target.closest?.('.workspace-tab-header'))this.hide()};
      doc.addEventListener('pointerdown',outside,true);s.dispose(()=>doc.removeEventListener('pointerdown',outside,true));
      const today=dayInShanghai();
-     const stats=await nexusStats(app,today);
+     const stats=await nexusStats(app,today,{days:18,pathsOnly:true});
      if(!s.alive())return;
      mountNexus(this,s,root,stats,animate,today);if(target)s.locate(target);
    }catch(e){
@@ -94,15 +94,15 @@ class NexusHome extends Plugin {
 
 // Read the daily notes that drive Calendar/Tracker.md, without evaluating
 // its DataviewJS or storing a second copy of the data.
-async function nexusStats(app, today, {year,cache}={}) {
+async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOnly=false}={}) {
   const vault = app.vault;
   const folder = lyraDaily(app).folder;
   const keys = ['java', 'algorithm', 'words', 'workout'];
   const fields = new Set([...keys, 'weight', 'javatime', 'algorithmtime']);
   const end = Date.parse(today + 'T00:00:00Z');
   if (!Number.isFinite(end)) throw new TypeError('Expected a YYYY-MM-DD date');
-  const first = year ? Date.UTC(year,0,1) : end-83*86400000;
-  const count = year ? (Date.UTC(year+1,0,1)-first)/86400000 : 84;
+  const first = year ? Date.UTC(year,0,1) : end-(days-1)*86400000;
+  const count = year ? (Date.UTC(year+1,0,1)-first)/86400000 : days;
   const dates = Array.from({length: count}, (_,i)=>new Date(first+i*86400000).toISOString().slice(0,10));
   const find = path => vault.getAbstractFileByPath(path);
   const tracker = find('Calendar/Tracker.md');
@@ -111,10 +111,14 @@ async function nexusStats(app, today, {year,cache}={}) {
     units: ['次', '次', '次', '次'],
     series: keys.map(() => dates.map(() => 0)),
     durations: [dates.map(() => null), dates.map(() => null)],
-    weights: dates.map(() => null),
-    dates, minutes: null, tasks: [], dailyPath: null,
+    weights: dates.map(() => null), seconds: [dates.map(()=>null),dates.map(()=>null)],
+    dates, minutes: null, tasks: [], dailyPath: null, diary:null,
     trackerPath: tracker?.extension === 'md' ? tracker.path : null
   };
+  if(pathsOnly){
+    result.dailyPath=lyraFindDay(vault,folder,today)?.path||null;
+    return result;
+  }
   // A check-in and a duration are distinct. Missing time must never turn
   // into an invented minute or a zero-minute study day.
   function marked(value) {
@@ -132,7 +136,7 @@ async function nexusStats(app, today, {year,cache}={}) {
     }
     return /^\d+(?:\.\d+)?$/.test(s) && Number.isFinite(+s) ? +s * 3600 : null;
   }
-  function parse(file, source, isToday) {
+  function parse(file, source) {
     const data = Object.create(null);
     const frontmatter = app.metadataCache?.getFileCache?.(file)?.frontmatter;
     for (const [field, value] of Object.entries(frontmatter || {})) {
@@ -150,10 +154,6 @@ async function nexusStats(app, today, {year,cache}={}) {
         continue;
       }
       if (delimiter) { fence = delimiter[1]; continue; }
-      if (isToday) {
-        const task = /^\s*(?:[-+*]|\d+[.)])\s*\[([ xX])\]\s*(.*)$/.exec(content);
-        if (task && task[2].trim()) result.tasks.push({text: task[2].trim(), done: task[1] !== ' '});
-      }
       if (!content.includes('::')) continue;
       const clean = content.replace(/\x60[^\x60]*\x60/g, '');
       for (const m of clean.matchAll(/(?:\[|\(|^\s*(?:[-+*]\s*)?)([a-z]+)\s*::\s*([^\])]*)(?:[\])]|$)/ig)) {
@@ -185,9 +185,17 @@ async function nexusStats(app, today, {year,cache}={}) {
     } else {
       const {mtime,size}=file.stat;
       let source;
-      try { source = await vault.cachedRead(file); }
+      try {
+        source = isToday ? lyraTodayEditor(app,file)?.getValue() : null;
+        if(source==null)source=await vault.cachedRead(file);
+      }
       catch { return; } // A note may disappear while the index is refreshing.
-      data = parse(file, source, isToday);
+      if(!alive())return;
+      if(isToday){
+        result.diary=lyraParseToday(source,file);
+        result.tasks=result.diary.tasks;
+      }
+      data = parse(file,source);
       if (cache && mtime===file.stat.mtime && size===file.stat.size)
         cache.set(file.path,{file,mtime,size,data});
     }
@@ -199,6 +207,7 @@ async function nexusStats(app, today, {year,cache}={}) {
       if (!result.series[j][i]) continue;
       const sec = seconds(data[keys[j] + 'time']);
       if (sec === null) continue;
+      result.seconds[j][i] = sec;
       result.durations[j][i] = Math.round(sec / 60);
       total = (total ?? 0) + sec;
     }
@@ -206,11 +215,25 @@ async function nexusStats(app, today, {year,cache}={}) {
   }
   let cursor = 0;
   await Promise.all(Array.from({length: 6}, async () => {
-    while (cursor < files.length) await read(cursor++);
+    while (cursor < files.length && alive()) await read(cursor++);
   }));
-  return result;
+  return alive()?result:null;
 }
 
+// Keep only the ten newest Markdown files, without sorting the full vault
+// on every save. Tied timestamps retain the order supplied by the vault.
+function lyraRecentFiles(files){
+ const top=[];
+ for(const file of files){
+   if(file.extension.toLowerCase()!=='md')continue;
+   let i=top.length;
+   while(i>0&&file.stat.mtime>top[i-1].stat.mtime)i--;
+   if(i===10)continue;
+   top.splice(i,0,file);
+   if(top.length>10)top.pop()
+ }
+ return top
+}
 const NEXUS_TEMPLATE=/*GRAPH_TEMPLATE*/;
 function mountNexus(plugin,session,root,stats,animate,today){
 const app=plugin.app,document=root.ownerDocument,window=document.defaultView,$=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
@@ -228,55 +251,71 @@ function clock(){
  let [date,time]=dateTime();
  $('#nxTime').textContent=time;$('#nxDate').textContent=date.replaceAll('-','.')+'  星期'+'日一二三四五六'[new Date(date).getUTCDay()];
 }
-clock();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}clock()},1000);
+clock();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(document.hidden)return;clock();if(stats.diary?.running)updateStudy();if(dayInShanghai()!==today&&!writing)plugin.show(false)},1000);
 session.dispose(()=>clearInterval(timer));
 const icon=(name,alt='◇')=>'<span class="ico"><i aria-hidden="true" data-lucide="'+name+'" data-alt="'+alt+'"></i></span>';
 const tool=(id,label,name,alt)=>'<button data-do="'+id+'" class="round" title="'+label+'">'+icon(name,alt)+'</button>';
 function uiIcons(){for(const node of all('i[data-lucide]')){const name=node.dataset.lucide;node.removeAttribute('data-lucide');try{setIcon(node,name)}catch{}const svg=node.querySelector('svg');if(svg){svg.classList.add('lucide');node.removeAttribute('data-alt')}else if(!node.closest('.ico'))node.textContent=node.dataset.alt||'◇'}for(const b of all('[data-tooltip]'))b.title=b.dataset.tooltip}
 const notify=text=>$('.screenReader').textContent=text;
-// The seven spatial anchors match the approved design. All records below
-// point to indexed Obsidian files; background dots are never counted as links.
-const groups=[['Java','Java'],['计算机基础','ComputerBasics'],['AI','AI'],['大学课程','University'],['Calendar','Calendar'],['运动','Workout'],['个人项目','Project']]
- .map(([name,dir],i)=>({i,name,dir,notes:[],type:'group'}));
-const cal=groups[4],notes=[],links=[],files=[],byPath=new Map(),byId=new Map();
-const region=f=>{
- const key=f.path.split('/')[0].toLowerCase();
- return groups[({java:0,computerbasics:1,ai:2,copilot:2,university:3,calendar:4,workout:5})[key]]||groups[6]
-};
-const indexed=app.vault.getFiles().slice().sort((a,b)=>a.path.localeCompare(b.path,'zh-CN',{numeric:true}));
-const markdown=indexed.filter(f=>f.extension.toLowerCase()==='md');
-const compareDaily=(a,b)=>(a.file.path===stats.trackerPath?-1:b.file.path===stats.trackerPath?1:0)
-  ||Number(!!a.day)-Number(!!b.day)||b.name.localeCompare(a.name);
-function createRecord(f,g,isNote){
- const id=byId.size;
- const n={id,type:isNote?'note':'file',file:f,get path(){return f.path},g,get name(){return isNote?f.basename:f.name},adj:[],phase:rnd()*tau,size:1.2+rnd()*1.35,
-          day:isNote&&g===cal&&/^\d{4}-\d{2}-\d{2}$/.test(f.basename)?f.basename:null};
- byPath.set(f.path,n);byId.set(id,n);
- if(isNote){g.notes.push(n);notes.push(n)}else files.push(n);
- return n
+// Use the actual first path component, preserving case, punctuation and nesting.
+// A loose file at the root belongs to the vault, not to an inferred subject.
+const groups=[],folders=new Map(),notes=[],links=[],files=[],byPath=new Map(),byId=new Map();
+const order=new Intl.Collator('zh-CN',{numeric:true}),rootOf=path=>path.includes('/')?path.slice(0,path.indexOf('/')):'';
+function folder(dir){
+ let g=folders.get(dir);
+ if(g)return g;
+ g={type:'group',dir,name:dir||app.vault.getName(),notes:[],files:[],adj:[],phase:rnd()*tau,size:3};
+ folders.set(dir,g);groups.push(g);return g
 }
-for(const f of markdown)createRecord(f,region(f),true);
-cal.notes.sort(compareDaily);
-const tracker=byPath.get(stats.trackerPath),nowNote=byPath.get(stats.dailyPath);
-const months=[...new Set(cal.notes.filter(n=>n.day).map(n=>n.day.slice(0,7)))];
-let spare=0;
-for(const g of groups)g.notes.forEach((n,j)=>{
- n.j=j;
- const a=j*2.39996+g.i*.82,r=.43+.59*sqrt(j/g.notes.length),w=.13+.085*rnd(),h=.20+.13*rnd();
- n.dx=cos(a)*r*w;n.dy=sin(a)*r*h;n.dz=(rnd()-.5)*.34;
- if(g!==cal)return;
- if(n.day){
-   const d=new Date(n.day+'T00:00:00Z');
-   n.ring=months.indexOf(n.day.slice(0,7));
-   n.angle=(d.getUTCDate()-1)*tau/new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()-pi/2
- }else{
-   n.inner=spare++;n.angle=n.inner*2.4;n.ring=-1
+const indexed=app.vault.getFiles().slice().sort((a,b)=>order.compare(a.path,b.path));
+for(const f of app.vault.getRoot?.().children||[])if(Array.isArray(f.children))folder(f.name);
+const journal=lyraDaily(app).folder;
+for(const file of indexed){
+ const g=folder(rootOf(file.path)),isNote=file.extension.toLowerCase()==='md',id=byId.size;
+ const n={id,type:isNote?'note':'file',file,get path(){return file.path},g,get name(){return isNote?file.basename:file.name},adj:[],phase:rnd()*tau,size:1.2+rnd()*1.35,
+          day:isNote&&file.path.startsWith(journal)&&/^\d{4}-\d{2}-\d{2}$/.test(file.basename)?file.basename:null};
+ byPath.set(file.path,n);byId.set(id,n);
+ if(isNote){g.notes.push(n);notes.push(n)}
+ else{g.files.push(n);files.push(n);n.parent=g;n.color='#b2d6fa'}
+}
+groups.sort((a,b)=>order.compare(a.name,b.name));
+const tracker=byPath.get(stats.trackerPath),nowNote=byPath.get(stats.dailyPath)||byPath.get(journal+today+'.md')||notes.find(n=>n.day===today);
+const cal=nowNote?.g||folders.get(rootOf(journal))||notes.find(n=>n.day)?.g||tracker?.g||null;
+const months=[...new Set((cal?.notes||[]).filter(n=>n.day).map(n=>n.day.slice(0,7)))].sort().reverse();
+const monthIndex=new Map(months.map((m,i)=>[m,i]));
+const overviewLimit=Math.max(8,Math.min(100,Math.ceil(550/Math.max(1,groups.length))));
+const golden=pi*(3-sqrt(5));
+for(const [i,g] of groups.entries()){
+ g.i=i;
+ // Downsample only the far view. On entering a folder every descendant
+ // receives its own point. Keeping the layouts separate prevents overdraw.
+ g.overview=g===cal?(nowNote?[nowNote]:[]):g.notes.slice(0,overviewLimit);
+ const others=g===cal&&months.length?g.notes.reduce((count,n)=>count+!n.day,0):g.notes.length;
+ const inner=others?Math.min(.139,.035+.009*sqrt(others)):0;
+ let spare=0;
+ for(const [j,n] of g.notes.entries()){
+   n.j=j;
+   const a=j*golden+i*.82,r=.35+.65*sqrt((j+1)/Math.max(1,g.overview.length));
+   n.dx=cos(a)*r*(.13+.082*rnd());n.dy=sin(a)*r*(.19+.13*rnd());n.dz=(rnd()-.5)*.33;
+   if(n===nowNote){n.dx=-.126;n.dy=.19;n.dz=.03}
+   if(g===cal&&n.day){
+     const d=new Date(n.day+'T00:00:00Z'),ring=monthIndex.get(n.day.slice(0,7));
+     const angle=(d.getUTCDate()-1)*tau/new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()-pi/2;
+     const radius=inner+(.37-inner)*sqrt((ring+.58)/(months.length-.42));
+     n.detail={x:radius*cos(angle),y:radius*sin(angle),z:.045*cos(2*angle+ring)};
+   }else{
+     const index=spare++,angle=index*golden+.5;
+     const radius=(g===cal&&months.length?inner*.84:.274)*sqrt((index+.48)/Math.max(1,others));
+     n.detail={x:radius*cos(angle),y:radius*sin(angle),z:.064*sin(3.1*angle)};
+   }
  }
-});
-for(const f of indexed)if(!byPath.has(f.path)){
- const n=createRecord(f,region(f),false);n.j=files.length-1;n.color='#b2d6fa';
- const a=n.j*2.39996,r=.054+.148*sqrt((n.j%73)/73);
- n.fx=cos(a)*r;n.fy=sin(a)*r*1.49;n.fz=.05*cos(2*a)
+ for(const [j,n] of g.files.entries()){
+   n.j=j;
+   const a=j*golden,r=sqrt((j+.5)/g.files.length);
+   n.dx=.18*cos(a)*r;n.dy=.28*sin(a)*r;n.dz=.05*cos(2*a);
+   const radius=g.notes.length?.285+.037*r:.274*r;
+   n.detail={x:cos(a)*radius,y:sin(a)*radius,z:n.dz}
+ }
 }
 let anchorsDirty=true;
 function reindex(){
@@ -293,11 +332,6 @@ function reindex(){
      pairs.add(key);a.adj.push(b);b.adj.push(a);links.push({a,b})
    }
  }
- for(const n of files){
-   const parent=n.adj.find(o=>o.type==='note'&&o.g!==cal)||n.adj.find(o=>o.type==='note');
-   n.g=parent?.g||region(n.file);
-   n.parent=parent&&parent.g!==cal?parent:n.g
- }
  const counts=all('.meta b');
  counts[0].textContent=String(notes.length);counts[1].textContent=String(links.length);
  counts[1].parentElement.title='已解析的文件关联，每对文件仅计一次，含附件。背景细网不计入关联。'
@@ -311,34 +345,46 @@ function age(f){
  if(mins<10080)return Math.floor(mins/1440)+' 天前';
  return new Date(f.stat.mtime).toLocaleDateString('zh-CN',{month:'short',day:'numeric'})
 }
-const recent=notes.slice().sort((a,b)=>b.file.stat.mtime-a.file.stat.mtime).slice(0,12);
-const times=recent.map(n=>age(n.file));
-const {categories,series,durations,weights,tasks}=stats;
-const tones=['#48c9ff','#9d84ff','#5eebcf','#ee9ce7'];
-const dateFor=i=>stats.dates[i];
-const heatColor=(k,v,i)=>{
- if(!v)return '#1a2944';
- const duration=durations[k]?.[i];
- return tones[k]+(duration==null?'d9':Math.round(115+140*Math.min(duration/120,1)).toString(16))
-};
-const detailFor=(k,i)=>{
- let t=series[k][i]?'已打卡':'无打卡记录';
- const minutes=durations[k]?.[i];
- if(minutes!=null)t+=' · '+minutes+' 分钟';
- if(k===3&&weights[i]!=null)t+=' · '+weights[i]+' kg';
- return t
-};
-let trackType=0,trackDay=83;
+let recent=[],recentKey='',recentTimer=0;
+function refreshRecent(){
+ const latest=lyraRecentFiles(app.vault.getMarkdownFiles?.()??indexed);
+ const key=JSON.stringify(latest.map(f=>[f.path,f.stat.mtime]));
+ if(key===recentKey&&latest.every((f,i)=>f===recent[i]?.file))return;
+ recentKey=key;
+ recent=latest.map((file,i)=>{
+   const node=byPath.get(file.path);
+   if(node?.file===file)return node;
+   // A file created after the graph was indexed gets a temporary row.
+   // Rebuild the graph only if that row is actually selected.
+   return {id:-1-i,type:'note',file,path:file.path,name:file.basename,g:{name:rootOf(file.path)||app.vault.getName()}}
+ });
+ $('.dock .recent').innerHTML=recent.slice(0,3).map(n=>'<button data-note="'+n.id+'" title="'+esc(n.path)+'">'+icon('file-text','▤')+'<span class="cut">'+esc(n.name)+'</span><time>'+age(n.file)+'</time></button>').join('')||'<span class="dim">尚无笔记</span>';
+ if(panelMode==='recent')recentPanel();
+ else uiIcons();
+ if(!results.hidden&&!queryTerm)search()
+}
+function queueRecent(file,old){
+ if(recentTimer||!(file?.extension?.toLowerCase()==='md'||typeof old==='string'&&/\.md$/i.test(old)))return;
+ recentTimer=setTimeout(()=>{recentTimer=0;if(session.alive())refreshRecent()},180)
+}
+const categories=stats.categories;
+const tones=lyraHeat(plugin.options);
+let trackType=0,trackYear=Number(today.slice(0,4)),annual=null,yearRequest=0,weekOffset=null,trackDay=today;
+let writing=false,readVersion=0,pendingRead=0;
+function updateStudy(){
+ const duration=stats.diary?lyraStudySeconds(stats.diary):null;
+ const node=$('.summary .study-time');
+ if(node)node.textContent=duration==null?'—':lyraDuration(duration);
+}
 function updateSummary(){
- const count=tasks.filter(t=>t.done).length,p=tasks.length?count/tasks.length:0,t=stats.minutes;
- const duration=t==null?'—':Math.floor(t/60)+'<small> h </small>'+t%60+'<small> m</small>';
- $('.summary').innerHTML='<button class="donut" data-do="tasks" aria-label="今日任务已完成 '+count+' 项"><svg viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="nx-meter"><stop stop-color="#9376ff"/><stop offset="1" stop-color="#45ddff"/></linearGradient></defs><circle cx="36" cy="36" r="30" stroke="#1d2d4e" fill="none" stroke-width="5"/><circle cx="36" cy="36" r="30" stroke="url(#nx-meter)" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+(60*pi*p)+' 200" transform="rotate(-90 36 36)"/></svg><span>'+(tasks.length?Math.round(100*p)+'%':'—')+'</span></button><div class="twoStats"><span>学习时长</span><b title="日记里的 Java 与算法用时">'+duration+'</b><span>任务完成</span><b>'+count+'<small> / '+tasks.length+'</small></b></div>';
+ const tasks=stats.tasks,count=tasks.filter(t=>t.done).length,p=tasks.length?count/tasks.length:0;
+ $('.summary').innerHTML='<button class="donut" data-do="tasks" aria-label="今日任务已完成 '+count+' 项"><svg viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="nx-meter"><stop stop-color="#9376ff"/><stop offset="1" stop-color="#45ddff"/></linearGradient></defs><circle cx="36" cy="36" r="30" stroke="#1d2d4e" fill="none" stroke-width="5"/><circle cx="36" cy="36" r="30" stroke="url(#nx-meter)" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+(60*pi*p)+' 200" transform="rotate(-90 36 36)"/></svg><span>'+(tasks.length?Math.round(100*p)+'%':'—')+'</span></button><div class="twoStats"><span>学习时长</span><b class="study-time"></b><span>任务完成</span><b>'+count+'<small> / '+tasks.length+'</small></b></div>';
 }
 function dock(){
+ const {series,dates}=stats;
  const len=root.clientWidth<430?10:root.clientWidth<800?14:18;
- $('.micro').innerHTML=series.map((s,k)=>'<span>'+categories[k]+'</span><span class="strip" style="grid-template-columns:repeat('+len+',1fr)">'+s.slice(-len).map((v,i)=>'<span class="cell" data-category="'+k+'" title="'+dateFor(84-len+i)+' · '+categories[k]+' '+detailFor(k,84-len+i)+'" style="--cell:'+heatColor(k,v,84-len+i)+'"></span>').join('')+'</span>').join('');
- $('.recent').innerHTML=recent.slice(0,3).map((n,i)=>'<button data-note="'+n.id+'" title="'+esc(n.path)+'">'+icon('file-text','▤')+'<span class="cut">'+esc(n.name)+'</span><time>'+times[i]+'</time></button>').join('')||'<span class="dim">尚无笔记</span>';
- updateSummary();uiIcons();
+ $('.micro').innerHTML=series.map((s,k)=>'<span>'+categories[k]+'</span><span class="strip" style="grid-template-columns:repeat('+len+',1fr)">'+s.slice(-len).map((v,i)=>'<span class="cell" data-category="'+k+'" title="'+dates[dates.length-len+i]+' · '+categories[k]+' '+lyraDayDetail(stats,k,dates.length-len+i)+'" style="--cell:'+lyraCellColor(stats,k,dates.length-len+i,tones[k])+'"></span>').join('')+'</span>').join('');
+ updateSummary();updateStudy();uiIcons();
 }
 
 const reduce=!plugin.options.motion;
@@ -367,19 +413,24 @@ function chromeAt(t){
     introWasVisible=opening
  }
 }
-const tuning={glow:1,density:1,motion:plugin.options.speed/.6,showDock:true,locate:2.8};
+const tuning={glow:1,density:1,motion:plugin.options.speed/.6*.55,showDock:true,locate:2.8};
 const globalView=()=>({zone:null,note:null,detail:0,focus:0,spread:0});
 let view=globalView(),journey=null,settling=null;
 const ease=(a,b,t)=>.5-.5*cos(pi*clamp((t-a)/(b-a),0,1));
 let labelsOn=true;
 const shade=(color,a)=>color+Math.round(255*clamp(a,0,1)).toString(16).padStart(2,'0');
-const coreObj={i:7,x:0,y:0,z:.105};
-const systems=[coreObj,...groups];
-const colors=['#a8ceff','#b1c5ff','#d0ceff','#b6d0ff','#bed6ff','#c0e5ff','#caccff'];
-const poles=[[-.726,-.071,.066],[-.374,-.51,-.17],[.249,-.539,-.22],[.733,-.24,-.085],[.704,.351,.146],[.026,.552,.174],[-.522,.386,.161]];
+const coreObj={x:0,y:0,z:.105};
+const systems=[coreObj,...groups],colors=['#a8ceff','#b1c5ff','#d0ceff','#b6d0ff','#bed6ff','#c0e5ff','#caccff'];
+// Distribute names around the same filaments with an inner spiral for crowded vaults.
 for(const g of groups){
- [g.x,g.y,g.z]=poles[g.i];g.color=colors[g.i];for(const n of g.notes)n.color=g.color
+ const count=groups.length,outer=count>14?Math.ceil(count*.6):count;
+ const a=g.i<outer?pi+.11+tau*g.i/outer:golden*(g.i-outer)+.24;
+ const scale=g.i<outer?1:.68*sqrt((g.i-outer+.63)/(count-outer));
+ g.x=.735*cos(a)*scale;g.y=.55*sin(a)*scale;g.z=.144*sin(1.4*a+1.19);
+ g.color=colors[g.i%colors.length];
+ for(const n of g.notes)n.color=g.color
 }
+const haloAnchors=groups.filter(g=>g.i===Math.floor(groups.length*.28)||g.i===Math.floor(groups.length*.86));
 const mesh=[],threads=[],ribbons=[];
 function gauss(){return (rnd()+rnd()+rnd()+rnd()-2)*1.73}
 const routes=[
@@ -401,9 +452,14 @@ function fillMesh(){
      const t=(i+.94*rnd())/counts[k],a=ribbonAt(k,t);
      const width=(.029+.022*pow(sin(9*t+k),2)+.011*pow(sin(22*t+.7),2))*(k<2?1:.64);
      const x=a[0]+gauss()*width*.77,y=a[1]+gauss()*width*1.27,z=a[2]+gauss()*width*1.24;
-     const nearest=systems.map(g=>({g,d:hypot(x-g.x,(y-g.y)*.69,z-g.z)})).sort((a,b)=>a.d-b.d);
-     const parent=nearest[0].g,groupOwner=parent===coreObj?nearest[1].g:parent;
-     const n={x,y,z,i:mesh.length,k,t,owner:parent,second:nearest[1].g,w:nearest[1].d/(nearest[0].d+nearest[1].d),g:groupOwner,
+     let first=coreObj,second=coreObj,low=Infinity,next=Infinity;
+     for(const g of systems){
+       const d=(x-g.x)**2+((y-g.y)*.69)**2+(z-g.z)**2;
+       if(d<low){next=low;second=first;low=d;first=g}
+       else if(d<next){next=d;second=g}
+     }
+     const w=Number.isFinite(next)?sqrt(next)/(sqrt(low)+sqrt(next)||1):1;
+     const n={x,y,z,i:mesh.length,k,t,owner:first,second,w,
        type:'mesh',color:'#b1caff',adj:[],size:.42+pow(rnd(),3)*.97,seed:rnd(),phase:rnd()*tau};
      mesh.push(n);group.push(n)
    }
@@ -437,29 +493,27 @@ for(const m of mesh){
   m.born=m.front+.05*(m.seed-.5);
 }
 for(const g of groups){
-  g.born=[.357,.448,.246,.403,.533,.318,.283][g.i];
-  g.notes.forEach((n,j)=>n.born=g.born-.053+.197*((j*.618+g.i*.29)%1))
-}
-for(const n of files)n.born=n.parent.born+.05;
-if(nowNote)nowNote.born=.619;
-for(const g of groups){
- const band=mesh.filter(m=>m.owner===g&&hypot(m.x-g.x,.69*(m.y-g.y))<.235);
- g.notes.forEach((n,j)=>{
-   const m=band[Math.floor(((j*.61803398+.091)%1)*band.length)];
-   if(!m||g===cal)return;
-   n.dx=n.dx*.64+.59*(m.x-g.x);n.dy=n.dy*.69+.64*(m.y-g.y);n.dz=n.dz*.49+.54*(m.z-g.z)
- })
+ g.born=.246+.275*((g.i*.61803+.32)%1);
+ g.notes.forEach((n,j)=>n.born=g.born-.053+.197*((j*.618+g.i*.29)%1));
+ for(const n of g.files)n.born=g.born+.05;
  if(g===cal)continue;
- const origin={dx:0,dy:0},local=[origin,...g.notes];
- for(let i=0;i<(local.length>180?4:32);i++)for(let a=1;a<local.length;a++)for(let b=Math.max(0,a-120);b<a;b++){
+ const band=mesh.filter(m=>m.owner===g&&hypot(m.x-g.x,.69*(m.y-g.y))<.235);
+ g.overview.forEach((n,j)=>{
+   const m=band[Math.floor(((j*.61803398+.091)%1)*band.length)];
+   if(!m)return;
+   n.dx=n.dx*.64+.59*(m.x-g.x);n.dy=n.dy*.69+.64*(m.y-g.y);n.dz=n.dz*.49+.54*(m.z-g.z)
+ });
+ const origin={dx:0,dy:0},local=[origin,...g.overview];
+ for(let i=0;i<6;i++)for(let a=1;a<local.length;a++)for(let b=0;b<a;b++){
    const one=local[a],two=local[b],x=one.dx-two.dx,y=(one.dy-two.dy)*.54;
-   const r=hypot(x,y)||.001,cut=two===origin?.058:.046;
-   if(r>=cut)continue;
-   const w=(cut-r)/r*(two===origin?.82:.49);
+   const r2=x*x+y*y,cut=two===origin?.062:.039;
+   if(r2>=cut*cut)continue;
+   const r=sqrt(r2)||.001,w=(cut-r)/r*(two===origin?.82:.49);
    one.dx+=x*w;one.dy+=y*w/.54;
    if(two!==origin){two.dx-=x*w;two.dy-=y*w/.54}
  }
 }
+if(nowNote)nowNote.born=.619;
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
 const sprites=new Map();
 function glow(x,y,r,color,alpha){
@@ -506,43 +560,29 @@ function resize(){
  bottomShade=ctx.createLinearGradient(0,H,0,H-(mobile?85:49));
  bottomShade.addColorStop(0,'#08162ad6');bottomShade.addColorStop(.49,'#08162a95');bottomShade.addColorStop(1,'#08162a00');
  for(const g of anchors)g.measure=null;
- background();dock();dirty=true;
+ background();dock();alignPanel();dirty=true;
 }
-// Folder guides only frame the camera. Every named or pickable dot owns a
-// TFile. At a distance, label one well-linked note in each cluster. Keep
-// today's actual filename and one entry to the folded calendar visible.
-let anchors=[],calendarEntry=null,points=[],centre,pose,textHits=[],flow=0;
+// Folder nodes are navigation targets. A file's exact basename remains
+// available on hover and in the local view, even for duplicate basenames.
+let anchors=[],points=[],centre,pose,textHits=[],flow=0;
 function labelAnchors(){
  anchorsDirty=false;
- const next=[];
- for(const g of groups){
-   let winner=null,rank=-1;
-   for(const n of g.notes){
-     if(n===nowNote)continue;
-     const value=n.adj.reduce((sum,v)=>sum+(v.type==='note'?1:.15),0);
-     if(value>rank){rank=value;winner=n}
-   }
-   if(g===cal)winner=calendarEntry=tracker||g.notes.find(n=>n!==nowNote)||null;
-   if(winner)next.push(winner);
- }
- if(nowNote&&!next.includes(nowNote))next.push(nowNote);
- for(const n of anchors)if(!next.includes(n)){
-   n.el.remove();n.el=null;n.measure=null
- }
- anchors=next;
+ anchors=nowNote?[...groups,nowNote]:groups;
  for(const n of anchors){
    if(!n.el){
      const el=document.createElement('button');
      el.className='world-label'+(n===nowNote?' today':'');
      el.style.setProperty('--accent',n===nowNote?'#8ff8ff':n.color);
-     el.dataset.note=n.id;el.hidden=true;labels.appendChild(el);n.el=el
+     if(n.type==='group')el.dataset.group=n.i;else el.dataset.note=n.id;
+     el.hidden=true;labels.appendChild(el);n.el=el
    }
    if(n.el.textContent!==n.name){n.el.textContent=n.name;n.measure=null}
  }
 }
 // A virtual viewfinder keeps the main subjects in the shot. Its guides do
 // not follow the pointer, so dragging one point never moves the camera.
-const guides=[...groups,{x:cal.x-.154,y:cal.y+.206,z:cal.z+.03}];
+const guides=[...groups,{x:-.25,y:-.25,z:0},{x:.25,y:.25,z:0}];
+if(cal&&nowNote)guides.push({x:cal.x-.126,y:cal.y+.19,z:cal.z+.03});
 function frameOrbit(v,blend){
  if(!blend||!base)return v;
  const ca=cos(v.yaw),sa=sin(v.yaw),cp=cos(v.pitch),sp=sin(v.pitch),cr=cos(v.roll),sr=sin(v.roll);
@@ -555,7 +595,7 @@ function frameOrbit(v,blend){
  }
  const edge=mobile?26:81,top=63,foot=mobile?86:62;
  const low=(a,b,s)=>(a+b-Math.sqrt((a-b)**2+s*s))*.5;
- const fit=low(low(v.k,(W-edge*2)/(x1-x0),.045),(H-top-foot)/(y1-y0),.045);
+ const fit=Math.max(.1,low(low(v.k,Math.max(1,W-edge*2)/Math.max(1,x1-x0),.045),Math.max(1,H-top-foot)/Math.max(1,y1-y0),.045));
  const within=(a,lo,hi)=>low(-low(-a,-lo,13),hi,13);
  v.dx=mix(v.dx,within(v.dx,edge-base.x-x0*fit,W-edge-base.x-x1*fit),blend);
  v.dy=mix(v.dy,within(v.dy,top-base.y-y0*fit,H-foot-base.y-y1*fit),blend);
@@ -580,23 +620,20 @@ function project(x,y,z){
  Z=Z*cp+dy*sp;const d=3.75/Math.max(.4,3.75-Z),sz=cam.scale*shot.k*d;
  return {x:base.x+cam.panX+shot.dx+(X*cr-Y*sr)*base.sx*sz,y:base.y+cam.panY+shot.dy+(Y*cr+X*sr)*base.sy*sz,z:Z,sz}
 }
-function calendarPosition(n,q,u){
- const a=n.angle||0,radius=.114+.033*Math.min(13,n.ring||0),inner=n.inner??0;
- const dx=n.day?radius*cos(a):inner<3?(inner-1)*.09:.08*cos(a),dy=n.day?radius*sin(a)*1.48:inner<3?.026:.09*sin(a);
- return {x:q.x+mix(n===nowNote?-.154:0,dx,u),y:q.y+mix(n===nowNote?.206:0,dy,u),
-         z:q.z+mix(n===nowNote?.03:0,!n.day?0:.065*cos(a*2),u)}
-}
 const vec=()=>({x:0,y:0,z:0}),axes=['x','y','z'];
-const bodies=[...notes,...files];
+const bodies=[...groups,...notes,...files];
 for(const o of bodies){
  o.shift=vec();o.bend=vec();o.velocity=vec();o.force=0
 }
+const affected=new Set();
 let impulse=null;
 let restoring=false;
 function restoreLayout(){
  restoring=true;
  impulse=null;
- for(const o of bodies){
+  for(const o of bodies){
+    if(!o.shift.x&&!o.shift.y&&!o.shift.z&&!o.bend.x&&!o.bend.y&&!o.bend.z&&!affected.has(o))continue;
+    affected.add(o);
     for(const k of axes)o.bend[k]=reduce?0:o.bend[k]+o.shift[k];
     o.velocity=vec();o.shift=vec();o.force=0;
  }
@@ -608,11 +645,15 @@ function layout(){
  const a=cam.yaw+shot.yaw,b=cam.pitch+shot.pitch,r=cam.roll+shot.roll;
  pose={ca:cos(a),sa:sin(a),cp:cos(b),sp:sin(b),cr:cos(r),sr:sin(r)};
  const packet=(o,x,y,z)=>{
-   if(o.file){
+   if(o.type==='group'){
+     o.rest={x,y,z};
+     const a=o.shift,b=o.bend;
+     o.pos={x:x+a.x+b.x,y:y+a.y+b.y,z:z+a.z+b.z}
+   }else if(o.file){
      // Independent three-dimensional sway. Keep projection stable while
      // dragging, hovering or flying to the precise location of a note.
      const u=flow*(.52+.21*cos(o.phase*4.7)),v=o.phase;
-     const size=(o.type==='file'?.008:o.day?.009:.019)*(1-.56*view.detail);
+     const size=(o.type==='file'?.008:o.day?.009:.019)*(1-.84*view.detail);
      x+=size*(sin(u*1.17+v)+.48*cos(u*.53+v*4));
      y+=size*(1.52*cos(u*.94+v*3)+.55*sin(u*1.25-v));
      z+=size*1.18*sin(u*.83+v*5.2);
@@ -626,31 +667,30 @@ function layout(){
  };
  const t=phase;
  centre=packet(coreObj,.029*sin(t*.39)+.011*sin(t*.82+1),.041*sin(t*.54+.34),.105+.046*sin(.32*t));
- points=[];const spread=view.spread;
- for(let g of groups){
+ points=[];
+ const detail=view.detail,level=ease(.03,.97,detail),other=1-ease(.13,.97,detail);
+ for(const g of groups){
    const wave=phase*.31+g.i*2.17;
-   packet(g,g.x+.011*sin(wave),g.y+.019*cos(wave),g.z+.017*sin(wave*.85));
-   const q=g.pos;
-   for(let n of g.notes){
-     if(g===cal){
-       if(spread<=0&&n!==calendarEntry&&n!==nowNote&&n!==journey?.note&&n!==view.note)continue;
-       const v=calendarPosition(n,q,spread);
-       const p=packet(n,v.x,v.y,v.z);
-       if(n!==nowNote&&n!==calendarEntry)p.reveal*=ease(n===journey?.note ? .015 : .15+(n.j%9)*.028,.99,spread)
-     }else{
-       const angle=.126*sin(.155*phase+.51*g.i),c=cos(angle),s=sin(angle);
-       packet(n,q.x+n.dx*c+n.dz*s,q.y+n.dy,q.z+n.dz*c-n.dx*s)
-     }
-     points.push(n)
-   }
- }
- if(attachments||view.note?.type==='file'||journey?.note?.type==='file')for(let n of files){
-   if(!attachments&&n!==view.note&&n!==journey?.note)continue;
-   // Attached files have independent inertia, not a second copy of the parent's displacement.
-   const origin=n.parent.rest||n.parent.pos;
-   const p=packet(n,origin.x+n.fx,origin.y+n.fy,origin.z+n.fz);
-   if(!attachments)p.reveal*=n===view.note?ease(0,.42,view.focus):0;
-   points.push(n)
+   const p=packet(g,g.x+.011*sin(wave),g.y+.019*cos(wave),g.z+.017*sin(wave*.85));
+   const q=g.pos,local=view.zone===g,expand=local?level:0;
+   p.reveal*=1-ease(.03,.68,detail);
+   if(p.reveal>.004)points.push(g);
+   if(!local&&other<.004)continue;
+   const angle=.126*sin(.155*phase+.51*g.i),c=cos(angle),s=sin(angle);
+   const children=expand>0?g.notes:g.overview;
+   const place=n=>{
+     const folded=n.type==='file'?n.j>=overviewLimit:g===cal?n!==nowNote:n.j>=overviewLimit;
+     const ox=folded?0:n.dx*c+n.dz*s,oy=folded?0:n.dy,oz=folded?0:n.dz*c-n.dx*s;
+     const pos=packet(n,q.x+mix(ox,n.detail.x,expand),q.y+mix(oy,n.detail.y,expand),q.z+mix(oz,n.detail.z,expand));
+     if(folded)pos.reveal*=ease(.004+.009*(n.j%9),.91,expand);
+     if(!local)pos.reveal*=other;
+     if(pos.reveal>.004)points.push(n)
+   };
+   for(const n of children)place(n);
+   if(attachments){
+     const count=expand>0?g.files.length:Math.min(g.files.length,overviewLimit);
+     for(let j=0;j<count;j++)place(g.files[j])
+   }else if(view.note?.type==='file'&&view.note.g===g)place(view.note)
  }
  const drift=phase*.55;
  for(const n of mesh){
@@ -665,18 +705,18 @@ function writeLabels(){
  const {zone:sector,note:selected,detail,focus}=view;
  const boxes=[],isNear=detail>.72,edge=mobile?5:55;
  for(const g of anchors){
-   const start=g===nowNote?.845:.699+.018*((g.g.i+4)%7);
+   const start=g===nowNote?.845:.699+.018*((g.i+4)%7);
    const strength=1-ease(.015,.72,detail);
    const el=g.el,p=g.p,vis=labelsOn&&intro>start&&p.reveal>.65&&p.x>=0&&p.x<=W&&p.y>=0&&p.y<=H&&strength>.005;
    if(!vis){el.hidden=true;continue}
    el.hidden=false;
    const [w,h]=g.measure||(g.measure=[el.offsetWidth,el.offsetHeight]);
-   const upper=g!==nowNote&&(g.g.y<0||g.g===cal);
+   const upper=g!==nowNote&&(g.y<0||g===cal);
    const rise=g===nowNote?11:mix(mobile?19:23,14,detail);
    const lo=44,hi=H-(mobile?61:38)-h;
    const edgeDist=upper?p.y-lo-h:hi-p.y;
    const push=1-ramp(9,31,edgeDist);
-   const side=g===nowNote||g.g.x<0?-1:1;
+   const side=g===nowNote||g.x<0?-1:1;
    const gx=clamp(p.x-w*.5+side*(w*.5+12)*push,edge,W-edge-w);
    const gy=clamp(upper?p.y-h-rise:p.y+rise,lo,hi);
    const places=[[gx,gy],[p.x-w/2,upper?p.y+14:p.y-14-h],[p.x+12,p.y-h*.5],[p.x-12-w,p.y-h*.5],[p.x-w/2,p.y-13-h],[p.x-w/2,p.y+13]];
@@ -694,13 +734,17 @@ function writeLabels(){
  const zoomed=!sector&&detail<.01&&cam.scale>1.38;
  if(!labelsOn||!zoomed&&(!sector||!isNear&&focus<.08))return;
  const available=n=>n.p&&n.p.reveal>.35&&onStage(n.p,0);
- const list=selected?[selected,...selected.adj.filter(n=>points.includes(n)&&available(n)).slice(0,8)]:
+ const list=selected?[selected,...selected.adj.filter(n=>activePoints.has(n)&&available(n)).slice(0,8)]:
    points.filter(n=>available(n)&&(zoomed?!n.el:n.g===sector));
  ctx.font='12px "Segoe UI","Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ const limit=Math.max(18,Math.min(120,Math.round(W*H/6500)));
  for(const n of list){
+   if(boxes.length>=limit)break;
    const strength=zoomed?ease(1.38,2.3,cam.scale):selected?selected===n?ease(.15,.65,focus):ease(.72,1,focus):ease(.76,1,detail);
    if(strength<.01)continue;
-   const text=n.name,pt=n.p,w=ctx.measureText(text).width+13,h=20,x=pt.x-w/2,y=pt.y+(selected===n?21:9);
+   const text=n.name,pt=n.p;
+   if(n.labelText!==text){n.labelText=text;n.labelWidth=ctx.measureText(text).width+13}
+   const w=n.labelWidth,h=20,x=pt.x-w/2,y=pt.y+(selected===n?21:9);
    if(x<edge||x+w>W-edge||y<38||y>H-(mobile?78:45)||boxes.some(b=>x+w>b.x&&x<b.x+b.w&&y+h>b.y&&y<b.y+b.h))continue;
    ctx.globalAlpha=strength;
    boxes.push({x,y,w,h});textHits.push({x,y,w,h,n});ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='#040a1f';ctx.strokeText(text,pt.x,y+9);ctx.fillStyle=n===hover||n===selected?'#9eefff':'#deefff';ctx.fillText(text,pt.x,y+9);ctx.globalAlpha=1
@@ -744,7 +788,7 @@ function environment(fade){
  ctx.globalCompositeOperation='lighter';
  const cx=centre.x,cy=centre.y;
  glow(cx,cy,.41*W,'#436aad',.11+shot.close*.19);
- for(const g of [groups[2],groups[6]]){
+ for(const g of haloAnchors){
    const q=g.p;
    glow(q.x,q.y,W*.275,'#5979cc',.092*q.reveal)
  }
@@ -791,6 +835,9 @@ function illuminate(strand,base){
  }
  ctx.globalAlpha=1
 }
+// Composite strands by luminosity. This avoids a canvas state change and a
+// stroke per background edge, leaving time for real notes on pointer frames.
+const bundles=Array.from({length:24},()=>[]);
 function fabric(exposure,focus){
  const base=exposure*tuning.density*(focus?.65:1);
  if(base<.001)return;
@@ -801,17 +848,27 @@ function fabric(exposure,focus){
    m.p.luminance=(1-ramp(.0,.105,d))*.75+3.7*m.p.reveal*(1-m.p.reveal)
  }
  for(const t of threads){
-   const a=t.a.p,b=t.b.p,bright=focus===t.a||focus===t.b;
+   const a=t.a.p,b=t.b.p;
    const life=Math.min(a.reveal,b.reveal);
    if(life<.01||!onStage(a,75)&&!onStage(b,75))continue;
    const pulse=.5*(a.luminance+b.luminance);
    const f=clamp(.81+(a.z+b.z)*.36,.41,1.18)*life*(1+.97*pulse+.39*shot.close);
-   softLine(a,b,bright?'#b6daff':'#658ee3',bright?.93:.51+.19*shot.close,bright?.64:t.alpha*base*f)
+   const level=Math.min(23,Math.round(sqrt(t.alpha*base*f)*23));
+   if(level)bundles[level].push(a,b)
+ }
+ ctx.strokeStyle='#658ee3';ctx.lineWidth=.51+.19*shot.close;
+ for(let index=1;index<bundles.length;index++){
+   const group=bundles[index];if(!group.length)continue;
+   ctx.globalAlpha=(index/23)**2;ctx.beginPath();
+   for(let i=0;i<group.length;i+=2){
+     const a=group[i],b=group[i+1];ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
+   }
+   ctx.stroke();group.length=0
  }
  ctx.globalAlpha=1;
  for(const strand of ribbons){
    illuminate(strand,base);
-   for(let row=0;row<17;row++){
+   for(let row=0;row<17;row+=(base<.32?3:1)){
      let offset=sin(row*2.691)*.73,first=true;
      ctx.beginPath();
      for(let i=row%6;i<strand.length-9;i+=5){
@@ -871,6 +928,7 @@ function drawTrace(){
     ellipse(q.x,q.y,radius,radius,0,shade('#a8eeff',land*.74),1.06)
  }
 }
+const activePoints=new Set();
 function paint(){
  if(!bg||!W)return;
  layout();
@@ -879,10 +937,13 @@ function paint(){
  const fade=.7+.30*ramp(.04,.5,intro),exposure=1,zoom=clamp((cam.scale-1)/1.12,0,1);
  const focus=(drag?.moved&&drag.target)||hover,local=focus||selected;
  const emphasis=focus&&local?1:weight;
- const dense=local?.adj?.length>26&&view.spread>.03;
- const denseWeight=dense?view.spread*emphasis:0;
- const neighbours=dense?new Set(local.adj.slice(0,6)):null;
- const active=new Set(points);
+  const adjacent=local?new Set(local.adj):null;
+  const dense=adjacent?.size>26&&view.spread>.03;
+  const denseWeight=dense?view.spread*emphasis:0;
+  const neighbours=dense?new Set(local.adj.slice(0,6)):null;
+  const active=activePoints;
+  active.clear();
+  for(const n of points)active.add(n);
  environment(fade*mix(1,.51,detail));
  fabric(exposure*mix(1-.53*zoom,.19,detail)*mix(1,.34,weight),focus);
 
@@ -898,16 +959,16 @@ function paint(){
 
  for(const n of points){
    const p=n.p;if(!onStage(p))continue;
-   const lit=n===local||n===selected,related=local&&(local===n.g||local.adj?.includes(n));
+   const lit=n===local||n===selected,related=local&&(local===n.g||adjacent.has(n));
    const prominent=!!n.el;
-   const r=clamp((.88+n.size*.55)*pow(p.sz,.6)*(prominent?1.64:1)*(mobile?mix(.89,1,detail):1),1.38,4.7);
+   const r=n.type==='group'?clamp(4.5*sqrt(p.sz),3.4,6.8):clamp((.88+n.size*.55)*pow(p.sz,.6)*(prominent?1.64:1)*(mobile?mix(.89,1,detail):1),1.38,4.7);
    const baseLight=prominent?.94:.35+.58*pow(n.size/2.92,2)+.056*cos(n.phase+phase*.7);
    const quiet=dense&&related&&!neighbours.has(n);
    const light=mix(baseLight,lit?1:related?(quiet?.36:.94):baseLight,emphasis);
    const normal=clamp(.77+p.z*.36,.43,.98),near=mix(normal,n.g===sector?normal:.27,detail);
    const alpha=exposure*p.reveal*mix(near,lit?1:related?(quiet?.45:.93):.29,emphasis);
    const tone=n===nowNote?'#bbeaff':n.size>2.17?'#f3f7ff':'#a5c1f5';
-   lightPoint(p,r*(lit?1+.42*emphasis:1),light,lit&&emphasis>.6?'#ffffff':tone,alpha);
+   lightPoint(p,r*(lit?1+.42*emphasis:1),points.length>500&&!lit&&!prominent&&!related&&n.size<2.1?.02:light,lit&&emphasis>.6?'#ffffff':tone,alpha);
    if(lit)ellipse(p.x,p.y,10.5,10.5,0,shade('#badcff',.78*emphasis),.93)
  }
 
@@ -919,49 +980,160 @@ function paint(){
  }
  ctx.globalAlpha=1;writeLabels()
 }
-const lookupNote=id=>byId.get(id);
+const lookupNote=id=>id<0?recent[-1-id]:byId.get(id);
 function heading(title,sub=''){return '<div class="panel-head split"><div><div class="cap">'+esc(sub)+'</div><h2>'+esc(title)+'</h2></div>'+tool('close','关闭','x','×')+'</div>'}
 function entry(n,trail='',action='note',active=false){
  const kind=n.type==='group'?'folder':n.type==='file'?'paperclip':'file-text';
  return '<button class="rowBtn'+(active?' active':'')+'" title="'+esc(n.path||n.dir)+'" data-'+action+'="'+(n.type==='group'?n.i:n.id)+'">'+icon(kind,n.type==='group'?'▱':'▤')+'<span class="cut">'+esc(n.name)+'</span><span class="trail">'+esc(trail)+'</span></button>'
 }
-function hidePanel(){panel.hidden=true;panelMode='';all('.rail .active').forEach(b=>b.classList.remove('active'))}
+const dockModes=['tasks','tracker','recent'];
+function alignPanel(){
+ const index=dockModes.indexOf(panelMode);
+ if(index<0||panel.hidden)return;
+ const area=map.getBoundingClientRect(),cell=dockUnits[index].getBoundingClientRect();
+ const width=Math.max(0,Math.min(area.width-24,index===1?Math.min(685,Math.max(530,cell.width)):Math.min(445,Math.max(296,cell.width-26))));
+ const left=clamp(cell.left-area.left+(cell.width-width)/2,12,area.width-width-12);
+ panel.style.setProperty('--fly-left',left+'px');
+ panel.style.setProperty('--fly-width',width+'px');
+}
+function markDock(){
+ for(const [i,b] of dockUnits.entries())b.querySelector('.unit-title').setAttribute('aria-expanded',String(dockModes[i]===panelMode));
+}
+function hidePanel(){
+ panel.hidden=true;panelMode='';markDock();all('.rail .active').forEach(b=>b.classList.remove('active'))
+}
 function showPanel(mode,content,style=''){
- panelMode=mode;panel.className='floater panel '+style;panel.innerHTML=content;panel.hidden=false;panel.scrollTop=0;
- all('.rail button').forEach(el=>el.classList.toggle('active',el.dataset.do===mode));uiIcons()
-}
-function filePanel(g){
- let html=heading(g?g.name:'文件列表','EXPLORER');
- if(g){
-   html+='<button class="chip" data-do="files">'+icon('chevron-left','‹')+'全部领域</button> <button class="chip" data-group="'+g.i+'">定位领域</button><div class="section dim">'+g.notes.length+' 篇笔记</div>';
-   html+=g.notes.map(n=>entry(n)).join('')
- }else{
-   html+=groups.map(s=>'<button class="rowBtn" data-folder="'+s.i+'"><span class="dot" style="--accent:'+s.color+'"></span>'+s.name+'<span class="trail">'+s.notes.length+'</span>'+icon('chevron-right','›')+'</button>').join('');
-   html+='<div class="section split"><label class="task"><input type="checkbox" id="nxAttach" '+(attachments?'checked':'')+'><span>显示附件及其他文件</span></label><span class="dim">'+files.length+'</span></div><div id="nxFileRows" '+(attachments?'':'hidden')+'>'+files.map(f=>entry(f)).join('')+'</div>'
+ const same=panelMode===mode,scroll=same?panel.scrollTop:0;
+ const anchored=dockModes.includes(mode);
+ panelMode=mode;panel.className='floater panel '+(anchored?'atlas-up '+(mode==='recent'?'recent-panel':mode):style);
+ panel.innerHTML=content;panel.hidden=false;panel.scrollTop=scroll;
+ if(anchored){
+   alignPanel();
+   if(!same&&!reduce)panel.animate([
+     {opacity:0,transform:'translateY(16px) scaleY(.82)'},
+     {opacity:1,transform:'translateY(0) scaleY(1)'}
+   ],{duration:335,easing:'cubic-bezier(.16,.8,.22,1)'});
  }
- html+='<div class="section"><button class="cta" data-do="explorer">打开 Obsidian 文件列表</button></div>';
- showPanel(g?'folder':'files',html)
+ all('.rail button').forEach(el=>el.classList.toggle('active',el.dataset.do===mode));markDock();uiIcons()
 }
-function recentPanel(){showPanel('recent',heading('最近编辑','RECENT')+recent.map((n,i)=>entry(n,times[i])).join(''),'rhs')}
+function recentPanel(){
+ showPanel('recent',heading('最近编辑','RECENT')+(recent.map(n=>entry(n,age(n.file))).join('')||'<p>尚无笔记</p>'))
+}
 function tasksPanel(){
- const amount=i=>durations[i][83]==null?'未记录':durations[i][83]+' 分钟';
- const list=tasks.map(t=>'<div class="task">'+icon(t.done?'circle-check':'circle',t.done?'✓':'○')+'<span>'+esc(t.text)+'</span></div>').join('');
- showPanel('tasks',heading('今日概览','TODAY')+'<div class="split dim"><span>Java '+amount(0)+'</span><span>算法 '+amount(1)+'</span></div><div class="section split"><span>今日任务</span><span class="cyan">'+tasks.filter(t=>t.done).length+' / '+tasks.length+'</span></div>'+(list||'<p>今日日记暂无可显示的任务。</p>')+(nowNote?'<div class="section"><button class="cta" data-open="'+nowNote.id+'">在今日日记中管理任务</button></div>':'<p>今天还没有日记。</p>'))
+ const tasks=stats.tasks;
+ let list='',prev=null;
+ tasks.forEach((t,i)=>{
+   if(t.sectionLine!==prev){list+='<h3 class="atlas-section">'+esc(t.section)+'</h3>';prev=t.sectionLine}
+   list+='<label class="task"><input type="checkbox" data-task="'+i+'" '+(t.done?'checked ':'')+(writing?'disabled':'')+'><span>'+esc(t.text)+'</span></label>'
+ });
+ const state=!stats.loaded?'正在读取日记…':!stats.dailyPath?'今天还没有日记。':!stats.diary?'无法读取，请检查日记的编辑状态。':'今日日记暂无任务。';
+ showPanel('tasks',heading('今日概览','TODAY')+'<div class="split dim"><span>今日任务</span><span class="cyan">'+tasks.filter(t=>t.done).length+' / '+tasks.length+'</span></div>'+(list||'<p>'+state+'</p>')+(stats.dailyPath?'<div class="section"><button class="cta" data-do="today">打开今日日记</button></div>':''))
+}
+async function changeTask(i){
+ if(writing)return;
+ const entry=stats.tasks[i],file=app.vault.getAbstractFileByPath(stats.dailyPath);
+ if(!entry||!file||dayInShanghai()!==today){scheduleRead();return}
+ writing=true;readVersion++;clearTimeout(pendingRead);
+ for(const el of all('[data-task]'))el.disabled=true;
+ try{
+   const next=await lyraToggleTask(app,file,entry);
+   if(!session.alive())return;
+   stats.diary=next;stats.tasks=next.tasks;
+   updateSummary();updateStudy();
+ }catch(err){
+   new Notice('Lyra · '+(err.message||'无法更新任务，请重新打开日记。'))
+ }finally{
+   writing=false;
+   if(session.alive()){
+     if(panelMode==='tasks'){
+       tasksPanel();
+       panel.querySelector('[data-task="'+i+'"]')?.focus({preventScroll:true})
+     }
+     scheduleRead();
+   }
+ }
+}
+function scheduleRead(){
+ clearTimeout(pendingRead);const version=++readVersion;
+ pendingRead=setTimeout(()=>readDock(version),150)
+}
+async function readDock(version){
+ const alive=()=>session.alive()&&version===readVersion&&!writing;
+ if(!alive())return;
+ try{
+   const data=await nexusStats(app,today,{days:18,cache:plugin.dayCache,alive});
+   if(!data||!alive())return;
+   Object.assign(stats,data,{loaded:true});dock();
+   if(panelMode==='tasks')tasksPanel();
+   if(panelMode==='tracker')loadAnnual();
+ }catch{if(alive())notify('活动记录读取失败')}
+}
+function watchDaily(){
+ const folder=lyraDaily(app).folder;
+ const changed=(file,old)=>{
+   const matches=path=>typeof path==='string'&&path.startsWith(folder)&&/(?:^|\/)\d{4}-\d\d-\d\d\.md$/i.test(path);
+   if(!matches(file?.path)&&!matches(old))return;
+   plugin.dayCache.delete(file?.path);plugin.dayCache.delete(old);
+   annual=null;yearRequest++;scheduleRead()
+ };
+ for(const event of ['create','delete','rename','modify']){
+   const ref=app.vault.on(event,(file,old)=>{queueRecent(file,old);changed(file,old)});
+    session.dispose(()=>app.vault.offref(ref))
+ }
+ const listener=app.workspace.on('editor-change',(_editor,info)=>changed(info?.file));
+ session.dispose(()=>{clearTimeout(pendingRead);clearTimeout(recentTimer);app.workspace.offref(listener)});
+ scheduleRead()
+}
+function selectDay(i,focus=false){
+ if(!annual?.dates[i]||panelMode!=='tracker')return;
+ trackDay=annual.dates[i];
+ const before=panel.querySelector('[data-day].sel');
+ if(before){before.classList.remove('sel');before.tabIndex=-1}
+ const button=panel.querySelector('[data-day="'+i+'"]');
+ if(!button)return;
+ button.classList.add('sel');button.tabIndex=0;
+ if(focus)button.focus();
+ $('.atlas-day').textContent=trackDay+'　'+categories[trackType]+' · '+lyraDayDetail(annual,trackType,i)
 }
 function trackerPanel(){
- const k=trackType,s=series[k],idx=trackDay,arr=(k<2?durations[k]:k===3?weights:s).slice(-7);
- const body=heading('活动追踪','TRACKER   /   12 WEEKS')+'<div class="chips">'+categories.map((t,i)=>'<button class="chip '+(i===k?'sel':'')+'" data-track="'+i+'">'+t+'</button>').join('')+'</div>';
- const chart='<div class="split dim"><span>近 12 周 · 打卡 '+s.filter(Boolean).length+' 天</span><span>每列 7 天</span></div><div class="heat">'+s.map((v,i)=>'<button class="'+(idx===i?'sel':'')+'" data-day="'+i+'" style="--cell:'+heatColor(k,v,i)+'" title="'+dateFor(i)+' · '+detailFor(k,i)+'"></button>').join('')+'</div><div class="split dim"><span>'+dateFor(idx)+'</span><span class="cyan">'+categories[k]+' · '+detailFor(k,idx)+'</span></div>';
- const max=Math.max(1,...arr.filter(Number.isFinite));
- const bars=arr.map((v,i)=>{
-    const x=20+i*43,y=v==null?57:57-43*v/max;
-    return '<rect x="'+(x-9)+'" y="'+y+'" width="18" height="'+(57-y)+'" rx="2" fill="'+shade(tones[k],i===6?1:.68)+'"/><text x="'+x+'" y="'+(y-4)+'" fill="#d8e7ff" font-size="11" text-anchor="middle">'+(v??'—')+'</text>'
- }).join('');
- const trend='<div class="section split"><span>'+(k===3?'体重 · kg':categories[k]+(k===2?'打卡 · 次':'时长 · 分钟'))+'</span><span class="dim">近 7 天</span></div><svg class="trend" viewBox="0 0 298 62" role="img" aria-label="近七天趋势">'+bars+'</svg><div class="split dim"><span>'+dayAt(-6).slice(5)+'</span><span>今天</span></div>';
- showPanel('tracker',body+chart+trend+(tracker?'<div class="section"><button class="cta" data-open="'+tracker.id+'">打开 Tracker 原笔记</button></div>':''),'wide')
+ const k=trackType,same=panelMode==='tracker';
+ const oldScroll=same?panel.querySelector('.atlas-scroll'):null;
+ const chartLeft=same&&panel.querySelector('.chip.sel')?.dataset.track===String(k)?panel.querySelector('.atlas-chart')?.scrollLeft:undefined;
+ if(annual&&oldScroll)weekOffset=oldScroll.scrollLeft;
+ const nav='<div class="atlas-years"><button data-year="-1" aria-label="上一年">‹</button><button data-year="0" aria-label="回到今年">'+trackYear+' 年</button><button data-year="1" aria-label="下一年">›</button></div>';
+ let body=heading('活动追踪','TRACKER')+'<div class="atlas-filters"><div class="chips">'+categories.map((t,i)=>'<button class="chip '+(i===k?'sel':'')+'" data-track="'+i+'" aria-pressed="'+(i===k)+'">'+t+'</button>').join('')+'</div>'+nav+'</div>';
+ if(!annual){
+   showPanel('tracker',body+'<p class="read-state">读取全年记录…</p>');loadAnnual();return
+ }
+ if(!annual.dates.includes(trackDay))trackDay=annual.dates.includes(today)?today:annual.dates[0];
+ body+='<div class="split dim"><span>'+trackYear+' · 已打卡 '+annual.series[k].filter(Boolean).length+' 天</span><span>全年 '+annual.dates.length+' 天</span></div>';
+ body+=lyraActivityGrid(annual,k,today,trackDay,tones[k])+'<div class="atlas-day cyan"></div>'+lyraActivityChart(annual,k,plugin.options);
+ showPanel('tracker',body+(tracker?'<div class="section"><button class="cta" data-open="'+tracker.id+'">打开 Tracker 原笔记</button></div>':''));
+ const scroller=$('.atlas-scroll'),cell=scroller.querySelector('.today'),graph=$('.atlas-chart');
+ scroller.scrollLeft=weekOffset??(cell?cell.offsetLeft-scroller.clientWidth*.76:0);
+ if(graph)graph.scrollLeft=chartLeft??graph.scrollWidth;
+ selectDay(annual.dates.indexOf(trackDay));
 }
+async function loadAnnual(){
+ const version=++yearRequest,year=trackYear;
+ const alive=()=>session.alive()&&version===yearRequest&&panelMode==='tracker';
+ try{
+   const result=await nexusStats(app,today,{year,cache:plugin.dayCache,alive});
+   if(!alive()||!result)return;
+   annual=result;trackerPanel()
+ }catch{if(alive()&&$('.read-state'))$('.read-state').textContent='活动记录读取失败，请重新展开。'}
+}
+panel.addEventListener('pointerover',e=>{
+ const i=e.target.closest('[data-day]')?.dataset.day;
+ if(i!==undefined)selectDay(+i)
+});
+panel.addEventListener('keydown',e=>{
+ if(e.target.dataset.day===undefined||!annual)return;
+ const step={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];
+ if(step){e.preventDefault();e.stopPropagation();selectDay(clamp(Number(e.target.dataset.day)+step,0,annual.dates.length-1),true)}
+});
 function preview(n){
- const related=n===tracker?'<button class="cta" data-do="tracker">查看 Tracker</button>':'<div class="split dim"><span>'+n.adj.length+' 个关联</span><button class="chip" data-group="'+n.g.i+'">'+n.g.name+' ↗</button></div>';
+ const related=n===tracker?'<button class="cta" data-do="tracker">查看 Tracker</button>':'<div class="split dim"><span>'+n.adj.length+' 个关联</span><button class="chip" data-group="'+n.g.i+'">'+esc(n.g.name)+' ↗</button></div>';
  showPanel('preview',heading(n.name,n.type==='file'?'文件预览':'笔记预览')+'<div class="dim cut" title="'+esc(n.path)+'">'+esc(n.path)+'</div><p class="excerpt"></p>'+related+'<div class="section"><button data-open="'+n.id+'" class="cta">'+icon('panels-top-left','▣')+'在新标签中打开'+icon('corner-down-left','↵')+'</button></div>','preview');
  const target=panel.querySelector('.excerpt');
  if(n.type==='file'){
@@ -992,7 +1164,7 @@ function openNote(n){
 let searchHits=[],cursor=0,queryTerm='';
 function searchView(){
  results.hidden=false;input.setAttribute('aria-expanded','true');
- results.innerHTML=searchHits.length?searchHits.map((n,i)=>entry(n,n.type==='group'?'领域':n.g.name,'result',i===cursor).replace('data-result="'+(n.type==='group'?n.i:n.id)+'"','data-result="'+i+'"')).join(''):'<div class="empty dim">仓库中没有匹配项</div>';uiIcons()
+ results.innerHTML=searchHits.length?searchHits.map((n,i)=>entry(n,n.type==='group'?'文件夹':n.g.name,'result',i===cursor).replace('data-result="'+(n.type==='group'?n.i:n.id)+'"','data-result="'+i+'"')).join(''):'<div class="empty dim">仓库中没有匹配项</div>';uiIcons()
 }
 function search(){
  queryTerm=input.value.trim().toLowerCase();cursor=0;
@@ -1030,9 +1202,8 @@ function blendCamera(a,b,t){
    panX:mix(a.panX,b.panX,t),panY:mix(a.panY,b.panY,t)}
 }
 function tripTarget(n){
- if(n.g!==cal&&n.type!=='file')return n.pos;
- const base=n.parent?.rest||n.parent?.pos;
- const v=n.type==='file'?{x:base.x+n.fx,y:base.y+n.fy,z:base.z+n.fz}:calendarPosition(n,cal.pos,1);
+ const q=n.g.pos;
+ const v={x:q.x+n.detail.x,y:q.y+n.detail.y,z:q.z+n.detail.z};
  for(const axis of axes)v[axis]+=n.shift[axis]+n.bend[axis];
  return v
 }
@@ -1048,7 +1219,8 @@ function tripCamera(j){
  const frame=(v,scale,offsetX,offsetY)=>({...wide,x:v.x,y:v.y,z:v.z,scale:scale/f.k,
    panX:offsetX-f.dx,panY:offsetY-f.dy});
  if(!note){
-   return blendCamera(start,frame(g,zone===cal?1.55:mobile?2.24:2.35,0,0),ease(.01,.985,u))
+   const fit=zone===cal&&months.length?1.72:mobile?2.04:2.18;
+   return blendCamera(start,frame(g,fit,0,0),ease(.01,.985,u))
  }
  const offsetX=mobile?0:-Math.min(124,W*.155),offsetY=mobile?-H*(W<410?.266:.223):0;
  const end=frame(tripTarget(note),zone===cal?2.22:2.68,offsetX,offsetY);
@@ -1132,12 +1304,12 @@ function controls(){
  const zone=journey?journey.zone:sector,note=journey?journey.note:selected;
  $('.meta').hidden=!!zone;$('.navback').hidden=!zone;
  if(zone){
-   $('.navback').innerHTML=icon('arrow-left','←')+'<span class="cut">'+(note?zone.name:'全部领域')+'　/　<span class="destination">'+(note?esc(note.name):zone.name)+'</span></span>';
-   $('.navback').setAttribute('aria-label',journey?'取消定位，返回全图':note?'返回'+zone.name:'返回全部领域')
+   $('.navback').innerHTML=icon('arrow-left','←')+'<span class="cut">'+(note?esc(zone.name):'全部文件夹')+'　/　<span class="destination">'+esc(note?note.name:zone.name)+'</span>'+(note?'':' · '+zone.notes.length+' 篇')+'</span>';
+   $('.navback').setAttribute('aria-label',journey?'取消定位，返回全图':note?'返回'+zone.name:'返回全部文件夹')
  }
- $('.rail.left').innerHTML=tool('files','文件列表','folder-open','▱')+tool('calendar','日记时间线','calendar-days','▦')+'<div class="divider"></div>'+tool('tracker','活动追踪','chart-no-axes-combined','▥')+tool('copilot','打开 Copilot','bot','♧');
+ $('.rail.left').innerHTML=tool('calendar','日记时间线','calendar-days','▦');
  $('.rail.right').innerHTML=tool('in','放大','plus','＋')+tool('out','缩小','minus','−')+'<div class="divider"></div>'+tool('home','回到全局','scan','⊙')+tool('motion',play?'暂停运镜':'继续运镜',play?'pause':'play',play?'Ⅱ':'▷');
- $('.corner').innerHTML='<button class="label-switch" data-do="labels" aria-pressed="'+labelsOn+'" data-tooltip="'+(labelsOn?'隐藏名称':'显示名称')+'">'+icon(labelsOn?'eye':'eye-off',labelsOn?'◉':'○')+'<span>名称</span></button><button class="reset-net" data-do="restore">'+icon('network','⌘')+'还原布局</button>'+tool('replay','重播启动动画','rotate-ccw','↺')+tool('focus',shell.classList.contains('focus')?'显示概览':'沉浸模式',shell.classList.contains('focus')?'minimize':'maximize','⛶');
+ $('.corner').innerHTML='<button class="label-switch" data-do="labels" aria-pressed="'+labelsOn+'" data-tooltip="'+(labelsOn?'隐藏名称':'显示名称')+'">'+icon(labelsOn?'eye':'eye-off',labelsOn?'◉':'○')+'<span>名称</span></button><button class="label-switch" data-do="attachments" aria-pressed="'+attachments+'" data-tooltip="'+(attachments?'隐藏附件':'显示附件')+'">'+icon('paperclip','▤')+'<span>附件</span></button><button class="reset-net" data-do="restore">'+icon('network','⌘')+'还原布局</button>'+tool('replay','重播启动动画','rotate-ccw','↺')+tool('focus',shell.classList.contains('focus')?'显示概览':'沉浸模式',shell.classList.contains('focus')?'minimize':'maximize','⛶');
  uiIcons()
 }
 function resetView(restart=false){
@@ -1148,9 +1320,12 @@ function resetView(restart=false){
  cam=neutral();goal=neutral();chromeAt(0);paint()
 }
 function chooseGroup(g){
+ if(!g)return;
+ if(!g.notes.length&&g.files.length&&!attachments)attachments=true;
  navigate(g)
 }
 function chooseNote(n,open=false){
+ if(n?.id<0)return open?openNote(n):plugin.show(false,n.file);
  if(n)navigate(n.g,n,open)
 }
 function back(){
@@ -1175,11 +1350,15 @@ function action(id){
   case 'skip':finishIntro();break;
   case 'restore':restoreLayout();break;
   case 'labels':labelsOn=!labelsOn;controls();dirty=true;break;
+  case 'attachments':attachments=!attachments;clearTip();controls();dirty=true;break;
   case 'replay':resetView(true);break;
-  case 'focus':shell.classList.toggle('focus');controls();break;
+  case 'focus':hidePanel();shell.classList.toggle('focus');controls();break;
   case 'motion':play=!play;pauseUntil=0;clearTip();controls();break;
-  case 'files':filePanel();break;
-  case 'calendar':chooseGroup(cal);break;
+  case 'today':{const f=stats.dailyPath&&app.vault.getAbstractFileByPath(stats.dailyPath);if(f)plugin.open(f,session);break}
+  case 'calendar':
+    if(cal)chooseGroup(cal);
+    else new Notice('尚无日记，创建日记后可在此查看时间线。');
+    break;
   case 'recent':recentPanel();break;
   case 'copilot':plugin.reveal('copilot-chat-view',session);break;
   case 'explorer':plugin.reveal('file-explorer',session);break;
@@ -1196,30 +1375,34 @@ function action(id){
 }
 root.addEventListener('click',e=>{
  const t=e.target.closest('button');
- if(!t)return;const d=t.dataset;
+ if(!t){const unit=e.target.closest('.unit');if(unit)action(unit.querySelector('.unit-title').dataset.do);return}const d=t.dataset;
  if(!t.closest('.lookup'))closeSearch();
  if(d.do){
    if(d.do==='tracker'&&e.target.dataset.category!==undefined)trackType=+e.target.dataset.category;
    action(d.do)
  }else if(d.note!==undefined){const n=lookupNote(+d.note);if((selected===n||journey?.note===n)&&e.detail===2)openNote(n);else chooseNote(n)}
  else if(d.group!==undefined)chooseGroup(groups[+d.group]);
- else if(d.folder!==undefined)filePanel(groups[+d.folder]);
+
  else if(d.open!==undefined)openNote(lookupNote(Number(d.open)));
  else if(d.result!==undefined)pickResult(searchHits[+d.result]);
  else if(d.track!==undefined){trackType=+d.track;trackerPanel()}
- else if(d.day!==undefined){trackDay=+d.day;trackerPanel()}
+ else if(d.day!==undefined)selectDay(+d.day);
+ else if(d.year!==undefined){
+   trackYear=clamp(+d.year?trackYear+Number(d.year):Number(today.slice(0,4)),1000,9999);
+   annual=null;weekOffset=null;trackDay=today;trackerPanel()
+ }
 });
 root.addEventListener('change',e=>{
- let el=e.target;
- if(el.id==='nxAttach'){attachments=el.checked;$('#nxFileRows').hidden=!attachments;dirty=true}
+ if(e.target.dataset.task!==undefined)changeTask(Number(e.target.dataset.task))
 });
 root.addEventListener('pointerdown',e=>{
- if(!e.target.closest('.lookup')&&!results.hidden)closeSearch()
+ if(!e.target.closest('.lookup')&&!results.hidden)closeSearch();
+ if(dockModes.includes(panelMode)&&!e.target.closest('.panel,.unit'))hidePanel()
 });
 document.addEventListener('keydown',e=>{
  if(!session.alive()||e.isComposing||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey)return;
  if(document.activeElement!==session.host&&document.activeElement!==document.body)return;
- const pressed=e.composedPath()[0];if(pressed===input)return;
+ const pressed=e.composedPath()[0];if(pressed===input||e.key==='Enter'&&pressed.matches('input,button'))return;
  if(!['/','Escape','Enter'].includes(e.key))return;
  if(e.key==='Escape'){e.stopPropagation();e.preventDefault();if(drag)stopGesture();else if(intro<1||journey||!results.hidden||!panel.hidden||selected||sector)back();else plugin.hide();return}
  if(e.key==='/'){e.preventDefault();e.stopPropagation();finishIntro();input.focus()}
@@ -1239,7 +1422,7 @@ function hit(p){
   if(n.p.reveal<.3)continue;
   const d=dist(p,n.p),radius=touch+Math.min(3,n.p.sz);
   if(d>radius)continue;
-  let score=d-.2*n.p.z+(n===selected?-.45:0);
+  const score=d-.2*n.p.z+(n===selected?-.45:0)-(n.type==='group'&&d<7?4:0);
   if(score<limit){item=n;limit=score}
  }
  if(limit<=5)return item;
@@ -1262,7 +1445,7 @@ function tap(n,p){
  }
  previousTap={n,p,time:now};
 
- if(n){chooseNote(n);return}
+ if(n){if(n.type==='group')chooseGroup(n);else chooseNote(n);return}
  if(panelMode||selected||sector)back()
 }
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1275,17 +1458,17 @@ function planeOffset(x,y,depth){
  return {x:ca*a+sa*sp*b,y:cp*b,z:sa*a-ca*sp*b}
 }
 function setNeighbours(source){
- const active=new Set(points);
- for(const n of bodies)n.force=0;
- // Propagate only over real edges. Skip hidden days and attachments.
+ const active=activePoints;
+ for(const n of affected)n.force=0;
+ // Propagate only over visible real edges, never through the decorative web.
  for(const n of source.adj)if(active.has(n)){
    const degree=n.adj.reduce((sum,q)=>sum+Number(active.has(q)),0);
-   n.force=.19+.67/Math.sqrt(Math.max(1,degree))
+   n.force=.19+.67/Math.sqrt(Math.max(1,degree));affected.add(n)
  }
  for(const n of source.adj)if(n.force)for(const q of n.adj){
-   if(q!==source&&active.has(q)&&!q.force)q.force=.085+.09/(1+.29*q.adj.length)
+   if(q!==source&&active.has(q)&&!q.force){q.force=.085+.09/(1+.29*q.adj.length);affected.add(q)}
  }
- impulse=source
+ affected.add(source);impulse=source
 }
 function relax(dt){
  const held=drag?.moved&&drag.target;
@@ -1294,14 +1477,20 @@ function relax(dt){
  const radius=mobile?58:109;
  const steps=Math.ceil(dt/10)||1,h=dt*.001/steps;
  const source=impulse,origin=source?.bend;
- const active=held?new Set(points):null;
- for(const o of bodies){
+ const active=activePoints;
+ if(held){
+   // Evaluate collisions at the latest pointer position, not the last frame.
+   const {x,y}=drag.cursor;
+   for(const o of points){
+     if(o===held||o.g===held||o.force||o.p.reveal<.3)continue;
+     if(abs(o.p.x-x)<radius&&abs(o.p.y-y)<radius)affected.add(o)
+   }
+ }
+ for(const o of affected){
    if(o===held)continue;
-   // A nearby unrelated file slides out of the way instead of following
-   // the same cursor vector as a linked one. Distant files stay at rest.
    let repel;
-   if(held&&!o.force&&o.p&&o.p.reveal>.3&&active.has(o)){
-     const dx=o.p.x-held.p.x,dy=o.p.y-held.p.y,d=hypot(dx,dy);
+   if(held&&o.g!==held&&!o.force&&o.p&&o.p.reveal>.3&&active.has(o)){
+     const dx=o.p.x-drag.cursor.x,dy=o.p.y-drag.cursor.y,d=hypot(dx,dy);
      if(d<radius){
        const q=(mobile?24:48)*(1-d/radius)**2/Math.max(1,d);
        repel=planeOffset(dx*q,dy*q,o.p.sz)
@@ -1324,7 +1513,10 @@ function relax(dt){
    }
  }
  if(changed)dirty=true;
- else if(!held){impulse=null;restoring=false}
+ else if(!held){
+   for(const o of affected)o.force=0;
+   affected.clear();impulse=null;restoring=false
+ }
 }
 function startPull(op){
  const n=op.target;previousTap=null;Object.assign(goal,cam);
@@ -1335,11 +1527,12 @@ function startPull(op){
 function pull(op,p){
  const n=op.target;
  const x=clamp(op.grip.x+p.x-op.p.x,8,W-8),y=clamp(op.grip.y+p.y-op.p.y,8,H-8);
+ op.cursor={x,y};
  const delta=planeOffset(x-op.grip.x,y-op.grip.y,op.depth);
- const now=performance.now(),dt=clamp((now-op.time)*.001,.012,.1);
+ const now=performance.now(),dt=clamp((now-op.time)*.001,.002,.1);
  for(const k of axes){
    const next=op.before[k]+delta[k],speed=clamp((next-n.bend[k])/dt,-.8,.8);
-   op.direction[k]=mix(op.direction[k],speed,.43);n.bend[k]=next
+   op.direction[k]=mix(op.direction[k],speed,1-Math.exp(-dt/.041));n.bend[k]=next
  }
  op.time=now;dirty=true
 }
@@ -1351,10 +1544,10 @@ function endPull(abort=false){
  }else{
    // Let the rest arrangement yield a little. Keep screen positions
    // continuous on release, then allow every file to settle with inertia.
-   const retained=reduce?1:.52,carry=performance.now()-drag.time<100;
+   const retained=reduce?1:.68,carry=performance.now()-drag.time<100;
    for(const k of axes){
      const stay=retained*n.bend[k];
-     for(const q of points)if(q===n||q.force){
+     for(const q of affected)if(q===n||q.force){
        const delta=q===n?stay:q.force*stay;
        q.shift[k]+=delta;q.bend[k]-=delta
      }
@@ -1419,7 +1612,7 @@ function step(now){
  if(!root.isConnected||!session.alive())return;
  frame=requestAnimationFrame(step);
  if(!visible||document.hidden){lastTime=now;return}
- if(lastTime&&now-lastTime<(drag||journey||intro<1?14:31))return;
+ if(lastTime&&!drag&&now-lastTime<(journey||intro<1||impulse||restoring||settling?13:31))return;
  const elapsedMs=lastTime?Math.min(600,now-lastTime):0,dt=Math.min(86,elapsedMs);lastTime=now;
  relax(dt);
  settleStyle(dt);
@@ -1429,7 +1622,7 @@ function step(now){
  }
  // File motion has its own clock even while the global camera is
  // stationary in a cluster. Freeze it during targeting and point drags.
- if(play&&!drag&&!hover&&results.hidden){
+ if(play&&!drag&&!hover&&!panelMode&&results.hidden){
    flow+=dt*.001*tuning.motion;dirty=true
  }
  if(intro<1){
@@ -1457,7 +1650,8 @@ session.updateLinks=(final=true)=>{if(!session.alive())return;if(final){clearTim
 session.dispose(()=>cancelAnimationFrame(frame));
 const ro=new ResizeObserver(()=>{if(abs(map.clientWidth-W)>.6||abs(map.clientHeight-H)>.6)resize()});ro.observe(map);session.dispose(()=>ro.disconnect());
 const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;dirty=true});io.observe(root);session.dispose(()=>io.disconnect());
+session.home=()=>{closeSearch();hidePanel();resetView()};
 session.locate=file=>{const n=byPath.get(file?.path);if(n)chooseNote(n)};
-resize();controls();chromeAt(intro);paint();
+refreshRecent();resize();controls();chromeAt(intro);paint();watchDaily();
 frame=requestAnimationFrame(step);
 }

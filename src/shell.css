@@ -53,7 +53,7 @@ body.lyra-on .lyra-head time{font:15px/1.2 var(--font-monospace);color:#d3eaff;p
 /* Keep the native ribbon in its layout slot. Minimal can attach a floating
    ribbon, a frame cap and a hover margin to the left dock. Normalize all
    three without changing Obsidian's saved order or hidden actions. */
-body.lyra-on .app-container .horizontal-main-container .lyra-rail:is(.workspace-ribbon.mod-left,nav){
+body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{
  --ribbon-width:var(--lyra-rail-width);--ribbon-background:transparent;--ribbon-background-collapsed:transparent;
  --background-primary:#0a1c36;--background-secondary:#0b203e;--hider-ribbon-display:flex;
  --icon-color:#aec5e4;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#e1faff;--background-modifier-hover:#62bcff16;
@@ -70,21 +70,23 @@ body.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .workspace-ri
 body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::before,
 body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::after{content:none;display:none}
 body.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left :is(.side-dock-actions,.side-dock-settings){
- display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:4px;padding:0;margin:0;
+ display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:2px;padding:0;margin:0;
  width:100%;height:auto;overflow:visible;opacity:1;position:static;transition:none;background:transparent
 }
 body.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left .workspace-ribbon-collapse-btn{
  position:relative;inset:auto;height:32px;min-height:32px;padding:0;margin:0;
  background:transparent;border:0;opacity:1;-webkit-app-region:no-drag
 }
-body.lyra-on .app-container .horizontal-main-container .lyra-rail :is(.side-dock-ribbon-action,button[data-lyra]){
- --icon-size:18px;flex:none;width:35px;height:35px;margin:0;padding:0;border-radius:8px;
+body.lyra-on .app-container .horizontal-main-container .lyra-rail .side-dock-ribbon-action{
+ --icon-size:18px;flex:none;width:35px;height:clamp(26px,calc((100vh - 150px) / var(--lyra-action-count,1) - 2px),35px);
+ min-height:26px;margin:0;padding:0;border-radius:8px;
  align-items:center;justify-content:center;-webkit-app-region:no-drag
 }
 body.lyra-on .horizontal-main-container .lyra-rail [data-lyra][aria-pressed=true]{
  color:var(--lyra-accent);box-shadow:inset 0 0 0 1px #80deff36,0 0 14px #34cced11;background-color:#289edf10
 }
-body.lyra-on.lyra-focus .app-container .horizontal-main-container .lyra-rail:is(.workspace-ribbon.mod-left,nav){display:none!important}
+body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail[hidden],
+body.lyra-on.lyra-focus .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{display:none!important}
 body.lyra-on .lyra-context{flex:0 0 clamp(250px,27vw,375px);align-self:stretch;position:relative}
 body.lyra-on.lyra-overlay .lyra-context{position:absolute;right:var(--lyra-gap);top:var(--lyra-gap);bottom:10px;width:min(330px,100% - 90px);z-index:var(--layer-sidedock,10);border-radius:15px;background:#0c1931}
 body.lyra-on .workspace {

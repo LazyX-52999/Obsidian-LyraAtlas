@@ -29,20 +29,11 @@ class LyraDesk {
    b.addEventListener('mousedown',e=>{if(e.button===0)e.preventDefault()},{signal:this.signal});
    b.addEventListener('click',()=>this.action(key),{signal:this.signal});return b
  }
+ // A trusted vault may restore its ribbon after the workbench mounts.
+ // Register the actions with Obsidian even while the ribbon is detached.
+ // Never create a second column, move native nodes or duplicate callbacks.
  installTools(){
-   const {plugin,main}=this;
-   const rail=main.querySelector('.workspace-ribbon.mod-left');
-   if(!rail||!plugin.addRibbonIcon){
-     // A minimal host without a desktop ribbon still needs access to its tools.
-     this.rail=this.add(main,'nav','lyra-rail',this.sky.nextSibling);
-     this.rail.setAttribute('aria-label','Lyra 工作台工具');
-     for(const item of lyraTools)this.button(this.rail,...item);
-     return;
-   }
-   this.rail=rail;
-   rail.classList.add('lyra-rail');
-   // addRibbonIcon registers cleanup with the plugin. Reuse its buttons
-   // when users toggle styling so that hidden items and native order survive.
+   const {plugin}=this;
    let tools=lyraRibbonItems.get(plugin);
    if(!tools)lyraRibbonItems.set(plugin,tools=new Map());
    this.tools=tools;
@@ -59,6 +50,34 @@ class LyraDesk {
      }
      this.buttons[key]=[element];
    }
+   this.railObserver=new this.win.MutationObserver(()=>this.bindRail());
+   this.bindRail();
+ }
+ bindRail(){
+   if(this.signal.aborted)return;
+   const {main,railObserver:observer}=this;
+   const workspace=main.querySelector('.workspace');
+   const owner=this.buttons.files[0].closest('.workspace-ribbon');
+   const rail=owner&&main.contains(owner)?owner:main.querySelector('.workspace-ribbon.mod-left');
+   if(rail!==this.rail){
+     this.releaseRail();
+     this.rail=rail;
+   }
+   // Only observe container changes and ribbon items, never the editor tree.
+   observer.disconnect();
+   for(const el of [main,workspace,rail])if(el)observer.observe(el,{childList:true});
+   if(!rail)return;
+   rail.classList.add('lyra-rail');
+   for(const group of rail.querySelectorAll('.side-dock-actions,.side-dock-settings')){
+     observer.observe(group,{childList:true});
+   }
+   const count=rail.querySelectorAll('.side-dock-ribbon-action:not([hidden])').length;
+   rail.style.setProperty('--lyra-action-count',String(Math.max(1,count)));
+ }
+ releaseRail(){
+   this.rail?.classList.remove('lyra-rail');
+   this.rail?.style.removeProperty('--lyra-action-count');
+   this.rail=null;
  }
  mount(startHome=false){
    const {doc,win,ws,signal,body}=this;
@@ -99,6 +118,7 @@ class LyraDesk {
    this.lastFile=ws.getActiveFile();this.recent=ws.getMostRecentLeaf?.(ws.rootSplit);
    this.collapsed=[ws.leftSplit?.collapsed,ws.rightSplit?.collapsed];
    on('layout-change',()=>{
+     if(!this.rail?.isConnected||!this.rail.classList.contains('lyra-rail'))this.bindRail();
      const c=[ws.leftSplit?.collapsed,ws.rightSplit?.collapsed];
      if(this.collapsed[0]!==c[0])this.left=c[0]?'':(this.left||'native');
      if(this.collapsed[1]!==c[1])this.right=!c[1];
@@ -292,7 +312,8 @@ class LyraDesk {
    for(const ref of this.events)this.ws.offref(ref);
    try{this.context?.destroy()}catch(e){console.warn('[Lyra]',e)}
    this.menu?.hide();
-   this.rail?.classList.remove('lyra-rail');
+   this.railObserver?.disconnect();
+   this.releaseRail();
    if(this.tools)for(const button of this.tools.values()){
      button.removeAttribute('aria-pressed');
      if(!button.hidden){button.setAttribute('data-lyra-off','');button.hidden=true}

@@ -2,6 +2,16 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.2.1 · Lyra Atlas
+
+- Fixed the second, dark toolbar that could appear when Obsidian restored its ribbon after the workspace opened. Lyra’s eight workspace actions now share one blue ribbon with Obsidian and other plugins.
+- The ribbon adapts to the number of buttons. Scroll vertically on shorter windows. Drag to reorder or right-click to choose visible commands.
+
+### 中文
+
+- 修复启动后蓝色工具栏和黑色原生栏并排出现的问题。左侧只保留一列蓝色工具栏，Lyra 的八个工作台入口与原生、第三方插件按钮共用这一列。
+- 按钮间距随可用高度和数量调整，窗口较矮时可上下滚动。保留原生拖动排序和右键显隐设置。
+
 ## 2.2.0 · Lyra Atlas
 
 - Click a top-level folder to explore its notes. Use the Lyra logo to return to the graph. The workspace shares Obsidian’s ribbon and stops the main graph when you leave it.

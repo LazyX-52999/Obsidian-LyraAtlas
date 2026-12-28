@@ -6,7 +6,7 @@ Find a note on a 3D map, open it in Obsidian’s native editor, and keep its lin
 
 ![Lyra’s graph with a note search field, linked clusters and a daily summary](./images/graph.png)
 
-*Screenshots show an earlier layout with sample notes. Version 2.2 uses your folder names and places Lyra tools on the native ribbon.*
+*Screenshots use sample notes. In 2.2.1, the blue ribbon holds both Lyra tools and native commands, even when Obsidian restores it late. Scroll for more buttons on short windows.*
 
 ## Quick start
 
@@ -58,7 +58,7 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 ![Lyra 工作台中的原生编辑器、局部图谱和活动面板](./images/workspace.png)
 
-*截图展示旧版工作台和示例数据。2.2 起，工具入口已并入原生功能区。*
+*截图使用示例数据。2.2.1 修复了原生功能区延迟加载时出现的双栏。左侧蓝色工具栏包含 Lyra、Obsidian 和其他插件的入口，窗口较矮时可上下滚动。*
 
 - **切换标签组**　工作台一次展示一个编辑标签组。点击左侧的 **…** 切换到其他组中的标签。可用原生功能区的拖动和右键菜单管理图标。关闭“工作台美化”即可恢复原来的分栏显示。点击 Lyra 标志返回主图谱。
 - **查看相邻笔记**　局部图谱展示当前文件和最多 36 个直接关联的文件。悬停可查看文件名，底部显示仓库内路径，便于区分同名文件。双击节点或点击底部信息栏打开文件。

@@ -15,6 +15,6 @@ if(/\beditor\.replaceRange|\bvault\.(?:modify|rename|trash|delete|process)\b|\.a
 if(/\bNEXUS\b|\bLYRA\b|模拟|示例库/.test(code))throw Error('Stale preview or name');
 
 fs.writeFileSync(path.join(out,'main.js'),code+'\n');
-const meta={id:'lazyx-nexus',name:'Lyra Atlas',version:'2.2.0',minAppVersion:'1.8.7',description:'Explore notes in an interactive 3D graph, open daily notes from a calendar, and track a year of activity in a focused desktop workspace.',author:'LazyX',isDesktopOnly:true};
+const meta={id:'lazyx-nexus',name:'Lyra Atlas',version:'2.2.1',minAppVersion:'1.8.7',description:'Explore notes in an interactive 3D graph, open daily notes from a calendar, and track a year of activity in a focused desktop workspace.',author:'LazyX',isDesktopOnly:true};
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(meta,null,2)+'\n');
 console.log('Built',meta.name,meta.version,code.length);

@@ -2,6 +2,18 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.2.2 · Lyra Atlas
+
+- Pause background motion and local graph animation during editing, IME composition and scrolling. The workspace now moves two cached drawings instead of redrawing the sky every frame. A new setting keeps the backdrop still independently of the graphs.
+- Hide stale graph targets immediately when switching notes. Refresh links after the switch settles and coalesce metadata events in the main graph.
+- Reuse the calendar index for Tracker. Ordinary edits update the affected day in place and keep the current scroll position. Defer chart work for hidden tabs.
+
+### 中文
+
+- 打字、中文选词与滚动时暂停工作台星网和局部图谱。星网改为两层缓存画面，新增“工作台星网漂移”开关。
+- 切换笔记时立刻隐藏上一篇的节点，稍后更新当前笔记的关联。主图谱合并连续的链接索引事件。
+- Tracker 复用日历索引，日常保存只更新受影响的日期，保持滚动位置。暂缓处理隐藏标签页中的柱状图。
+
 ## 2.2.1 · Lyra Atlas
 
 - Fixed the second, dark toolbar that could appear when Obsidian restored its ribbon after the workspace opened. Lyra’s eight workspace actions now share one blue ribbon with Obsidian and other plugins.

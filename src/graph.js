@@ -3,6 +3,25 @@ const {Plugin,Notice,setIcon,PluginSettingTab,Setting,Modal,normalizePath,moment
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayInShanghai=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
 
+// Link resolution can fire once per file plus a final event, including
+// on ordinary edits. Watch only while the graph is mounted, and coalesce
+// a burst into one bounded refresh of the latest link map.
+function lyraWatchGraphLinks(cache,session){
+ let timer=null;
+ const refresh=()=>{
+   if(timer!==null||!session.alive())return;
+   timer=setTimeout(()=>{
+     timer=null;
+     if(session.alive())session.updateLinks()
+   },320)
+ };
+ for(const event of ['resolve','resolved']){
+   const ref=cache.on(event,refresh);
+   session.dispose(()=>cache.offref(ref))
+ }
+ session.dispose(()=>{if(timer!==null)clearTimeout(timer)})
+}
+
 class NexusHome extends Plugin {
  onload(){
    this.dead=false;
@@ -12,8 +31,6 @@ class NexusHome extends Plugin {
    this.addCommand({id:'toggle',name:'显示或关闭知识图谱首页',callback:()=>this.toggle()});
    this.addCommand({id:'refresh',name:'刷新图谱与学习记录',callback:()=>this.show(false)});
    this.addCommand({id:'replay',name:'重播首页开场',callback:()=>this.show(true)});
-   this.registerEvent(this.app.metadataCache.on('resolved',()=>this.session?.updateLinks?.()));
-   this.registerEvent(this.app.metadataCache.on('resolve',()=>this.session?.updateLinks?.(false)));
    this.app.workspace.onLayoutReady(()=>{if(!this.dead)this.ready()});
  }
  onunload(){this.dead=true;this.hide()}
@@ -21,9 +38,9 @@ class NexusHome extends Plugin {
  hide(){
    const old=this.session;
    if(!old)return;
-   this.session=null;this.desk?.scene(false);
+   this.session=null;
    for(const fn of old.cleanups.reverse()){try{fn()}catch(err){console.warn('[Lyra] Cleanup failed',err)}}
-   old.host.remove();this.trackerNote?.queue();
+   old.host.remove();this.desk?.scene(false);this.trackerNote?.queue();
    if(old.previous?.isConnected&&old.previous.focus)old.previous.focus({preventScroll:true});
  }
  async show(animate,target){
@@ -56,7 +73,9 @@ class NexusHome extends Plugin {
      const today=dayInShanghai();
      const stats=await nexusStats(app,today,{days:18,pathsOnly:true});
      if(!s.alive())return;
-     mountNexus(this,s,root,stats,animate,today);if(target)s.locate(target);
+     mountNexus(this,s,root,stats,animate,today);
+     lyraWatchGraphLinks(app.metadataCache,s);
+     if(target)s.locate(target);
    }catch(e){
       if(!s.alive())return;
       this.hide();console.error('[Lyra] Home initialization failed',e);
@@ -94,7 +113,7 @@ class NexusHome extends Plugin {
 
 // Read the daily notes that drive Calendar/Tracker.md, without evaluating
 // its DataviewJS or storing a second copy of the data.
-async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOnly=false}={}) {
+async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOnly=false,dayIndex}={}) {
   const vault = app.vault;
   const folder = lyraDaily(app).folder;
   const keys = ['java', 'algorithm', 'words', 'workout'];
@@ -164,8 +183,13 @@ async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOn
     return data;
   }
   // Prefer the canonical path and support year/month subfolders too.
-  const files = dates.map(day => find(folder + day + '.md'));
-  if (files.some(f => !f) && typeof vault.getMarkdownFiles === 'function') {
+  // The side panel already indexed nested dates for its calendar.
+  const files = dates.map(day => {
+    if (!dayIndex) return find(folder + day + '.md');
+    const path = dayIndex.get(day);
+    return path ? find(path) : null;
+  });
+  if (!dayIndex && files.some(f => !f) && typeof vault.getMarkdownFiles === 'function') {
     const byDate = new Map(dates.map((day,i) => [day,i]));
     for (const file of vault.getMarkdownFiles()) {
       if (!file.path.startsWith(folder)) continue;
@@ -317,9 +341,9 @@ for(const [i,g] of groups.entries()){
    n.detail={x:cos(a)*radius,y:sin(a)*radius,z:n.dz}
  }
 }
-let anchorsDirty=true;
+let anchorsDirty=true,indexedLinks=false;
 function reindex(){
- anchorsDirty=true;
+ anchorsDirty=true;indexedLinks=false;
  links.length=0;
  byPath.clear();
  for(const n of byId.values()){n.adj.length=0;byPath.set(n.path,n)}
@@ -614,11 +638,13 @@ function flight(u,t){
  const dy=H*(.039*close-.137*swoop+.077*sin(.47*t))+(padBottom-padTop)*.5*close;
  return frameOrbit({yaw,pitch,roll,k,dx,dy,close},ramp(.8,.955,u)*ramp(.09,1.55,t))
 }
-function project(x,y,z){
+function project(x,y,z,out={}){
  const {ca,sa,cp,sp,cr,sr}=pose;
  let dx=x-cam.x,dy=y-cam.y,dz=z-cam.z,X=ca*dx+sa*dz,Z=ca*dz-sa*dx,Y=dy*cp-Z*sp;
  Z=Z*cp+dy*sp;const d=3.75/Math.max(.4,3.75-Z),sz=cam.scale*shot.k*d;
- return {x:base.x+cam.panX+shot.dx+(X*cr-Y*sr)*base.sx*sz,y:base.y+cam.panY+shot.dy+(Y*cr+X*sr)*base.sy*sz,z:Z,sz}
+ out.x=base.x+cam.panX+shot.dx+(X*cr-Y*sr)*base.sx*sz;
+ out.y=base.y+cam.panY+shot.dy+(Y*cr+X*sr)*base.sy*sz;
+ out.z=Z;out.sz=sz;return out
 }
 const vec=()=>({x:0,y:0,z:0}),axes=['x','y','z'];
 const bodies=[...groups,...notes,...files];
@@ -645,11 +671,7 @@ function layout(){
  const a=cam.yaw+shot.yaw,b=cam.pitch+shot.pitch,r=cam.roll+shot.roll;
  pose={ca:cos(a),sa:sin(a),cp:cos(b),sp:sin(b),cr:cos(r),sr:sin(r)};
  const packet=(o,x,y,z)=>{
-   if(o.type==='group'){
-     o.rest={x,y,z};
-     const a=o.shift,b=o.bend;
-     o.pos={x:x+a.x+b.x,y:y+a.y+b.y,z:z+a.z+b.z}
-   }else if(o.file){
+   if(o.file&&o.type!=='group'){
      // Independent three-dimensional sway. Keep projection stable while
      // dragging, hovering or flying to the precise location of a note.
      const u=flow*(.52+.21*cos(o.phase*4.7)),v=o.phase;
@@ -657,17 +679,21 @@ function layout(){
      x+=size*(sin(u*1.17+v)+.48*cos(u*.53+v*4));
      y+=size*(1.52*cos(u*.94+v*3)+.55*sin(u*1.25-v));
      z+=size*1.18*sin(u*.83+v*5.2);
-     o.rest={x,y,z};
+   }
+   // Positions are consumed in this frame. Reuse each node's own vectors
+   // rather than allocating two temporary objects per mesh point per frame.
+   const p=o.pos??=vec();
+   if(o.type==='group'||o.file){
      const a=o.shift,b=o.bend;
-     o.pos={x:x+a.x+b.x,y:y+a.y+b.y,z:z+a.z+b.z}
-   }else o.pos={x,y,z};
-   const p=o.pos,q=o.p=project(p.x,p.y,p.z);
+     p.x=x+a.x+b.x;p.y=y+a.y+b.y;p.z=z+a.z+b.z
+   }else {p.x=x;p.y=y;p.z=z}
+   const q=o.p=project(p.x,p.y,p.z,o.p);
    q.reveal=intro>=1?1:ramp(o.born,o.born+.174,intro);
    return q
  };
  const t=phase;
  centre=packet(coreObj,.029*sin(t*.39)+.011*sin(t*.82+1),.041*sin(t*.54+.34),.105+.046*sin(.32*t));
- points=[];
+ points.length=0;
  const detail=view.detail,level=ease(.03,.97,detail),other=1-ease(.13,.97,detail);
  for(const g of groups){
    const wave=phase*.31+g.i*2.17;
@@ -701,7 +727,7 @@ function layout(){
  }
 }
 function writeLabels(){
- textHits=[];
+ textHits.length=0;
  const {zone:sector,note:selected,detail,focus}=view;
  const boxes=[],isNear=detail>.72,edge=mobile?5:55;
  for(const g of anchors){
@@ -734,12 +760,19 @@ function writeLabels(){
  const zoomed=!sector&&detail<.01&&cam.scale>1.38;
  if(!labelsOn||!zoomed&&(!sector||!isNear&&focus<.08))return;
  const available=n=>n.p&&n.p.reveal>.35&&onStage(n.p,0);
- const list=selected?[selected,...selected.adj.filter(n=>activePoints.has(n)&&available(n)).slice(0,8)]:
-   points.filter(n=>available(n)&&(zoomed?!n.el:n.g===sector));
+ let list=points;
+ if(selected){
+   list=[selected];
+   for(const n of selected.adj){
+     if(activePoints.has(n)&&available(n))list.push(n);
+     if(list.length===9)break
+   }
+ }
  ctx.font='12px "Segoe UI","Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
  const limit=Math.max(18,Math.min(120,Math.round(W*H/6500)));
  for(const n of list){
    if(boxes.length>=limit)break;
+   if(!selected&&(!available(n)||(zoomed?n.el:n.g!==sector)))continue;
    const strength=zoomed?ease(1.38,2.3,cam.scale):selected?selected===n?ease(.15,.65,focus):ease(.72,1,focus):ease(.76,1,detail);
    if(strength<.01)continue;
    const text=n.name,pt=n.p;
@@ -778,6 +811,8 @@ function linkPath(a,b,opacity,lit,color='#7392d2',trimA=0,trimB=0){
  ctx.strokeStyle=lit?'#b7d4ff':color;ctx.lineWidth=lit?1.03:.57;
  ctx.globalAlpha=clamp(opacity,0,1);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(x,y,b.x,b.y);ctx.stroke();ctx.globalAlpha=1
 }
+const rails=[$('.rail.left'),$('.rail.right')];
+let rideX,rideY,tide;
 function environment(fade){
  const full=H+padTop+padBottom;
  const roll=.278*(shot.roll+cam.roll)+skyAngle,xShift=(shot.dx+cam.panX)/W,yShift=(shot.dy+cam.panY)/H;
@@ -806,10 +841,15 @@ function environment(fade){
       point(x,y,.51+l*.54,shade('#bfd5ff',.73*lum/blur))
    }else point(x,y,.25+.42*l,shade('#97b5e1',lum*(.32+.34*l)))
  }
- const style=shell.style;
- style.setProperty('--ride-x',(3.8*sin(yaw)).toFixed(1)+'px');
- style.setProperty('--ride-y',(7.5*sin(pitch+roll)).toFixed(1)+'px');
- style.setProperty('--tide',(50+48*sin(.52*phase)).toFixed(1)+'%')
+ // Keep inherited animation variables on their consumers, out of the
+ // search results, notes, node labels and other unrelated descendants.
+ const x=(3.8*sin(yaw)).toFixed(1),y=(7.5*sin(pitch+roll)).toFixed(1);
+ const light=(50+48*sin(.52*phase)).toFixed(1);
+ if(x!==rideX){rideX=x;for(const el of rails)el.style.setProperty('--ride-x',x+'px')}
+ if(y!==rideY){rideY=y;for(const el of rails)el.style.setProperty('--ride-y',y+'px')}
+ if(light!==tide){
+   tide=light;header.style.setProperty('--tide',light+'%');footer.style.setProperty('--tide',light+'%')
+ }
 }
 // A short glint moves along the existing links, without adding new targets.
 function illuminate(strand,base){
@@ -928,7 +968,7 @@ function drawTrace(){
     ellipse(q.x,q.y,radius,radius,0,shade('#a8eeff',land*.74),1.06)
  }
 }
-const activePoints=new Set();
+const activePoints=new Set(),visibleLinks=[];
 function paint(){
  if(!bg||!W)return;
  layout();
@@ -941,14 +981,19 @@ function paint(){
   const dense=adjacent?.size>26&&view.spread>.03;
   const denseWeight=dense?view.spread*emphasis:0;
   const neighbours=dense?new Set(local.adj.slice(0,6)):null;
-  const active=activePoints;
-  active.clear();
-  for(const n of points)active.add(n);
+  // Camera movement changes projected positions but rarely membership.
+  // Refilter on transitions, attachment toggles and metadata changes only.
+  if(!indexedLinks||points.length!==activePoints.size||points.some(n=>!activePoints.has(n))){
+    activePoints.clear();
+    for(const n of points)activePoints.add(n);
+    visibleLinks.length=0;
+    for(const link of links)if(activePoints.has(link.a)&&activePoints.has(link.b))visibleLinks.push(link);
+    indexedLinks=true
+  }
  environment(fade*mix(1,.51,detail));
  fabric(exposure*mix(1-.53*zoom,.19,detail)*mix(1,.34,weight),focus);
 
- for(const {a,b} of links){
-   if(!active.has(a)||!active.has(b))continue;
+ for(const {a,b} of visibleLinks){
    const lit=local===a||local===b,same=a.g===b.g;
    const start=same?mix(.23,.46,zoom):.083;
    const near=sector!==a.g?mix(start,.04,detail):start;
@@ -1420,8 +1465,11 @@ function hit(p){
  let item=null,limit=Infinity;
  for(const n of points){
   if(n.p.reveal<.3)continue;
-  const d=dist(p,n.p),radius=touch+Math.min(3,n.p.sz);
-  if(d>radius)continue;
+  const radius=touch+Math.min(3,n.p.sz),dx=p.x-n.p.x;
+  if(abs(dx)>radius)continue;
+  const dy=p.y-n.p.y,d2=dx*dx+dy*dy;
+  if(d2>radius*radius)continue;
+  const d=sqrt(d2);
   const score=d-.2*n.p.z+(n===selected?-.45:0)-(n.type==='group'&&d<7?4:0);
   if(score<limit){item=n;limit=score}
  }
@@ -1429,14 +1477,18 @@ function hit(p){
  const label=textHits.find(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h);
  return label?.n||item
 }
+let tipWidth=0;
 function inspect(p){
  if(intro<1||journey)return;
  const n=hit(p);if(!n){if(hover)clearTip();return}
 
- hover=n;pauseUntil=performance.now()+800;dirty=true;
- canvas.style.cursor='grab';bubble.hidden=false;
- bubble.textContent=n.name;
- bubble.style.left=clamp(p.x+12,6,W-bubble.offsetWidth-8)+'px';bubble.style.top=clamp(p.y-37,4,H-40)+'px'
+ if(hover!==n){
+   hover=n;dirty=true;canvas.style.cursor='grab';
+   bubble.hidden=false;bubble.textContent=n.name;
+   tipWidth=bubble.offsetWidth
+ }
+ pauseUntil=performance.now()+800;
+ bubble.style.left=clamp(p.x+12,6,W-tipWidth-8)+'px';bubble.style.top=clamp(p.y-37,4,H-40)+'px'
 }
 function tap(n,p){
  const now=performance.now();
@@ -1609,9 +1661,9 @@ canvas.addEventListener('wheel',e=>{if(drag?.target){e.preventDefault();e.stopIm
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=local(e);zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?16:1),-140,140)*.0019),p.x,p.y)},{passive:false});
 let lastTime=0,frame=0;
 function step(now){
- if(!root.isConnected||!session.alive())return;
+ frame=0;
+ if(!root.isConnected||!session.alive()||!visible||document.hidden)return;
  frame=requestAnimationFrame(step);
- if(!visible||document.hidden){lastTime=now;return}
  if(lastTime&&!drag&&now-lastTime<(journey||intro<1||impulse||restoring||settling?13:31))return;
  const elapsedMs=lastTime?Math.min(600,now-lastTime):0,dt=Math.min(86,elapsedMs);lastTime=now;
  relax(dt);
@@ -1644,12 +1696,21 @@ function step(now){
  }
  if(dirty){paint();dirty=false}
 }
-document.addEventListener("visibilitychange",()=>lastTime=0,{signal:listeners.signal});
-let indexRefresh=0;session.dispose(()=>clearTimeout(indexRefresh));
-session.updateLinks=(final=true)=>{if(!session.alive())return;if(final){clearTimeout(indexRefresh);indexRefresh=0;reindex();dirty=true}else if(!indexRefresh)indexRefresh=setTimeout(()=>session.updateLinks(true),650)};
-session.dispose(()=>cancelAnimationFrame(frame));
+function syncVisibility(){
+ if(frame)cancelAnimationFrame(frame);
+ frame=0;lastTime=0;
+ if(visible&&!document.hidden&&session.alive()){frame=requestAnimationFrame(step)}
+}
+document.addEventListener("visibilitychange",syncVisibility,{signal:listeners.signal});
+session.updateLinks=()=>{if(session.alive()){reindex();dirty=true}};
+session.dispose(()=>{
+ cancelAnimationFrame(frame);
+ canvas.width=canvas.height=0;
+ if(bg)bg.width=bg.height=0;
+ sprites.clear()
+});
 const ro=new ResizeObserver(()=>{if(abs(map.clientWidth-W)>.6||abs(map.clientHeight-H)>.6)resize()});ro.observe(map);session.dispose(()=>ro.disconnect());
-const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;dirty=true});io.observe(root);session.dispose(()=>io.disconnect());
+const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;dirty=true;syncVisibility()});io.observe(root);session.dispose(()=>io.disconnect());
 session.home=()=>{closeSearch();hidePanel();resetView()};
 session.locate=file=>{const n=byPath.get(file?.path);if(n)chooseNote(n)};
 refreshRecent();resize();controls();chromeAt(intro);paint();watchDaily();

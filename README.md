@@ -18,6 +18,8 @@ Search for **Lyra Atlas** by **LazyX** under **Settings → Community plugins �
 
 The graph and workspace work without additional community plugins. In **Settings → Lyra Atlas**, turn off **工作台美化** for your usual workspace or **启动时显示知识图谱** to skip the graph on startup.
 
+The workspace pauses the sky and the local graph while you type, compose text with an IME, or scroll. After a short pause, motion resumes. Turn off **工作台星网漂移** to keep a static workspace backdrop while retaining the interactive graphs. **输入时减弱星网** controls brightness separately.
+
 ### Daily notes and privacy
 
 Lyra reads filenames, paths, links, previews, daily notes and the selected template locally. It sends no telemetry or vault data over the network. Changing settings saves plugin preferences. Two actions can write note content.
@@ -62,7 +64,7 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 - **切换标签组**　工作台一次展示一个编辑标签组。点击左侧的 **…** 切换到其他组中的标签。可用原生功能区的拖动和右键菜单管理图标。关闭“工作台美化”即可恢复原来的分栏显示。点击 Lyra 标志返回主图谱。
 - **查看相邻笔记**　局部图谱展示当前文件和最多 36 个直接关联的文件。悬停可查看文件名，底部显示仓库内路径，便于区分同名文件。双击节点或点击底部信息栏打开文件。
-- **专心输入**　点击“专注”收起辅助面板。可在“设置 → Lyra Atlas”调整字号、强调色、面板透明度、背景亮度及动效，也可以开启“输入时减弱星网”。
+- **专心输入**　点击“专注”收起辅助面板。可在“设置 → Lyra Atlas”调整字号、强调色、面板透明度、背景亮度及动效，也可以开启“输入时减弱星网”。输入、选词和滚动时，工作台星网与局部图谱会暂停，停下后自动恢复。单独关闭“工作台星网漂移”可以保留静态背景，两个图谱仍可交互。
 - **可选入口**　内置月历和热力图可独立使用。跳转到 Calendar 或 Copilot 需要对应插件已启用并有可用窗格。存在 `Calendar/Tracker.md` 时，Tracker 标题栏会提供打开原笔记的入口。
 
 ### 可选的启动动画

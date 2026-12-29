@@ -46,7 +46,7 @@ function sandbox() {
   vm.runInContext(read('main.js'), context);
   return {daily, put, created, opened, messages, vault,
     open: date => context.lyraOpenDay(plugin, date, f => opened.push(f.path)),
-    readYear: (year,cache) => context.nexusStats(plugin.app,'2024-02-29',{year,cache})};
+    readYear: (year,cache,dayIndex) => context.nexusStats(plugin.app,'2024-02-29',{year,cache,dayIndex})};
 }
 
 test('Existing diaries and nested entries are opened without writes', async () => {
@@ -106,4 +106,14 @@ test('Cached activity changes on file edits and never crosses year boundaries',a
   f.text='[java:: 0]';
   f.stat.mtime++;
   assert.equal((await t.readYear(2023,cache)).series[0][0],0);
+});
+
+test('The calendar index includes nested diaries and avoids a second vault enumeration',async () => {
+  const t=sandbox(), cache=new Map();
+  const note=t.put('Journal/2024/02/2024-02-29.md','[java:: 1] [javaTime:: 1.10]');
+  t.vault.getMarkdownFiles=()=>assert.fail('date index should be reused');
+  const stats=await t.readYear(2024,cache,new Map([[note.basename,note.path]]));
+  assert.equal(stats.minutes,70);
+  assert.equal(stats.dailyPath,note.path);
+  assert.equal(stats.series[0][59],1);
 });

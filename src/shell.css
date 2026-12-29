@@ -14,7 +14,8 @@ body.lyra-on .horizontal-main-container{
  position:relative;isolation:isolate;min-height:0;min-width:0;box-sizing:border-box;align-items:stretch;
  padding:var(--lyra-gap) var(--lyra-gap) 8px;gap:var(--lyra-gap);background:transparent;
 }
-body.lyra-on .lyra-sky{position:absolute;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%;opacity:var(--lyra-opacity);transition:opacity .9s ease}
+body.lyra-on .lyra-sky{position:absolute;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%;opacity:var(--lyra-opacity);overflow:hidden;contain:strict;transition:opacity .9s ease}
+body.lyra-on .lyra-sky canvas{position:absolute;top:-4%;left:-4%;width:108%;height:108%;pointer-events:none}
 body.lyra-on.lyra-writing .lyra-sky{opacity:calc(var(--lyra-opacity) * .14);transition-duration:.56s}
 body.lyra-on.lyra-graph .lyra-sky{opacity:0}
 body.lyra-on .lyra-head {
@@ -131,11 +132,13 @@ body.lyra-on .workspace-leaf-content:is([data-type=calendar],[data-type=copilot-
 body.lyra-on .status-bar{position:relative;flex:none;align-self:stretch;display:flex;min-height:24px;max-height:34px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;color:#9db8da;background:#09162dc9;border:0;border-top:1px solid #7cabdf25;border-radius:0}
 body.lyra-on .workspace .mod-root .lyra-shelf{display:none!important}
 body.lyra-on .workspace .mod-root:is(.workspace-split),body.lyra-on .workspace .mod-root .workspace-split{min-height:0;min-width:0}
-body.lyra-on .workspace .workspace-split:has(>.lyra-shelf)>:is(.workspace-split,.workspace-tabs):not(.lyra-shelf){flex:1 1 0!important}
-body.lyra-on .workspace .workspace-split:has(>.lyra-shelf)>:is(.workspace-split,.workspace-tabs)>.workspace-leaf-resize-handle{display:none}
+body.lyra-on .workspace .workspace-split.lyra-single>:is(.workspace-split,.workspace-tabs):not(.lyra-shelf){flex:1 1 0!important}
+body.lyra-on .workspace .workspace-split.lyra-single>:is(.workspace-split,.workspace-tabs)>.workspace-leaf-resize-handle{display:none}
 body.lyra-on:not(.lyra-left) .workspace .mod-left-split,
 body.lyra-on:not(.lyra-right) .workspace .mod-right-split{
- position:absolute!important;left:-200vw!important;right:auto!important;top:0!important;pointer-events:none;opacity:0
+ position:absolute!important;left:-200vw!important;right:auto!important;top:0!important;pointer-events:none;opacity:0;
+ /* Skip layout and paint outside the viewport. Search and keyboard focus can still reveal the panel. */
+ content-visibility:auto
 }
 body.lyra-on.lyra-left .workspace .mod-left-split{
  position:absolute;z-index:var(--layer-sidedock,10);left:0;top:0;height:100%;

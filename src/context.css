@@ -1,4 +1,4 @@
-.lyra-context{min-height:0;min-width:0;container-type:size}
+.lyra-context{min-height:0;min-width:0;container-type:size;contain:layout style paint}
 .lyra-context[hidden],.lyra-context [hidden]{display:none!important}
 .lyra-context .lyc-grid{
  height:100%;min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);
@@ -22,7 +22,7 @@
  background:var(--lyra-panel);box-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 12px 26px #02071526
 }
 .lyra-context .lyc-card::before{content:"";position:absolute;top:0;height:1px;width:62%;left:8%;background:linear-gradient(90deg,transparent,#7aeaff8a,transparent);pointer-events:none}
-.lyra-context .lyc-grid .lyc-local{background:radial-gradient(ellipse at 52% 60%,#1a41785e,#06122b91 80%),var(--lyra-panel)}
+.lyra-context .lyc-grid .lyc-local{contain:layout paint;background:radial-gradient(ellipse at 52% 60%,#1a41785e,#06122b91 80%),var(--lyra-panel)}
 .lyra-context .lyc-head,.lyra-context .lyc-tabs,.lyra-context .lyc-jump{display:flex;align-items:center;gap:8px;padding:0 12px 0 15px;flex:none;height:42px;font-weight:500}
 .lyra-context .lyc-head>.lyc-icon{color:#88deff}
 .lyra-context .lyc-head small{margin-left:auto;font:10px var(--font-monospace);letter-spacing:.09em;color:#90afd6}
@@ -36,12 +36,12 @@
 }
 .lyra-context .lyc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
 .lyra-context .lyc-land,.lyra-context .lyc-wires{position:absolute;inset:0;width:100%;height:100%}
-.lyra-context .lyc-land{isolation:isolate;user-select:none}
+.lyra-context .lyc-land{isolation:isolate;container-type:size;user-select:none}
 .lyra-context .lyc-wires{pointer-events:none}
 .lyra-context .lyc-wires path{fill:none;stroke:#87baff6b;stroke-width:.9px}
 .lyra-context .lyc-wires path.lyc-active-edge{stroke:#91e3ffbf;stroke-width:1.2px}
 .lyra-context .lyc-land .lyc-node{
- position:absolute;transform:translate(-50%,-50%);width:21px;height:21px;border-radius:50%;
+ position:absolute;top:0;left:0;width:21px;height:21px;border-radius:50%;
  cursor:grab;touch-action:none;transition:none;
  background:radial-gradient(circle,#93c4ff2b,transparent 72%)
 }
@@ -107,7 +107,7 @@
 .lyra-context .lyc-jump{height:36px;gap:4px;padding:0;font-size:12px}
 .lyra-context .lyc-jump button[data-lyc=now]{width:auto;margin-right:auto;color:var(--lyra-text)}
 .lyra-context .lyc-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:1fr;flex:1;min-height:0;align-items:center;justify-items:center;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;color:#b8d7fc}
-.lyra-context .lyc-portal:has(.lyc-preview:not([hidden])) .lyc-state{visibility:hidden}
+.lyra-context .lyc-portal.lyc-inspecting .lyc-state{visibility:hidden}
 .lyra-context .lyc-hint{position:absolute;pointer-events:none;max-width:calc(100% - 12px);font-size:12px;font-weight:500;z-index:5;color:#dbf6ff;background:#091935;border:1px solid #4682a5;border-radius:7px;box-shadow:0 4px 12px #030e2170;padding:6px 9px;line-height:1.4;font-variant-numeric:tabular-nums}
 .lyra-context .lyc-days button>span{pointer-events:none}
 .lyra-context .lyc-days>span{font-size:10px;color:#809abe}

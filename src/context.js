@@ -9,7 +9,9 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  let category=0, mode='track', today=dayInShanghai(), month=today.slice(0,7), stats=null;
  let year=Number(today.slice(0,4)), positionedYear=null;
  const dayCache=plugin.dayCache;
- let dirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
+ let busy=false, switching=false, graphDirty=true, activePathName='', blurred=false;
+ const editedDays=new Set();
+ let dirty=true, indexDirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
  const days=new Map(), fmt=ms=>new Date(ms).toISOString().slice(0,10);
  const utc=iso=>Date.parse(iso+'T00:00:00Z');
  const icon=name=>'<span class="lyc-icon" data-lyc-icon="'+name+'" aria-hidden="true"></span>';
@@ -32,17 +34,17 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
   '<div class="lyc-cal" hidden><div class="lyc-jump"><button type="button" data-lyc="now" aria-label="回到本月"></button>'+action('prev','上个月','chevron-left')+action('next','下个月','chevron-right')+'</div><div class="lyc-days"></div></div></section>'+
   '<button type="button" class="lyc-card lyc-launch" data-lyc="copilot"><span>'+icon('sparkles')+'Copilot'+icon('arrow-up-right')+'</span><small></small></button></div>';
  for(const n of el.querySelectorAll('[data-lyc-icon]')) setIcon(n,n.dataset.lycIcon);
- const land=$('.lyc-land'), preview=$('.lyc-preview'), caption=$('.lyc-caption');
+ const portal=$('.lyc-portal'), land=$('.lyc-land'), preview=$('.lyc-preview'), caption=$('.lyc-caption');
  const scroll=$('.lyc-scroll'), squares=$('.lyc-heat');
  const live=()=>!disposed&&!signal?.aborted;
- const visible=()=>live()&&!el.hidden&&el.isConnected&&el.clientWidth>0;
+ const visible=()=>live()&&!doc.hidden&&!el.hidden&&el.isConnected;
  function listen(emitter,event,handler) {
    if(!emitter?.on || !emitter?.offref)return;
    const ref=emitter.on(event,handler);
    cleanup.push(()=>emitter.offref(ref));
  }
  function closePreview() {
-   selected=null;caption.hidden=preview.hidden=true;clearTimeout(previewTimeout);
+   selected=null;portal.classList.remove('lyc-inspecting');caption.hidden=preview.hidden=true;clearTimeout(previewTimeout);
    $('.lyc-node.is-selected')?.classList.remove('is-selected');
    highlight(null);
  }
@@ -55,12 +57,12 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const name=file.extension==='md'?file.basename:file.name;
    preview.querySelector('strong').textContent=name;
    preview.querySelector('span').textContent=file.path;
-   preview.hidden=false;
+   preview.hidden=false;portal.classList.add('lyc-inspecting');
    // Keep the filename next to the stationary hovered dot, inside the card.
    caption.textContent=name;caption.hidden=false;
-   const w=caption.offsetWidth,above=parseFloat(button.style.top)>50;
-   caption.style.left='clamp(4px, calc('+button.style.left+' - '+w/2+'px), calc(100% - '+(w+4)+'px))';
-   caption.style.top=button.style.top;
+   const w=caption.offsetWidth,above=hot.y>50;
+   caption.style.left='clamp(4px, calc('+hot.x+'% - '+w/2+'px), calc(100% - '+(w+4)+'px))';
+   caption.style.top=hot.y+'%';
    caption.style.transform=above?'translateY(calc(-100% - 12px))':'translateY(12px)';
  }
  // Positions and velocities use the same normalized coordinates as the SVG.
@@ -73,16 +75,18 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  function paint(){
    if(!bodies.length)return;
    for(const p of bodies){
-     p.button.style.left=p.x.toFixed(3)+'%';p.button.style.top=p.y.toFixed(3)+'%';
+     // Transform relative to the graph container without moving layout boxes.
+     p.xy=p.x.toFixed(2)+' '+p.y.toFixed(2);
+     p.button.style.transform='translate('+p.x.toFixed(3)+'cqw,'+p.y.toFixed(3)+'cqh) translate(-50%,-50%)';
    }
    let dim='',lit='';
    for(const [a,b] of edges){
-     const d='M'+a.x.toFixed(2)+' '+a.y.toFixed(2)+'L'+b.x.toFixed(2)+' '+b.y.toFixed(2);
+     const d='M'+a.xy+'L'+b.xy;
      if(a===hot||b===hot)lit+=d;else dim+=d;
    }
    wirePath.setAttribute('d',dim);activePath.setAttribute('d',lit);
  }
- function highlight(p){hot=p;paint()}
+ function highlight(p){if(hot!==p){hot=p;paint()}}
  function step(dt){
    const drift=moves();
    if(drift)phase+=dt*(Number(settings.speed)||.6)/60;
@@ -112,19 +116,48 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      p.x=bound(p.x+p.vx*dt);p.y=bound(p.y+p.vy*dt,7);
    }
  }
+ // A high-refresh monitor can tick hundreds of times a second. Wake just
+ // before the next decorative frame, and let a drag preempt that wait.
+ let wake=0;
+ function animate(){
+   return visible()&&!switching&&!blurred&&bodies.length&&(grab?.moved||(!busy&&(moves()||settling>0)));
+ }
+ function stop(){
+   if(raf)win.cancelAnimationFrame(raf);
+   if(wake)clearTimeout(wake);
+   wake=raf=last=0;
+ }
  function run(){
-   if(!raf&&live()&&!doc.hidden&&!el.hidden&&bodies.length&&(moves()||grab?.moved||settling>0))
-     raf=win.requestAnimationFrame(tick);
+   if(raf||!animate())return;
+   if(wake){
+     if(!grab?.moved)return;
+     clearTimeout(wake);wake=0;
+   }
+   raf=win.requestAnimationFrame(tick);
  }
  function tick(now){
    raf=0;
-   if(!visible()||doc.hidden||!bodies.length){last=0;return}
+   if(!animate()){last=0;return}
    const elapsed=last?Math.min(now-last,66):16;
-   if(last&&elapsed<(grab?11:31)){run();return}
+   if(last&&elapsed<(grab?10:settling?30:45)){run();return}
    last=now;settling=Math.max(0,settling-elapsed);
    const steps=Math.ceil(elapsed/16.67);
    for(let i=0;i<steps;i++)step(elapsed*.06/steps);
-   paint();run();
+   paint();
+   if(grab||!animate())run();
+   else wake=setTimeout(()=>{wake=0;run()},settling?20:38);
+ }
+ function setBusy(value){
+   if(!live()||busy===value)return;
+   busy=value;
+   if(busy){
+     if(!grab?.moved)stop();
+     clearTimeout(dataTimeout);clearTimeout(graphTimeout);graphTimeout=0;
+   }else if(visible()){
+     run();
+     if(graphDirty)queueGraph();
+     if(dirty)queueLoad();
+   }
  }
  function endDrag(e){
    if(!grab||(e?.pointerId!=null&&grab.id!==e.pointerId))return;
@@ -161,7 +194,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(!b||e.button!==0||grab)return;
    blockClick=null;
    const p=bodies[Number(b.dataset.node)];
-   grab={p,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:p.x,y:p.y,moved:false};
+   grab={p,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:p.x,y:p.y,rect:land.getBoundingClientRect(),moved:false};
    b.setPointerCapture(e.pointerId);
  });
  watch(land,'pointermove',e=>{
@@ -171,17 +204,26 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      if(Math.hypot(dx,dy)<(e.pointerType==='touch'?7:3))return;
      grab.moved=true;closePreview();highlight(p);p.button.classList.add('is-dragging');
    }
-   const rect=land.getBoundingClientRect();
+   const rect=grab.rect;
    p.x=bound(grab.x+dx*100/Math.max(1,rect.width));
    p.y=bound(grab.y+dy*100/Math.max(1,rect.height),7);
-   paint();run();
+   run();
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])watch(land,type,endDrag);
- watch(win,'blur',()=>{endDrag();closePreview()});
- watch(doc,'visibilitychange',()=>{if(doc.hidden){endDrag();closePreview()}else run()});
+ watch(win,'blur',()=>{blurred=true;endDrag();closePreview();stop()});
+ watch(win,'focus',()=>{blurred=false;run()});
+ watch(doc,'visibilitychange',()=>{if(doc.hidden){endDrag();closePreview();stop()}else refresh()});
  watch(reduced,'change',run);
  function renderGraph() {
-   if(!visible())return;
+   if(!visible()||busy)return;
+   if(!graphDirty){run();return}
+   if(switching){
+     switching=false;
+     land.hidden=false;
+     const state=$('.lyc-state');
+     state.hidden=!state.textContent;
+   }
+   graphDirty=false;
    const path=active?.path, links=cache.resolvedLinks||{}, files=new Map();
    if(path&&get(path)) {
      for(const to of Object.keys(links[path]||{}))if(to!==path)files.set(to,get(to));
@@ -203,7 +245,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(graphKey===key&&next.every((f,i)=>nodes[i]===f)){run();return}
    endDrag();graphKey=key;nodes=next;closePreview();blockClick=null;
    const main=nodes[0];
-   $('.lyc-launch small').textContent=main?'在 Copilot 中讨论「'+(main.basename||main.name)+'」':'打开 Copilot 对话';
+   if(!main)header(null);
    const state=$('.lyc-state');
    state.textContent=!main?'打开笔记查看关联':!all.length?'暂无已解析关联':all.length>36?'已显示 36 / '+all.length+' 个关联':'';
    state.hidden=!state.textContent;
@@ -286,10 +328,33 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  // Position only once per year. Category changes and file updates preserve
  // the visible weeks, even if the calendar or another view briefly takes over.
  function positionYear(){
-   if(!stats||mode!=='track'||!scroll.clientWidth||year===positionedYear)return;
+   if(!stats||mode!=='track'||year===positionedYear||!scroll.clientWidth)return;
    const cell=squares.querySelector('.lyc-now');
    scroll.scrollLeft=cell?cell.offsetLeft+cell.offsetWidth-scroll.clientWidth*.8:0;
    positionedYear=year;
+ }
+ function cellValues(i,tone){
+   const day=stats.dates[i],yes=!!stats.series[category][i],duration=stats.durations[category]?.[i];
+   const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
+   const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
+   return {yes,detail:labels[category]+' · '+detail,fill:yes?'color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':''};
+ }
+ // Preserve scroll, keyboard focus and all unaffected cells on diary saves.
+ function patchDay(day,result){
+   const i=stats.dates.indexOf(day);
+   if(i<0)return;
+   const tone=lyraHeat(settings)[category],previous=cellValues(i,tone);
+   for(const name of ['series','durations','seconds']){
+     stats[name].forEach((values,k)=>{values[i]=result[name][k][0]});
+   }
+   stats.weights[i]=result.weights[0];
+   const {yes,detail,fill}=cellValues(i,tone);
+   if(previous.detail===detail&&previous.fill===fill)return;
+   const cell=squares.children[i];
+   if(!cell){heat();return}
+   cell.querySelector('.lyc-sr').textContent=day+' · '+detail;
+   cell.style.setProperty('--lyc-fill',fill);
+   if(previous.yes!==yes) $('.lyc-key b').textContent=String(stats.series[category].filter(Boolean).length);
  }
  function heat(){
    dismissHint();
@@ -306,12 +371,9 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    for(const [i,day] of stats.dates.entries()){
      const slot=i+offset, col=Math.floor(slot/7)+1, row=(slot%7)+1;
      if(day.endsWith('-01'))monthLine+='<span style="grid-row:1;grid-column:'+col+' / span 3">'+Number(day.slice(5,7))+'月</span>';
-     const yes=!!stats.series[category][i],duration=stats.durations[category]?.[i];
+     const {yes,detail,fill}=cellValues(i,tone);
      if(yes)count++;
-     const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
-     const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
-     const fill=yes?'--lyc-fill:color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':'';
-     grid+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',labels[category]+' · '+detail,'grid-column:'+col+';grid-row:'+row+';'+fill,true);
+     grid+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',detail,'grid-column:'+col+';grid-row:'+row+';'+(fill?'--lyc-fill:'+fill:''),true);
    }
    scroll.style.setProperty('--lyc-weeks',String(cols));
    months.innerHTML=monthLine;squares.innerHTML=grid;
@@ -355,35 +417,70 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    expand.hidden=isTrack&&!get(trackerPath);
  }
  async function load(){
-   if(!visible()||reading||!dirty)return;
-   reading=true;dirty=false;const version=invalidated,requested=year;
+   if(!dirty||reading||busy||!visible())return;
+   reading=true;dirty=false;
+   const version=invalidated,requested=year;
+   const alive=()=>live()&&version===invalidated&&!busy&&visible();
    try {
-     readIndex();calendar();updateTabs();
-     const result=await nexusStats(app,today,{year,cache:dayCache,alive:()=>live()&&version===invalidated&&visible()});
-     if(!live()||invalidated!==version)return;
-     if(!result){dirty=true;return}
-     stats=result;heat();
+     const full=indexDirty||!stats||editedDays.size>5;
+     if(indexDirty){readIndex();calendar();updateTabs()}
+     if(full){
+       const result=await nexusStats(app,today,{year,cache:dayCache,alive,dayIndex:days});
+       if(!alive()||!result){dirty=true;return}
+       stats=result;indexDirty=false;heat();
+     }else{
+       for(const day of editedDays){
+         if(!stats.dates.includes(day))continue;
+         const result=await nexusStats(app,day,{days:1,cache:dayCache,alive,dayIndex:days});
+         if(!alive()||!result){dirty=true;return}
+         patchDay(day,result);
+       }
+     }
+     editedDays.clear();
    }catch{
-     if(live()&&invalidated===version)$('.lyc-key').textContent='无法读取日记记录';
+     if(live()&&invalidated===version){
+       indexDirty=true;$('.lyc-key').textContent='无法读取日记记录';
+     }
    }finally{
      reading=false;
-     if(live()&&dirty){
+     if(dirty&&!busy&&visible()){
        if(requested!==year)load();else queueLoad();
      }
    }
  }
  function queueLoad(){
-   clearTimeout(dataTimeout);dataTimeout=setTimeout(load,550);
+   clearTimeout(dataTimeout);
+   if(!busy&&visible())dataTimeout=setTimeout(load,550);
  }
- function invalidate(file,oldPath){
+ function invalidate(file,oldPath,modified=false){
    const relevant=path=>typeof path==='string'&&(path.startsWith(folder)||path===trackerPath);
    if(!relevant(file?.path)&&!relevant(oldPath))return;
+   const day=file?.path?.match(/(?:^|\/)(\d{4}-\d{2}-\d{2})\.md$/i)?.[1];
+   if(modified&&!day)return;
    dayCache.delete(file?.path);dayCache.delete(oldPath);
+   if(!modified)indexDirty=true;
+   else if(days.get(day)===file.path)editedDays.add(day);
+   else indexDirty=true;
    dirty=true;invalidated++;queueLoad();
+ }
+ function header(file){
+   $('.lyc-launch small').textContent=file?'在 Copilot 中讨论「'+(file.basename||file.name)+'」':'打开 Copilot 对话';
  }
  function refresh(file){
    if(!live())return;
-   if(file!==undefined)active=file;
+   if(file!==undefined){
+     if(active!==file||activePathName!==file?.path){
+       graphDirty=true;header(file);
+       if(graphKey){
+         // Release the old hover/drag target before Obsidian paints the
+         // next note. Rapid tab changes only need the last graph.
+         switching=true;endDrag();stop();closePreview();
+         land.hidden=true;$('.lyc-state').hidden=true;
+         queueGraph();
+       }
+     }
+     active=file;activePathName=file?.path;
+   }
    if(!visible())return;
    const now=dayInShanghai();
    if(now!==today){
@@ -391,9 +488,11 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      if(year===Number(today.slice(0,4))&&year!==Number(now.slice(0,4))){
        year=Number(now.slice(0,4));stats=null;positionedYear=null;heat();
      }
-     today=now;dirty=true;invalidated++;
+     today=now;dirty=indexDirty=true;invalidated++;
    }
-   renderGraph();positionYear();load();
+   if(!switching)renderGraph();
+   else if(!busy&&!graphTimeout)queueGraph();
+   positionYear();if(dirty)load();
  }
  function select(name){
    if(!live())return;
@@ -435,13 +534,19 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    }
  },{signal:events.signal});
  el.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview()},{signal:events.signal});
- function queueGraph(){clearTimeout(graphTimeout);graphTimeout=setTimeout(renderGraph,280)}
- for(const event of ['create','delete','modify','rename'])listen(vault,event,invalidate);
+ function queueGraph(){
+   graphDirty=true;
+   clearTimeout(graphTimeout);
+   graphTimeout=0;
+   if(!busy&&visible())graphTimeout=setTimeout(()=>{graphTimeout=0;renderGraph()},switching?125:280)
+ }
+ for(const event of ['create','delete','rename'])listen(vault,event,(file,old)=>invalidate(file,old));
+ listen(vault,'modify',file=>invalidate(file,null,true));
  listen(cache,'resolved',queueGraph);
  const dateTimer=setInterval(()=>{if(visible()&&today!==dayInShanghai())refresh()},60000);
  function destroy(){
    if(disposed)return;
-   disposed=true;events.abort();endDrag();win.cancelAnimationFrame(raf);clearInterval(dateTimer);
+   disposed=true;events.abort();endDrag();stop();clearInterval(dateTimer);
    clearTimeout(graphTimeout);clearTimeout(dataTimeout);clearTimeout(previewTimeout);
    for(const off of cleanup)off();
    signal?.removeEventListener('abort',destroy);
@@ -449,5 +554,5 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  }
  signal?.addEventListener('abort',destroy,{once:true});
  updateTabs();heat();refresh(workspace.getActiveFile?.()||null);
- return {refresh,select,destroy,repaint:heat};
+ return {refresh,select,destroy,repaint:heat,setBusy};
 }

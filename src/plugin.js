@@ -1,7 +1,7 @@
 // Only plugin preferences are persisted, and only after an explicit user change.
 const lyraColors={javaHeat:'#48c9ff',algoHeat:'#9d84ff',wordsHeat:'#5eebcf',workoutHeat:'#ee9ce7',javaBar:'#6cd2fe',algoBar:'#ad9bff',weightLine:'#4ecdc4',trendLine:'#ff6b6b'};
 const lyraHeat=o=>[o.javaHeat,o.algoHeat,o.wordsHeat,o.workoutHeat];
-const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:82,trans:39,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
+const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:82,trans:39,ambient:true,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
 function lyraPrefs(data){
  const o=LYRA_DEFAULTS();
  for(const k of Object.keys(o))if(typeof o[k]==='boolean'&&typeof data?.[k]==='boolean')o[k]=data[k];
@@ -29,7 +29,8 @@ function lyraPreferences(plugin,container){
  new Setting(container).setName('强调色').addColorPicker(c=>c.setValue(values.accent).onChange(v=>plugin.change('accent',v)));
  toggle('motion','动态效果','控制背景流动、星光和下次打开图谱时的动画。');
  slide('speed','星网速度',.3,2,.1,' ×');
- toggle('dim','输入时减弱星网','书写期间暂停背景，停笔后自动恢复。');
+ toggle('ambient','工作台星网漂移','关闭后保留静态星网，主图谱和局部图谱仍可交互。');
+ toggle('dim','输入时减弱星网','输入和滚动时始终暂停装饰动画。开启后，输入时同时降低背景亮度。');
  container.createEl('h3',{text:'活动追踪配色'});
  const colorNames=['Java 热力图','算法热力图','英语热力图','健身热力图','Java 时长柱状图','算法时长柱状图','体重折线','体重趋势线'];
  Object.keys(lyraColors).forEach((key,i)=>new Setting(container).setName(colorNames[i]).addColorPicker(c=>c.setValue(values[key]).onChange(v=>plugin.change(key,v))));
@@ -139,7 +140,7 @@ class Lyra extends NexusHome{
      if(this.desk){this.hide();this.desk.destroy();this.desk=null}
    }else{
      if(!this.desk){this.hide();this.mount()}
-     this.desk?.apply();this.desk?.context?.repaint?.()
+     this.desk?.apply();if(!key||lyraColors[key])this.desk?.context?.repaint?.()
    }
    if(!key||lyraColors[key])this.trackerNote?.refresh();
    const saved={...this.options};

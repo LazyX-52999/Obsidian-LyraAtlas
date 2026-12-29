@@ -5,7 +5,9 @@ function lyraTrackerNote(plugin){
  const {app}=plugin,{workspace,vault}=app,doc=workspace.containerEl.ownerDocument;
  const win=doc.defaultView, target='Calendar/Tracker.md';
  const mounted=new Map(),watchers=new Map(),positions=new WeakMap(),requests=new Map();
- let timer=0, disposed=false, Chart, renderer;
+ let timer=0,edits=0,disposed=false,Chart,renderer;
+ let busy=false,pending=false,refreshPending=false;
+ const asleep=()=>disposed||busy||!!plugin.session||doc.hidden;
  const currentYear=()=>Number(dayInShanghai().slice(0,4));
  const style=doc.createElement('style');
  style.textContent=$TRACKER_CSS$;
@@ -35,7 +37,7 @@ function lyraTrackerNote(plugin){
  }
  function load(year){
    if(!requests.has(year)){
-     const alive=()=>!disposed&&Array.from(mounted.values()).some(item=>item.state.year===year);
+     const alive=()=>!asleep()&&Array.from(mounted.values()).some(item=>item.state.year===year);
      const data=nexusStats(app,dayInShanghai(),{year,cache:plugin.dayCache,alive});
      requests.set(year,data);
      const done=()=>{if(requests.get(year)===data)requests.delete(year)};
@@ -50,7 +52,8 @@ function lyraTrackerNote(plugin){
    try{
      const data=await load(year);
      if(outdated())return;
-     if(!data){release(canvas);queue();return}
+     if(asleep()){refreshPending=true;return}
+     if(!data){refreshPending=true;queue();return}
      const body=element.querySelector('.lyra-year-body');
      body.innerHTML=lyraActivityChart(data,key,plugin.options,true);
      element.querySelector('[data-switch="0"]').textContent=year+' 年';
@@ -96,9 +99,12 @@ function lyraTrackerNote(plugin){
    draw(item)
  }
  function scan(){
-   if(disposed)return;
+   timer=0;
+   if(asleep())return;
+   pending=false;
    const active=new Set(workspace.getLeavesOfType('markdown').map(leaf=>leaf.view)
-     .filter(view=>view?.file?.path===target&&view.containerEl?.isConnected&&view.containerEl.ownerDocument===doc));
+     .filter(view=>view?.file?.path===target&&view.containerEl?.isConnected&&view.containerEl.ownerDocument===doc&&
+        !view.containerEl.closest('.lyra-shelf')&&view.containerEl.offsetWidth));
    for(const [view,observer] of watchers)if(!active.has(view)){observer.disconnect();watchers.delete(view)}
    for(const [c,item] of mounted)if(!c.isConnected||!active.has(item.view)||!item.view.containerEl.contains(c)||!item.parent.offsetWidth||
      (c.classList.contains('lyra-year-source')&&!item.element.isConnected))release(c);
@@ -110,23 +116,40 @@ function lyraTrackerNote(plugin){
        observer.observe(view.containerEl,{childList:true,subtree:true,attributeFilter:['style']});
        watchers.set(view,observer)
      }
-     if(!view.containerEl.offsetWidth||plugin.session)continue;
      for(const canvas of view.containerEl.querySelectorAll('.block-language-dataviewjs canvas')){
        if(mounted.has(canvas)||!canvas.parentElement?.offsetWidth)continue;
        try{const kind=chartType(canvas);if(kind)mount(canvas,view,kind)}catch{ /* Keep the original chart. */ }
      }
    }
+   if(refreshPending)refresh();
  }
- function queue(){if(disposed)return;win.clearTimeout(timer);timer=win.setTimeout(scan,120)}
- function refresh(){for(const item of mounted.values())draw(item)}
+ function queue(){
+   pending=true;
+   if(asleep()||timer)return;
+   timer=win.setTimeout(scan,120)
+ }
+ function refresh(){
+   win.clearTimeout(edits);
+   refreshPending=asleep();
+   if(!refreshPending)for(const item of mounted.values())draw(item)
+ }
+ function setBusy(value){
+   if(disposed||busy===value)return;
+   busy=value;
+   if(value){win.clearTimeout(timer);timer=0;win.clearTimeout(edits)}
+   else if(pending||refreshPending)queue()
+ }
+ doc.addEventListener('visibilitychange',queue);
  for(const name of ['layout-change','file-open','active-leaf-change'])plugin.registerEvent(workspace.on(name,queue));
- let edits=0;
+
  for(const event of ['create','modify','delete','rename'])plugin.registerEvent(vault.on(event,(f,old)=>{
    if(!mounted.size||![f?.path,old].some(p=>p&&/(^|\/)\d{4}-\d\d-\d\d\.md$/.test(p)))return;
-   requests.clear();win.clearTimeout(edits);edits=win.setTimeout(refresh,350)
+   requests.clear();refreshPending=true;win.clearTimeout(edits);
+   if(!asleep())edits=win.setTimeout(refresh,350)
  }));
  queue();
- return {queue,refresh,destroy(){
+ return {queue,refresh,setBusy,destroy(){
+   doc.removeEventListener('visibilitychange',queue);
    disposed=true;win.clearTimeout(timer);win.clearTimeout(edits);
    for(const observer of watchers.values())observer.disconnect();
    for(const canvas of mounted.keys())release(canvas);

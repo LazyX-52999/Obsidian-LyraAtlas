@@ -3,6 +3,25 @@ const {Plugin,Notice,setIcon,PluginSettingTab,Setting,Modal,normalizePath,moment
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayInShanghai=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
 
+// Link resolution can fire once per file plus a final event, including
+// on ordinary edits. Watch only while the graph is mounted, and coalesce
+// a burst into one bounded refresh of the latest link map.
+function lyraWatchGraphLinks(cache,session){
+ let timer=null;
+ const refresh=()=>{
+   if(timer!==null||!session.alive())return;
+   timer=setTimeout(()=>{
+     timer=null;
+     if(session.alive())session.updateLinks()
+   },320)
+ };
+ for(const event of ['resolve','resolved']){
+   const ref=cache.on(event,refresh);
+   session.dispose(()=>cache.offref(ref))
+ }
+ session.dispose(()=>{if(timer!==null)clearTimeout(timer)})
+}
+
 class NexusHome extends Plugin {
  onload(){
    this.dead=false;
@@ -12,8 +31,6 @@ class NexusHome extends Plugin {
    this.addCommand({id:'toggle',name:'显示或关闭知识图谱首页',callback:()=>this.toggle()});
    this.addCommand({id:'refresh',name:'刷新图谱与学习记录',callback:()=>this.show(false)});
    this.addCommand({id:'replay',name:'重播首页开场',callback:()=>this.show(true)});
-   this.registerEvent(this.app.metadataCache.on('resolved',()=>this.session?.updateLinks?.()));
-   this.registerEvent(this.app.metadataCache.on('resolve',()=>this.session?.updateLinks?.(false)));
    this.app.workspace.onLayoutReady(()=>{if(!this.dead)this.ready()});
  }
  onunload(){this.dead=true;this.hide()}
@@ -21,9 +38,9 @@ class NexusHome extends Plugin {
  hide(){
    const old=this.session;
    if(!old)return;
-   this.session=null;this.desk?.scene(false);
+   this.session=null;
    for(const fn of old.cleanups.reverse()){try{fn()}catch(err){console.warn('[Lyra] Cleanup failed',err)}}
-   old.host.remove();this.trackerNote?.queue();
+   old.host.remove();this.desk?.scene(false);this.trackerNote?.queue();
    if(old.previous?.isConnected&&old.previous.focus)old.previous.focus({preventScroll:true});
  }
  async show(animate,target){
@@ -56,7 +73,9 @@ class NexusHome extends Plugin {
      const today=dayInShanghai();
      const stats=await nexusStats(app,today,{days:18,pathsOnly:true});
      if(!s.alive())return;
-     mountNexus(this,s,root,stats,animate,today);if(target)s.locate(target);
+     mountNexus(this,s,root,stats,animate,today);
+     lyraWatchGraphLinks(app.metadataCache,s);
+     if(target)s.locate(target);
    }catch(e){
       if(!s.alive())return;
       this.hide();console.error('[Lyra] Home initialization failed',e);
@@ -94,7 +113,7 @@ class NexusHome extends Plugin {
 
 // Read the daily notes that drive Calendar/Tracker.md, without evaluating
 // its DataviewJS or storing a second copy of the data.
-async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOnly=false}={}) {
+async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOnly=false,dayIndex}={}) {
   const vault = app.vault;
   const folder = lyraDaily(app).folder;
   const keys = ['java', 'algorithm', 'words', 'workout'];
@@ -164,8 +183,13 @@ async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOn
     return data;
   }
   // Prefer the canonical path and support year/month subfolders too.
-  const files = dates.map(day => find(folder + day + '.md'));
-  if (files.some(f => !f) && typeof vault.getMarkdownFiles === 'function') {
+  // The side panel already indexed nested dates for its calendar.
+  const files = dates.map(day => {
+    if (!dayIndex) return find(folder + day + '.md');
+    const path = dayIndex.get(day);
+    return path ? find(path) : null;
+  });
+  if (!dayIndex && files.some(f => !f) && typeof vault.getMarkdownFiles === 'function') {
     const byDate = new Map(dates.map((day,i) => [day,i]));
     for (const file of vault.getMarkdownFiles()) {
       if (!file.path.startsWith(folder)) continue;
@@ -317,9 +341,9 @@ for(const [i,g] of groups.entries()){
    n.detail={x:cos(a)*radius,y:sin(a)*radius,z:n.dz}
  }
 }
-let anchorsDirty=true;
+let anchorsDirty=true,indexedLinks=false;
 function reindex(){
- anchorsDirty=true;
+ anchorsDirty=true;indexedLinks=false;
  links.length=0;
  byPath.clear();
  for(const n of byId.values()){n.adj.length=0;byPath.set(n.path,n)}
@@ -614,11 +638,13 @@ function flight(u,t){
  const dy=H*(.039*close-.137*swoop+.077*sin(.47*t))+(padBottom-padTop)*.5*close;
  return frameOrbit({yaw,pitch,roll,k,dx,dy,close},ramp(.8,.955,u)*ramp(.09,1.55,t))
 }
-function project(x,y,z){
+function project(x,y,z,out={}){
  const {ca,sa,cp,sp,cr,sr}=pose;
  let dx=x-cam.x,dy=y-cam.y,dz=z-cam.z,X=ca*dx+sa*dz,Z=ca*dz-sa*dx,Y=dy*cp-Z*sp;
  Z=Z*cp+dy*sp;const d=3.75/Math.max(.4,3.75-Z),sz=cam.scale*shot.k*d;
- return {x:base.x+cam.panX+shot.dx+(X*cr-Y*sr)*base.sx*sz,y:base.y+cam.panY+shot.dy+(Y*cr+X*sr)*base.sy*sz,z:Z,sz}
+ out.x=base.x+cam.panX+shot.dx+(X*cr-Y*sr)*base.sx*sz;
+ out.y=base.y+cam.panY+shot.dy+(Y*cr+X*sr)*base.sy*sz;
+ out.z=Z;out.sz=sz;return out
 }
 const vec=()=>({x:0,y:0,z:0}),axes=['x','y','z'];
 const bodies=[...groups,...notes,...files];
@@ -645,11 +671,7 @@ function layout(){
  const a=cam.yaw+shot.yaw,b=cam.pitch+shot.pitch,r=cam.roll+shot.roll;
  pose={ca:cos(a),sa:sin(a),cp:cos(b),sp:sin(b),cr:cos(r),sr:sin(r)};
  const packet=(o,x,y,z)=>{
-   if(o.type==='group'){
-     o.rest={x,y,z};
-     const a=o.shift,b=o.bend;
-     o.pos={x:x+a.x+b.x,y:y+a.y+b.y,z:z+a.z+b.z}
-   }else if(o.file){
+   if(o.file&&o.type!=='group'){
      // Independent three-dimensional sway. Keep projection stable while
      // dragging, hovering or flying to the precise location of a note.
      const u=flow*(.52+.21*cos(o.phase*4.7)),v=o.phase;
@@ -657,17 +679,21 @@ function layout(){
      x+=size*(sin(u*1.17+v)+.48*cos(u*.53+v*4));
      y+=size*(1.52*cos(u*.94+v*3)+.55*sin(u*1.25-v));
      z+=size*1.18*sin(u*.83+v*5.2);
-     o.rest={x,y,z};
+   }
+   // Positions are consumed in this frame. Reuse each node's own vectors
+   // rather than allocating two temporary objects per mesh point per frame.
+   const p=o.pos??=vec();
+   if(o.type==='group'||o.file){
      const a=o.shift,b=o.bend;
-     o.pos={x:x+a.x+b.x,y:y+a.y+b.y,z:z+a.z+b.z}
-   }else o.pos={x,y,z};
-   const p=o.pos,q=o.p=project(p.x,p.y,p.z);
+     p.x=x+a.x+b.x;p.y=y+a.y+b.y;p.z=z+a.z+b.z
+   }else {p.x=x;p.y=y;p.z=z}
+   const q=o.p=project(p.x,p.y,p.z,o.p);
    q.reveal=intro>=1?1:ramp(o.born,o.born+.174,intro);
    return q
  };
  const t=phase;
  centre=packet(coreObj,.029*sin(t*.39)+.011*sin(t*.82+1),.041*sin(t*.54+.34),.105+.046*sin(.32*t));
- points=[];
+ points.length=0;
  const detail=view.detail,level=ease(.03,.97,detail),other=1-ease(.13,.97,detail);
  for(const g of groups){
    const wave=phase*.31+g.i*2.17;
@@ -701,7 +727,7 @@ function layout(){
  }
 }
 function writeLabels(){
- textHits=[];
+ textHits.length=0;
  const {zone:sector,note:selected,detail,focus}=view;
  const boxes=[],isNear=detail>.72,edge=mobile?5:55;
  for(const g of anchors){
@@ -734,12 +760,19 @@ function writeLabels(){
  const zoomed=!sector&&detail<.01&&cam.scale>1.38;
  if(!labelsOn||!zoomed&&(!sector||!isNear&&focus<.08))return;
  const available=n=>n.p&&n.p.reveal>.35&&onStage(n.p,0);
- const list=selected?[selected,...selected.adj.filter(n=>activePoints.has(n)&&available(n)).slice(0,8)]:
-   points.filter(n=>available(n)&&(zoomed?!n.el:n.g===sector));
+ let list=points;
+ if(selected){
+   list=[selected];
+   for(const n of selected.adj){
+     if(activePoints.has(n)&&available(n))list.push(n);
+     if(list.length===9)break
+   }
+ }
  ctx.font='12px "Segoe UI","Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
  const limit=Math.max(18,Math.min(120,Math.round(W*H/6500)));
  for(const n of list){
    if(boxes.length>=limit)break;
+   if(!selected&&(!available(n)||(zoomed?n.el:n.g!==sector)))continue;
    const strength=zoomed?ease(1.38,2.3,cam.scale):selected?selected===n?ease(.15,.65,focus):ease(.72,1,focus):ease(.76,1,detail);
    if(strength<.01)continue;
    const text=n.name,pt=n.p;
@@ -778,6 +811,8 @@ function linkPath(a,b,opacity,lit,color='#7392d2',trimA=0,trimB=0){
  ctx.strokeStyle=lit?'#b7d4ff':color;ctx.lineWidth=lit?1.03:.57;
  ctx.globalAlpha=clamp(opacity,0,1);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(x,y,b.x,b.y);ctx.stroke();ctx.globalAlpha=1
 }
+const rails=[$('.rail.left'),$('.rail.right')];
+let rideX,rideY,tide;
 function environment(fade){
  const full=H+padTop+padBottom;
  const roll=.278*(shot.roll+cam.roll)+skyAngle,xShift=(shot.dx+cam.panX)/W,yShift=(shot.dy+cam.panY)/H;
@@ -806,10 +841,15 @@ function environment(fade){
       point(x,y,.51+l*.54,shade('#bfd5ff',.73*lum/blur))
    }else point(x,y,.25+.42*l,shade('#97b5e1',lum*(.32+.34*l)))
  }
- const style=shell.style;
- style.setProperty('--ride-x',(3.8*sin(yaw)).toFixed(1)+'px');
- style.setProperty('--ride-y',(7.5*sin(pitch+roll)).toFixed(1)+'px');
- style.setProperty('--tide',(50+48*sin(.52*phase)).toFixed(1)+'%')
+ // Keep inherited animation variables on their consumers, out of the
+ // search results, notes, node labels and other unrelated descendants.
+ const x=(3.8*sin(yaw)).toFixed(1),y=(7.5*sin(pitch+roll)).toFixed(1);
+ const light=(50+48*sin(.52*phase)).toFixed(1);
+ if(x!==rideX){rideX=x;for(const el of rails)el.style.setProperty('--ride-x',x+'px')}
+ if(y!==rideY){rideY=y;for(const el of rails)el.style.setProperty('--ride-y',y+'px')}
+ if(light!==tide){
+   tide=light;header.style.setProperty('--tide',light+'%');footer.style.setProperty('--tide',light+'%')
+ }
 }
 // A short glint moves along the existing links, without adding new targets.
 function illuminate(strand,base){
@@ -928,7 +968,7 @@ function drawTrace(){
     ellipse(q.x,q.y,radius,radius,0,shade('#a8eeff',land*.74),1.06)
  }
 }
-const activePoints=new Set();
+const activePoints=new Set(),visibleLinks=[];
 function paint(){
  if(!bg||!W)return;
  layout();
@@ -941,14 +981,19 @@ function paint(){
   const dense=adjacent?.size>26&&view.spread>.03;
   const denseWeight=dense?view.spread*emphasis:0;
   const neighbours=dense?new Set(local.adj.slice(0,6)):null;
-  const active=activePoints;
-  active.clear();
-  for(const n of points)active.add(n);
+  // Camera movement changes projected positions but rarely membership.
+  // Refilter on transitions, attachment toggles and metadata changes only.
+  if(!indexedLinks||points.length!==activePoints.size||points.some(n=>!activePoints.has(n))){
+    activePoints.clear();
+    for(const n of points)activePoints.add(n);
+    visibleLinks.length=0;
+    for(const link of links)if(activePoints.has(link.a)&&activePoints.has(link.b))visibleLinks.push(link);
+    indexedLinks=true
+  }
  environment(fade*mix(1,.51,detail));
  fabric(exposure*mix(1-.53*zoom,.19,detail)*mix(1,.34,weight),focus);
 
- for(const {a,b} of links){
-   if(!active.has(a)||!active.has(b))continue;
+ for(const {a,b} of visibleLinks){
    const lit=local===a||local===b,same=a.g===b.g;
    const start=same?mix(.23,.46,zoom):.083;
    const near=sector!==a.g?mix(start,.04,detail):start;
@@ -1420,8 +1465,11 @@ function hit(p){
  let item=null,limit=Infinity;
  for(const n of points){
   if(n.p.reveal<.3)continue;
-  const d=dist(p,n.p),radius=touch+Math.min(3,n.p.sz);
-  if(d>radius)continue;
+  const radius=touch+Math.min(3,n.p.sz),dx=p.x-n.p.x;
+  if(abs(dx)>radius)continue;
+  const dy=p.y-n.p.y,d2=dx*dx+dy*dy;
+  if(d2>radius*radius)continue;
+  const d=sqrt(d2);
   const score=d-.2*n.p.z+(n===selected?-.45:0)-(n.type==='group'&&d<7?4:0);
   if(score<limit){item=n;limit=score}
  }
@@ -1429,14 +1477,18 @@ function hit(p){
  const label=textHits.find(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h);
  return label?.n||item
 }
+let tipWidth=0;
 function inspect(p){
  if(intro<1||journey)return;
  const n=hit(p);if(!n){if(hover)clearTip();return}
 
- hover=n;pauseUntil=performance.now()+800;dirty=true;
- canvas.style.cursor='grab';bubble.hidden=false;
- bubble.textContent=n.name;
- bubble.style.left=clamp(p.x+12,6,W-bubble.offsetWidth-8)+'px';bubble.style.top=clamp(p.y-37,4,H-40)+'px'
+ if(hover!==n){
+   hover=n;dirty=true;canvas.style.cursor='grab';
+   bubble.hidden=false;bubble.textContent=n.name;
+   tipWidth=bubble.offsetWidth
+ }
+ pauseUntil=performance.now()+800;
+ bubble.style.left=clamp(p.x+12,6,W-tipWidth-8)+'px';bubble.style.top=clamp(p.y-37,4,H-40)+'px'
 }
 function tap(n,p){
  const now=performance.now();
@@ -1609,9 +1661,9 @@ canvas.addEventListener('wheel',e=>{if(drag?.target){e.preventDefault();e.stopIm
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=local(e);zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?16:1),-140,140)*.0019),p.x,p.y)},{passive:false});
 let lastTime=0,frame=0;
 function step(now){
- if(!root.isConnected||!session.alive())return;
+ frame=0;
+ if(!root.isConnected||!session.alive()||!visible||document.hidden)return;
  frame=requestAnimationFrame(step);
- if(!visible||document.hidden){lastTime=now;return}
  if(lastTime&&!drag&&now-lastTime<(journey||intro<1||impulse||restoring||settling?13:31))return;
  const elapsedMs=lastTime?Math.min(600,now-lastTime):0,dt=Math.min(86,elapsedMs);lastTime=now;
  relax(dt);
@@ -1644,12 +1696,21 @@ function step(now){
  }
  if(dirty){paint();dirty=false}
 }
-document.addEventListener("visibilitychange",()=>lastTime=0,{signal:listeners.signal});
-let indexRefresh=0;session.dispose(()=>clearTimeout(indexRefresh));
-session.updateLinks=(final=true)=>{if(!session.alive())return;if(final){clearTimeout(indexRefresh);indexRefresh=0;reindex();dirty=true}else if(!indexRefresh)indexRefresh=setTimeout(()=>session.updateLinks(true),650)};
-session.dispose(()=>cancelAnimationFrame(frame));
+function syncVisibility(){
+ if(frame)cancelAnimationFrame(frame);
+ frame=0;lastTime=0;
+ if(visible&&!document.hidden&&session.alive()){frame=requestAnimationFrame(step)}
+}
+document.addEventListener("visibilitychange",syncVisibility,{signal:listeners.signal});
+session.updateLinks=()=>{if(session.alive()){reindex();dirty=true}};
+session.dispose(()=>{
+ cancelAnimationFrame(frame);
+ canvas.width=canvas.height=0;
+ if(bg)bg.width=bg.height=0;
+ sprites.clear()
+});
 const ro=new ResizeObserver(()=>{if(abs(map.clientWidth-W)>.6||abs(map.clientHeight-H)>.6)resize()});ro.observe(map);session.dispose(()=>ro.disconnect());
-const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;dirty=true});io.observe(root);session.dispose(()=>io.disconnect());
+const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;dirty=true;syncVisibility()});io.observe(root);session.dispose(()=>io.disconnect());
 session.home=()=>{closeSearch();hidePanel();resetView()};
 session.locate=file=>{const n=byPath.get(file?.path);if(n)chooseNote(n)};
 refreshRecent();resize();controls();chromeAt(intro);paint();watchDaily();
@@ -1662,7 +1723,9 @@ function lyraTrackerNote(plugin){
  const {app}=plugin,{workspace,vault}=app,doc=workspace.containerEl.ownerDocument;
  const win=doc.defaultView, target='Calendar/Tracker.md';
  const mounted=new Map(),watchers=new Map(),positions=new WeakMap(),requests=new Map();
- let timer=0, disposed=false, Chart, renderer;
+ let timer=0,edits=0,disposed=false,Chart,renderer;
+ let busy=false,pending=false,refreshPending=false;
+ const asleep=()=>disposed||busy||!!plugin.session||doc.hidden;
  const currentYear=()=>Number(dayInShanghai().slice(0,4));
  const style=doc.createElement('style');
  style.textContent="/* Scope display changes to the two recognized chart containers. */\n.lyra-bar-container{max-width:100%;min-width:0;height:auto!important}\n.lyra-bar-container>canvas.lyra-year-source{display:none!important}\n.lyra-year-bars{width:100%;max-width:100%;min-width:0;box-sizing:border-box;user-select:none;padding:14px 0 12px;line-height:1.5;color:var(--text-normal)}\n.lyra-year-bars :is(.lyra-year-title,.split){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}\n.lyra-year-bars .lyra-year-title strong{color:var(--text-normal);font-size:16px}\n.lyra-year-bars .lyra-year-title>div{display:flex;align-items:center;gap:6px}\n.lyra-year-bars button[data-switch]{height:30px;min-width:30px;padding:0 8px;border:1px solid var(--background-modifier-border);background-color:var(--background-secondary);border-radius:7px;box-shadow:none;font-size:18px;color:var(--text-normal);cursor:pointer}\n.lyra-year-bars button[data-switch=\"0\"]{font-size:13px;min-width:74px;font-variant-numeric:tabular-nums}\n.lyra-year-bars button[data-switch]:hover{color:var(--text-accent);background:var(--background-modifier-hover)}\n.lyra-year-bars .section{padding:10px 0 3px;font-size:12px;color:var(--text-muted)}\n.lyra-year-bars .atlas-plot{display:flex;width:100%;min-width:0}\n.lyra-year-bars .atlas-plot svg{display:block;max-width:none;min-height:0;height:calc(140px * var(--scale));fill:var(--text-muted);font:10px system-ui;overflow:visible}\n.lyra-year-bars .atlas-plot .atlas-scale{width:calc(38px * var(--scale));flex:none}\n.lyra-year-bars .atlas-chart{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-color:var(--interactive-accent) var(--background-secondary);scrollbar-width:auto}\n.lyra-year-bars .atlas-chart [data-sample]:hover{fill:var(--background-modifier-hover)}\n.lyra-year-bars .atlas-chart::-webkit-scrollbar{height:10px}\n.lyra-year-bars .atlas-chart::-webkit-scrollbar-thumb{background:var(--interactive-accent);border-radius:5px}";
@@ -1692,7 +1755,7 @@ function lyraTrackerNote(plugin){
  }
  function load(year){
    if(!requests.has(year)){
-     const alive=()=>!disposed&&Array.from(mounted.values()).some(item=>item.state.year===year);
+     const alive=()=>!asleep()&&Array.from(mounted.values()).some(item=>item.state.year===year);
      const data=nexusStats(app,dayInShanghai(),{year,cache:plugin.dayCache,alive});
      requests.set(year,data);
      const done=()=>{if(requests.get(year)===data)requests.delete(year)};
@@ -1707,7 +1770,8 @@ function lyraTrackerNote(plugin){
    try{
      const data=await load(year);
      if(outdated())return;
-     if(!data){release(canvas);queue();return}
+     if(asleep()){refreshPending=true;return}
+     if(!data){refreshPending=true;queue();return}
      const body=element.querySelector('.lyra-year-body');
      body.innerHTML=lyraActivityChart(data,key,plugin.options,true);
      element.querySelector('[data-switch="0"]').textContent=year+' 年';
@@ -1753,9 +1817,12 @@ function lyraTrackerNote(plugin){
    draw(item)
  }
  function scan(){
-   if(disposed)return;
+   timer=0;
+   if(asleep())return;
+   pending=false;
    const active=new Set(workspace.getLeavesOfType('markdown').map(leaf=>leaf.view)
-     .filter(view=>view?.file?.path===target&&view.containerEl?.isConnected&&view.containerEl.ownerDocument===doc));
+     .filter(view=>view?.file?.path===target&&view.containerEl?.isConnected&&view.containerEl.ownerDocument===doc&&
+        !view.containerEl.closest('.lyra-shelf')&&view.containerEl.offsetWidth));
    for(const [view,observer] of watchers)if(!active.has(view)){observer.disconnect();watchers.delete(view)}
    for(const [c,item] of mounted)if(!c.isConnected||!active.has(item.view)||!item.view.containerEl.contains(c)||!item.parent.offsetWidth||
      (c.classList.contains('lyra-year-source')&&!item.element.isConnected))release(c);
@@ -1767,23 +1834,40 @@ function lyraTrackerNote(plugin){
        observer.observe(view.containerEl,{childList:true,subtree:true,attributeFilter:['style']});
        watchers.set(view,observer)
      }
-     if(!view.containerEl.offsetWidth||plugin.session)continue;
      for(const canvas of view.containerEl.querySelectorAll('.block-language-dataviewjs canvas')){
        if(mounted.has(canvas)||!canvas.parentElement?.offsetWidth)continue;
        try{const kind=chartType(canvas);if(kind)mount(canvas,view,kind)}catch{ /* Keep the original chart. */ }
      }
    }
+   if(refreshPending)refresh();
  }
- function queue(){if(disposed)return;win.clearTimeout(timer);timer=win.setTimeout(scan,120)}
- function refresh(){for(const item of mounted.values())draw(item)}
+ function queue(){
+   pending=true;
+   if(asleep()||timer)return;
+   timer=win.setTimeout(scan,120)
+ }
+ function refresh(){
+   win.clearTimeout(edits);
+   refreshPending=asleep();
+   if(!refreshPending)for(const item of mounted.values())draw(item)
+ }
+ function setBusy(value){
+   if(disposed||busy===value)return;
+   busy=value;
+   if(value){win.clearTimeout(timer);timer=0;win.clearTimeout(edits)}
+   else if(pending||refreshPending)queue()
+ }
+ doc.addEventListener('visibilitychange',queue);
  for(const name of ['layout-change','file-open','active-leaf-change'])plugin.registerEvent(workspace.on(name,queue));
- let edits=0;
+
  for(const event of ['create','modify','delete','rename'])plugin.registerEvent(vault.on(event,(f,old)=>{
    if(!mounted.size||![f?.path,old].some(p=>p&&/(^|\/)\d{4}-\d\d-\d\d\.md$/.test(p)))return;
-   requests.clear();win.clearTimeout(edits);edits=win.setTimeout(refresh,350)
+   requests.clear();refreshPending=true;win.clearTimeout(edits);
+   if(!asleep())edits=win.setTimeout(refresh,350)
  }));
  queue();
- return {queue,refresh,destroy(){
+ return {queue,refresh,setBusy,destroy(){
+   doc.removeEventListener('visibilitychange',queue);
    disposed=true;win.clearTimeout(timer);win.clearTimeout(edits);
    for(const observer of watchers.values())observer.disconnect();
    for(const canvas of mounted.keys())release(canvas);
@@ -1791,7 +1875,7 @@ function lyraTrackerNote(plugin){
  }}
 }
 const LYRA_MARK="<svg class=\"lyra-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"var(--lyra-accent,#71e7ff)\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"4\" r=\"2\"/><circle cx=\"4\" cy=\"12\" r=\"2\"/><circle cx=\"20\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"20\" r=\"2\"/><path d=\"M10.58 5.42 5.42 10.58M6 12H18M18.58 13.42 13.42 18.58\"/></g></svg><svg class=\"lyra-type\" viewBox=\"0 0 54 22\" aria-hidden=\"true\"><title>Lyra</title><path fill-rule=\"evenodd\" d=\"M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z\"/></svg>";
-const LYRA_CSS="/* All workspace paint is reversible. Keep the native titlebar buttons, editor,\n   tab drag zones, plugin containers, resizers and status bar in their own DOM. */\n@media screen {\nbody.lyra-on {\n --lyra-gap:clamp(10px,1.2vw,20px);--lyra-rail-width:48px;--lyra-line:#82b9fa45;--lyra-text:#e1ebff;--lyra-muted:#9aaecc;\n --lyra-panel:linear-gradient(125deg,#3873ab1a,transparent 43%,#7776ff09),rgba(8,19,43,var(--lyra-glass));\n --lyra-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 15px 38px #02071536;\n --titlebar-background:#09172b;--titlebar-background-focused:#0c1a31;\n --status-bar-background:#09152c;--status-bar-border-color:#5885b22e;--status-bar-text-color:#a8bedc;\n --status-bar-position:relative;--status-bar-radius:0;\n}\nbody.lyra-on .app-container{background:radial-gradient(ellipse at 68% 15%,#203765,transparent 60%),radial-gradient(ellipse at 85% 91%,#211f55,transparent 49%),radial-gradient(ellipse at 0% 75%,#064764,transparent 40%),#060f22}\nbody.lyra-on .horizontal-main-container{\n position:relative;isolation:isolate;min-height:0;min-width:0;box-sizing:border-box;align-items:stretch;\n padding:var(--lyra-gap) var(--lyra-gap) 8px;gap:var(--lyra-gap);background:transparent;\n}\nbody.lyra-on .lyra-sky{position:absolute;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%;opacity:var(--lyra-opacity);transition:opacity .9s ease}\nbody.lyra-on.lyra-writing .lyra-sky{opacity:calc(var(--lyra-opacity) * .14);transition-duration:.56s}\nbody.lyra-on.lyra-graph .lyra-sky{opacity:0}\nbody.lyra-on .lyra-head {\n flex:0 0 56px;display:flex;align-items:center;position:relative;user-select:none;gap:10px;\n background:linear-gradient(110deg,#09182bea,#0d1935de 55%,#09152cef);border-bottom:1px solid #80c9ff33;\n box-shadow:0 5px 22px #010c1b40;padding:0 18px;-webkit-app-region:none;color:var(--lyra-text);\n}\nbody.lyra-on.is-hidden-frameless:not(.is-fullscreen) .lyra-head{padding-right:calc(16px + var(--frame-right-space,140px));padding-left:calc(18px + var(--frame-left-space,0px))}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container{padding-inline:6px}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container:is(:before,:after){display:none}\nbody.lyra-on.is-hidden-frameless .titlebar{background:transparent!important;pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container{pointer-events:auto;background:transparent!important}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button{\n --icon-size:16px;-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:34px;flex:none;\n background:transparent;border:none;box-shadow:none;border-radius:8px;padding:0 9px;margin:0;cursor:pointer;\n color:#b3c9e7;font:500 13px/1.25 var(--font-interface);text-transform:none;letter-spacing:normal;white-space:nowrap\n}\nbody.lyra-on .lyra-glyph{display:inline-flex;align-items:center;justify-content:center}\nbody.lyra-on .lyra-head [data-lyra=brand]{gap:8px;padding:0 9px 0 0;margin-right:8px;color:#f2f7fc}\nbody.lyra-on .lyra-head [data-lyra=brand] svg{stroke:none;stroke-width:0;fill:currentColor;flex:none}\nbody.lyra-on .lyra-head .lyra-icon{width:28px;height:28px;overflow:visible}\nbody.lyra-on .lyra-head .lyra-type{height:24px;width:59px;transform:translateY(2px)}\nbody.lyra-on .lyra-head [data-lyra=desk]{height:100%;border-radius:0;padding:0 12px}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button:hover{background-color:#62bcff16;color:#e3f9ff}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#48b1f71c,transparent 90%)}\nbody.lyra-on .lyra-head [data-lyra=brand][aria-pressed=true]{background:none;color:#effaff}\nbody.lyra-on .lyra-head [data-lyra=desk][aria-pressed=true]:after{content:'';position:absolute;height:2px;bottom:0;left:10px;right:10px;background:var(--lyra-accent);box-shadow:0 0 10px #38bfee85}\nbody.lyra-on .lyra-head .lyra-space{flex:1;min-width:6px;align-self:stretch;-webkit-app-region:drag}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right,\nbody.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right .titlebar-button{pointer-events:auto!important;-webkit-app-region:no-drag!important}\nbody.lyra-on.is-hidden-frameless .titlebar-button svg{pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar{-webkit-app-region:no-drag!important;z-index:calc(var(--layer-popover,30) + 1)}\nbody.lyra-on .lyra-head [data-lyra=command]{width:clamp(178px,21vw,300px);justify-content:flex-start;background:#20335361;border:1px solid #7094c84d;color:#c4d8f4}\nbody.lyra-on .lyra-head kbd{margin-left:auto;border-radius:4px;padding:0 5px;background:#95c4ff0a;border:1px solid #789fce54;font:11px/19px var(--font-monospace)}\nbody.lyra-on .lyra-head time{font:15px/1.2 var(--font-monospace);color:#d3eaff;padding-left:16px;margin-right:4px;border-left:1px solid #31435e;letter-spacing:1px}\n/* Keep the native ribbon in its layout slot. Minimal can attach a floating\n   ribbon, a frame cap and a hover margin to the left dock. Normalize all\n   three without changing Obsidian's saved order or hidden actions. */\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{\n --ribbon-width:var(--lyra-rail-width);--ribbon-background:transparent;--ribbon-background-collapsed:transparent;\n --background-primary:#0a1c36;--background-secondary:#0b203e;--hider-ribbon-display:flex;\n --icon-color:#aec5e4;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#e1faff;--background-modifier-hover:#62bcff16;\n position:relative;inset:auto;z-index:auto;display:flex!important;flex:0 0 var(--lyra-rail-width);flex-direction:column;\n box-sizing:border-box;width:var(--lyra-rail-width);height:auto;max-height:100%;min-height:0;align-self:flex-start;\n align-items:center;justify-content:flex-start;gap:4px;padding:7px 0;margin:0;\n background:linear-gradient(165deg,#0e2344ed,#0d1e3aba);border:1px solid var(--lyra-line);border-radius:14px;\n overflow:auto;overscroll-behavior:contain;scrollbar-width:none;box-shadow:var(--lyra-shadow);\n opacity:1;visibility:visible;pointer-events:auto;transition:none;transform:none;filter:none;-webkit-app-region:no-drag\n}\nbody.lyra-on .app-container .horizontal-main-container .workspace>.workspace-ribbon.mod-left.lyra-rail{margin-inline-end:var(--lyra-gap)}\nbody.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .sidebar-toggle-button.mod-left{display:none}\nbody.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .workspace-ribbon-collapse-btn{position:static;flex:0 0 32px}\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::before,\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::after{content:none;display:none}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left :is(.side-dock-actions,.side-dock-settings){\n display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:2px;padding:0;margin:0;\n width:100%;height:auto;overflow:visible;opacity:1;position:static;transition:none;background:transparent\n}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left .workspace-ribbon-collapse-btn{\n position:relative;inset:auto;height:32px;min-height:32px;padding:0;margin:0;\n background:transparent;border:0;opacity:1;-webkit-app-region:no-drag\n}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail .side-dock-ribbon-action{\n --icon-size:18px;flex:none;width:35px;height:clamp(26px,calc((100vh - 150px) / var(--lyra-action-count,1) - 2px),35px);\n min-height:26px;margin:0;padding:0;border-radius:8px;\n align-items:center;justify-content:center;-webkit-app-region:no-drag\n}\nbody.lyra-on .horizontal-main-container .lyra-rail [data-lyra][aria-pressed=true]{\n color:var(--lyra-accent);box-shadow:inset 0 0 0 1px #80deff36,0 0 14px #34cced11;background-color:#289edf10\n}\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail[hidden],\nbody.lyra-on.lyra-focus .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{display:none!important}\nbody.lyra-on .lyra-context{flex:0 0 clamp(250px,27vw,375px);align-self:stretch;position:relative}\nbody.lyra-on.lyra-overlay .lyra-context{position:absolute;right:var(--lyra-gap);top:var(--lyra-gap);bottom:10px;width:min(330px,100% - 90px);z-index:var(--layer-sidedock,10);border-radius:15px;background:#0c1931}\nbody.lyra-on .workspace {\n position:relative;background:transparent!important;min-width:0;min-height:0;\n --bg1:#0b1c35;--bg2:#0a182f;--bg3:#142a47;--tx1:var(--lyra-text);--tx2:var(--lyra-muted);--tx3:#8aa6c9;\n --ui1:#81b9fc2b;--ui2:#84c8ff50;--ui3:#88dbff9c;--background-modifier-form-field:#08172d;\n --interactive-normal:#152b49;--interactive-hover:#1b3858;--text-on-accent:#ebfaff;\n --background-primary:#0a1830;--background-primary-alt:#0c1a32;--background-secondary:#0b1931;--background-secondary-alt:#0c1d39;\n --background-modifier-border:#80b6f42a;--background-modifier-border-hover:#96caff55;--divider-color:#83bbff35;\n --text-normal:var(--lyra-text);--text-muted:var(--lyra-muted);--text-faint:#819abe;--text-accent:var(--lyra-accent);\n --icon-color:#9db8dc;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#cff9ff;\n --tab-container-background:transparent;--tab-background-active:transparent;--tab-outline-color:transparent;\n --tab-text-color:#a2bbda;--tab-text-color-active:#e0f4ff;--tab-text-color-focused-active:#e0f4ff;--tab-text-color-focused-active-current:#e0f4ff;\n --tab-divider-color:#a9d6ff20;--tab-radius-active:0px;--tab-curve:0px;\n --nav-item-color:#b7cce5;--nav-item-color-active:#d7f8ff;--nav-item-background-active:#2976a84d;--nav-item-background-hover:#569bea22;\n --interactive-accent:#24678d;--interactive-accent-hover:#267ca7;--background-modifier-hover:#72beff16;\n}\nbody.lyra-on .workspace :is(.workspace-split,.workspace-tabs,.workspace-tab-container,.workspace-leaf,.workspace-leaf-content){background:transparent}\nbody.lyra-on .workspace .mod-root.workspace-split {\n min-width:0;overflow:hidden;border:1px solid var(--lyra-line);border-top-color:#abdbff59;border-radius:15px;\n background:linear-gradient(110deg,rgba(8,19,42,.92),rgba(9,20,44,var(--lyra-glass)) 56%,rgba(16,29,58,.3) 98%),linear-gradient(0deg,rgba(14,26,60,.22),transparent 60%);box-shadow:var(--lyra-shadow)\n}\nbody.lyra-on .workspace :is(.mod-left-split,.mod-right-split){background:linear-gradient(145deg,#102745ed,#081329ed);border-radius:14px;box-shadow:inset 0 0 0 1px var(--lyra-line);overflow:hidden}\nbody.lyra-on .workspace .mod-left-split{margin-right:var(--lyra-gap)}\nbody.lyra-on .workspace .mod-right-split{margin-left:var(--lyra-gap)}\nbody.lyra-on .workspace .workspace-leaf-content[data-type=markdown] :is(.view-content,.markdown-reading-view,.markdown-preview-view,.markdown-source-view,.cm-editor,.cm-scroller,.cm-gutters):not(.daily,.daily *,.markdown-embed *){background-color:transparent}\nbody.lyra-on .workspace .workspace-leaf-content :is(.view-header,.view-header-title-container:after){background:transparent;border-color:#9fbfff17}\nbody.lyra-on .workspace .workspace-tab-header-container{background:#0b1a32a6;border-bottom:1px solid #9fbfff26}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container-inner{padding:0 5px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container{height:42px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header{border:0;border-radius:0;margin:0}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active{\n background:linear-gradient(90deg,#48a7ff,var(--lyra-accent)) top/100% 2px no-repeat,linear-gradient(180deg,#204463aa,#19335750);\n box-shadow:0 2px 12px #1cb2ff13;color:#e0f4ff\n}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active .workspace-tab-header-inner-icon{color:var(--lyra-accent)}\nbody.lyra-on .workspace :is(.nav-file-title,.nav-folder-title).is-active{color:#dcf6ff;background-color:#3379a745;box-shadow:inset 2px 0 var(--lyra-accent)}\nbody.lyra-on:not(.lyra-right) .workspace .mod-root .sidebar-toggle-button{display:none}\nbody.lyra-on .workspace .mod-root :is(.workspace-tab-header-inner-title,.view-header-title){font-weight:500}\nbody.lyra-on .workspace .mod-root .cm-scroller::-webkit-scrollbar-thumb,body.lyra-on .workspace .markdown-preview-view::-webkit-scrollbar-thumb{background:#92bbeb3b}\nbody.lyra-on .workspace-leaf-content:is([data-type=calendar],[data-type=copilot-chat-view]){--background-primary:#0a1930;--background-secondary:#10223f;--interactive-accent:#24678d;--text-normal:#d2e5fc;--text-muted:#a6bfdf;--color-accent:var(--lyra-accent);color:var(--text-normal)}\nbody.lyra-on .status-bar{position:relative;flex:none;align-self:stretch;display:flex;min-height:24px;max-height:34px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;color:#9db8da;background:#09162dc9;border:0;border-top:1px solid #7cabdf25;border-radius:0}\nbody.lyra-on .workspace .mod-root .lyra-shelf{display:none!important}\nbody.lyra-on .workspace .mod-root:is(.workspace-split),body.lyra-on .workspace .mod-root .workspace-split{min-height:0;min-width:0}\nbody.lyra-on .workspace .workspace-split:has(>.lyra-shelf)>:is(.workspace-split,.workspace-tabs):not(.lyra-shelf){flex:1 1 0!important}\nbody.lyra-on .workspace .workspace-split:has(>.lyra-shelf)>:is(.workspace-split,.workspace-tabs)>.workspace-leaf-resize-handle{display:none}\nbody.lyra-on:not(.lyra-left) .workspace .mod-left-split,\nbody.lyra-on:not(.lyra-right) .workspace .mod-right-split{\n position:absolute!important;left:-200vw!important;right:auto!important;top:0!important;pointer-events:none;opacity:0\n}\nbody.lyra-on.lyra-left .workspace .mod-left-split{\n position:absolute;z-index:var(--layer-sidedock,10);left:0;top:0;height:100%;\n max-width:calc(100% - 92px);background:#0c1c35fa;box-shadow:inset 0 0 0 1px #6ec9ff4d,0 14px 45px #03091591;\n}\nbody.lyra-on.lyra-left .workspace>.lyra-rail~.workspace-split.mod-left-split{left:calc(var(--lyra-rail-width) + var(--lyra-gap))}\nbody.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-container{padding-left:0;transition:none}\nbody.lyra-on.ribbon-vertical-expand.labeled-nav:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-header-container{margin-left:0;transition:none}\nbody.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-sidedock-vault-profile{padding-left:8px;transition:none}\nbody.lyra-on.lyra-right .workspace .mod-right-split{max-width:min(465px,45vw)}\nbody.lyra-on .modal.lyra-settings{background:linear-gradient(145deg,#10233e,#09162c);color:var(--lyra-text);border:1px solid var(--lyra-line);border-radius:16px;--text-normal:#e0eeff;--text-muted:#99b4d5;--background-modifier-border:#85b1e830;--interactive-accent:#23789b;--background-modifier-form-field:#0a1529}\n@media(max-width:1040px){\n body.lyra-on .lyra-head{gap:5px}\n body.lyra-on .lyra-head time{display:none}\n body.lyra-on .lyra-context{flex-basis:236px}\n}\n@media(max-width:815px){\n body.lyra-on .lyra-head [data-lyra=command]{width:34px;background:transparent;border:0}\n body.lyra-on .lyra-head :is([data-lyra=command],[data-lyra=focus]) :is(.lyra-label,kbd){display:none}\n body.lyra-on .lyra-head [data-lyra=desk]{padding-inline:7px}\n body.lyra-on .lyra-head [data-lyra=brand]{margin-right:0;padding:0}\n}\n@media(max-width:630px){\n body.lyra-on .lyra-head :is(.lyra-type,.lyra-label){display:none}\n body.lyra-on .lyra-head{gap:1px}\n body.lyra-on .lyra-head button{padding-inline:5px}\n body.lyra-on.lyra-right .workspace .mod-right-split{position:absolute;right:10px;top:10px;bottom:10px;height:auto;max-width:calc(100% - 85px);z-index:var(--layer-sidedock,10)}\n}\n}\n/* Lyra 2.0 · native notes. Retain the user's daily-note palette and print styles. */\n@media screen {\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-source-view.mod-cm6, .markdown-preview-view):not(.daily, .daily *, .markdown-embed *) {\n    --font-text-size: var(--lyra-font, 16px);\n    --font-adaptive-normal: var(--font-text-size);\n    --line-height-normal: 1.83;\n    --text-normal: color-mix(in srgb, var(--lyra-text) 93%, #0d2039);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #809abc;\n    --text-accent: var(--lyra-accent);\n    --text-accent-hover: color-mix(in srgb, var(--lyra-accent) 58%, white);\n    --bold-color: #ebfbff;\n    --italic-color: #bfd8f6;\n    --caret-color: var(--lyra-accent);\n    --text-selection: #3986c364;\n    --text-highlight-bg: #d7a54750;\n    --hr-color: #7fb7fd44;\n    --indentation-guide-color: #86b3ef2e;\n    --indentation-guide-color-active: #79c5f482;\n\n    --h1-color: #effaff;\n    --h2-color: #a7ddff;\n    --h3-color: #d3dfff;\n    --h4-color: #bed6fd;\n    --h5-color: #c6c8ed;\n    --h6-color: #a8bcdd;\n    --h1-size: 2.08em;\n    --h2-size: 1.43em;\n    --h3-size: 1.14em;\n    --h4-size: 1.08em;\n    --h5-size: 1em;\n    --h6-size: .97em;\n    --h1-weight: 600;\n    --h2-weight: 600;\n    --h3-weight: 600;\n    --h1-letter-spacing: .01em;\n    --h2-letter-spacing: .02em;\n    --h1-line-height: 1.36;\n    --h2-line-height: 1.55;\n    --h3-line-height: 1.55;\n    --inline-title-size: var(--h1-size);\n    --inline-title-line-height: var(--h1-line-height);\n    --inline-title-weight: var(--h1-weight);\n    --inline-title-color: var(--h1-color);\n    --inline-title-margin-bottom: .45em;\n\n    --link-color: var(--lyra-accent);\n    --link-color-hover: var(--text-accent-hover);\n    --link-external-color: #98d8ff;\n    --link-external-color-hover: #caf0ff;\n    --link-unresolved-color: #cabfff;\n    --link-unresolved-opacity: .85;\n    --link-unresolved-decoration-color: #c5b1fd99;\n    --tag-color: #8ce5ff;\n    --tag-color-hover: #d5f6ff;\n    --tag-background: #1643616e;\n    --tag-background-hover: #23577896;\n    --tag-border-color: #75dbfd3b;\n    --tag-border-color-hover: #75dbfd77;\n    --tag-border-width: 1px;\n    --tag-radius: 6px;\n    --tag-size: .86em;\n    --tag-padding-x: .53em;\n    --tag-padding-y: .13em;\n    --list-marker-color: #88c7f5;\n    --list-marker-color-hover: var(--lyra-accent);\n    --list-marker-color-collapsed: var(--lyra-accent);\n    --checkbox-color: var(--lyra-accent);\n    --checkbox-color-hover: var(--text-accent-hover);\n    --checkbox-marker-color: #0a1c32;\n    --checkbox-border-color: #7391b5;\n    --checkbox-border-color-hover: var(--lyra-accent);\n    --checklist-done-color: var(--lyra-muted);\n\n    --code-normal: #d4e6fa;\n    --code-background: #061124cf;\n    --code-border-width: 1px;\n    --code-border-color: #84b9f838;\n    --code-radius: 9px;\n    --code-size: .93em;\n    --code-keyword: #d7a7ff;\n    --code-comment: #80a7c7;\n    --code-string: #9ce5c6;\n    --code-value: #ffbd83;\n    --code-function: #91e7ff;\n    --code-property: #a1c5ff;\n    --code-tag: #91d2ff;\n    --code-important: #ffabbc;\n    --code-operator: #b2cbec;\n    --code-punctuation: #cad8f4;\n    --code-bracket-background: #456b9675;\n\n    --blockquote-border-thickness: 2px;\n    --blockquote-border-color: #75d5ff;\n    --blockquote-color: #c8e5fb;\n    --blockquote-background-color: #17436a44;\n    --callout-default: 117, 213, 255;\n    --callout-info: 117, 213, 255;\n    --callout-blend-mode: normal;\n    --callout-radius: 9px;\n    --callout-border-opacity: .25;\n    --callout-title-weight: 600;\n    --table-background: #08182d55;\n    --table-border-color: #8ebafb30;\n    --table-header-border-color: #8ebafb38;\n    --table-header-background: #3d78aa33;\n    --table-header-background-hover: #3d78aa55;\n    --table-header-color: #9ce2ff;\n    --table-header-weight: 600;\n    --table-text-color: var(--text-normal);\n    --table-text-size: calc(var(--font-text-size) * .93);\n    --table-header-size: var(--table-text-size);\n    --table-line-height: 1.6;\n    --table-row-background-hover: #65bbff11;\n    --table-row-alt-background-hover: #65bbff16;\n    --table-selection: #4facff38;\n    --table-selection-border-color: var(--lyra-accent);\n\n    --metadata-label-text-color: var(--lyra-muted);\n    --metadata-label-text-color-hover: #d0e6ff;\n    --metadata-input-text-color: var(--lyra-text);\n    --metadata-divider-color: #7ca4d928;\n    --metadata-divider-color-hover: #7ca4d949;\n    --metadata-divider-color-focus: var(--lyra-accent);\n    --metadata-property-background-hover: #4b98d315;\n    --metadata-property-background-active: #4b98d321;\n    --metadata-input-background-active: #142c48;\n    --metadata-property-radius: 6px;\n  }\n\n  /* Keep folding affordances, native selections, mixed-language titles and\n     editable line contents intact. The decorative stripe only paints in reading mode. */\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.inline-title, .markdown-rendered h1, .HyperMD-header-1):not(.daily *) {\n    text-shadow: 0 2px 20px #89c7ff21;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:not(.daily *, .callout *, .el-embed *) {\n    padding-inline-start: .62em;\n    background-image: linear-gradient(var(--lyra-accent),var(--lyra-accent));\n    background-position: left center;\n    background-repeat: no-repeat;\n    background-size: 3px .88em;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:dir(rtl) { background-position: right center; }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered blockquote, .cm-blockquote-border):not(.daily *) {\n    border-radius: 2px 8px 8px 2px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered blockquote:not(.daily *) {\n    background-image: linear-gradient(100deg, #21608b32, transparent);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.math-block, .math-inline, .cm-math):not(.daily *) {\n    color: #c2e5ff;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered pre:not(.daily *) {\n    line-height: 1.66;\n    box-shadow: 0 4px 15px #02072120;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered :not(pre) > code, .cm-s-obsidian .cm-line:not(.HyperMD-codeblock) span.cm-inline-code):not(.daily *, .obsidian-search-match-highlight) {\n    --code-background: #5d9dd729;\n    --code-normal: #aeeeff;\n    --code-radius: 4px;\n    --code-border-width: 0px;\n    background-color: var(--code-background);\n    color: var(--code-normal);\n  }\n\n  /* Obsidian's own command palette, quick switcher, completion and search\n     menus retain their handlers, item measurements and keyboard focus. */\n  body.lyra-on :is(.prompt, .suggestion-container) {\n    --prompt-background: #0d1d34;\n    --prompt-border-color: #38536f;\n    --prompt-border-width: 1px;\n    --suggestion-background: #0d1d34;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #8ea6c8;\n    --text-accent: var(--lyra-accent);\n    --background-modifier-hover: #1b3855;\n    --background-modifier-border: #83aee929;\n    --background-secondary: #10233b;\n    --background-primary: #0d1d34;\n    --caret-color: var(--lyra-accent);\n    color: var(--lyra-text);\n    border-color: #38536f;\n    border-radius: 13px;\n    box-shadow: 0 22px 70px #02091470;\n  }\n  body.lyra-on .prompt input.prompt-input {\n    color: var(--lyra-text);\n    border-color: #83aee937;\n    caret-color: var(--lyra-accent);\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) .suggestion-item {\n    border-radius: 7px;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container:not(.combobox), .combobox.has-input-focus)\n  .suggestion-item.is-selected {\n    background-color: #1b3855;\n    color: #9cecff;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) :is(.suggestion-highlight, .suggestion-hotkey) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .prompt .prompt-instructions {\n    color: var(--lyra-muted);\n    border-color: #83aee929;\n  }\n}\n.lyra-context{min-height:0;min-width:0;container-type:size}\n.lyra-context[hidden],.lyra-context [hidden]{display:none!important}\n.lyra-context .lyc-grid{\n height:100%;min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);\n grid-template-rows:minmax(136px,1.1fr) minmax(223px,1fr) auto;\n color:var(--lyra-text);font:13px/1.45 var(--font-interface);overflow:auto;scrollbar-width:thin\n}\n.lyra-context .lyc-grid *{box-sizing:border-box}\n.lyra-context .lyc-grid button{\n background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;\n font:inherit;min-width:0;border:0;border-radius:6px;gap:6px;padding:0;margin:0;box-shadow:none;\n cursor:var(--cursor-link,pointer);height:auto;letter-spacing:normal;text-transform:none\n}\n.lyra-context .lyc-grid button:enabled:hover{background-color:#6fbff41a;color:var(--lyra-accent)}\n.lyra-context .lyc-grid button:focus-visible{outline:2px solid var(--lyra-accent);outline-offset:-1px}\n.lyra-context .lyc-grid button:disabled{pointer-events:auto;opacity:1;cursor:default}\n.lyra-context .lyc-grid .lyc-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}\n.lyra-context .lyc-grid .lyc-icon svg{height:16px;width:16px;stroke-width:1.8}\n.lyra-context .lyc-grid .lyc-card{\n position:relative;display:flex;flex-flow:column;min-width:0;overflow:hidden;\n border-radius:15px;border:1px solid var(--lyra-line);border-top-color:#abdbff59;\n background:var(--lyra-panel);box-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 12px 26px #02071526\n}\n.lyra-context .lyc-card::before{content:\"\";position:absolute;top:0;height:1px;width:62%;left:8%;background:linear-gradient(90deg,transparent,#7aeaff8a,transparent);pointer-events:none}\n.lyra-context .lyc-grid .lyc-local{background:radial-gradient(ellipse at 52% 60%,#1a41785e,#06122b91 80%),var(--lyra-panel)}\n.lyra-context .lyc-head,.lyra-context .lyc-tabs,.lyra-context .lyc-jump{display:flex;align-items:center;gap:8px;padding:0 12px 0 15px;flex:none;height:42px;font-weight:500}\n.lyra-context .lyc-head>.lyc-icon{color:#88deff}\n.lyra-context .lyc-head small{margin-left:auto;font:10px var(--font-monospace);letter-spacing:.09em;color:#90afd6}\n.lyra-context .lyc-head button,.lyra-context .lyc-jump button,.lyra-context .lyc-tabs button[data-lyc=expand]{width:25px;height:25px;color:#a4bde1}\n.lyra-context .lyc-portal{position:relative;min-height:0;flex:1;container-type:size}\n.lyra-context .lyc-plot{position:absolute;inset:0 0 min(50px,35cqh)}\n.lyra-context .lyc-caption{\n position:absolute;z-index:3;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\n max-width:calc(100% - 8px);font:500 12px/1.45 var(--font-interface);color:#e5f7ff;\n background:#0a1d39f5;border:1px solid #75c9ff57;border-radius:6px;padding:3px 7px;box-shadow:0 3px 12px #04132680\n}\n.lyra-context .lyc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}\n.lyra-context .lyc-land,.lyra-context .lyc-wires{position:absolute;inset:0;width:100%;height:100%}\n.lyra-context .lyc-land{isolation:isolate;user-select:none}\n.lyra-context .lyc-wires{pointer-events:none}\n.lyra-context .lyc-wires path{fill:none;stroke:#87baff6b;stroke-width:.9px}\n.lyra-context .lyc-wires path.lyc-active-edge{stroke:#91e3ffbf;stroke-width:1.2px}\n.lyra-context .lyc-land .lyc-node{\n position:absolute;transform:translate(-50%,-50%);width:21px;height:21px;border-radius:50%;\n cursor:grab;touch-action:none;transition:none;\n background:radial-gradient(circle,#93c4ff2b,transparent 72%)\n}\n.lyra-context .lyc-land .lyc-node.is-dragging{cursor:grabbing;z-index:3}\n.lyra-context .lyc-land .lyc-node.is-selected{z-index:2}\n.lyra-context .lyc-node::after{content:\"\";width:5px;height:5px;border-radius:50%;background:#e7f8ff;box-shadow:0 0 5px #82dfff,0 0 11px #569aff}\n.lyra-context .lyc-node:nth-child(3n)::after{background:#b5dbff;width:4px;height:4px}\n.lyra-context .lyc-node.lyc-core::after,.lyra-context .lyc-node.is-selected::after,.lyra-context .lyc-node.is-dragging::after,.lyra-context .lyc-node:hover::after{\n width:9px;height:9px;box-shadow:0 0 6px #75e3ff,0 0 15px 3px #588dff,0 0 39px 6px #67abff65;background:white\n}\n.lyra-context .lyc-land .lyc-node.is-selected::after{background:var(--lyra-accent)}\n.lyra-context .lyc-state{position:absolute;bottom:5px;left:0;right:0;color:var(--lyra-muted);text-align:center;font-size:11px;pointer-events:none}\n.lyra-context .lyc-grid .lyc-preview{\n position:absolute;bottom:5px;left:5%;width:90%;display:block;text-align:left;z-index:2;\n background:#0d1f3ced;border:1px solid var(--lyra-line);padding:6px 9px;color:var(--lyra-text);font-size:12px\n}\n.lyra-context .lyc-grid .lyc-preview:hover{background:#142f53}\n.lyra-context .lyc-preview strong,.lyra-context .lyc-launch small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.lyra-context .lyc-grid .lyc-preview strong{color:#c9f0ff;font-weight:600}\n.lyra-context .lyc-grid .lyc-preview strong::after{content:\" ↗\"}\n.lyra-context .lyc-grid .lyc-preview{line-height:1.4;max-height:max(45px,35%);overflow-y:auto;scrollbar-width:thin}\n.lyra-context .lyc-preview span{display:block;white-space:normal;overflow-wrap:anywhere;color:var(--lyra-muted);font-size:11px}\n.lyra-context .lyc-grid .lyc-tray{background:linear-gradient(130deg,#0d254176,#11183980),var(--lyra-panel)}\n.lyra-context .lyc-tabs{font-size:12px;gap:4px;padding-left:9px;border-bottom:1px solid #83b7ff1c}\n.lyra-context .lyc-tabs button{position:relative;height:100%;color:#a2bad9;padding:0 9px}\n.lyra-context .lyc-tabs [data-lyc=expand]{margin-left:auto;padding:0}\n.lyra-context .lyc-years{display:flex;align-items:center;gap:1px;margin-left:auto}\n.lyra-context .lyc-years button{width:21px;height:23px;padding:0;font-variant-numeric:tabular-nums}\n.lyra-context .lyc-years [data-lyc=year]{width:39px;color:#c8e5ff}\n.lyra-context .lyc-years:not([hidden]) + [data-lyc=expand]{margin-left:5px}\n.lyra-context .lyc-tabs button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#53d4ff16,transparent 80%);border-radius:0}\n.lyra-context .lyc-tabs button[aria-pressed=true]::after{content:\"\";position:absolute;bottom:0;left:8px;right:8px;height:1px;background:var(--lyra-accent);box-shadow:0 0 7px #36dbff77}\n.lyra-context .lyc-track,.lyra-context .lyc-cal{display:flex;min-height:0;flex:1;flex-flow:column;padding:0 14px 13px}\n.lyra-context .lyc-pick{display:flex;background:#040e2382;border-radius:7px;padding:3px;margin:10px 0}\n.lyra-context .lyc-pick button{flex:1;font-size:11.5px;color:var(--lyra-muted);height:23px}\n.lyra-context .lyc-pick button[aria-pressed=true]{background:#2850739c;color:#97edff}\n.lyra-context .lyc-map{\n display:grid;grid-template-columns:26px minmax(0,1fr);flex:1;min-height:0;container-type:size;\n color:#adc6e8;font-size:10.5px;line-height:1;white-space:nowrap;--lyc-bar:10px\n}\n.lyra-context .lyc-axis{display:grid;grid-template-rows:15px repeat(7,minmax(0,1fr));gap:3px;align-items:center;padding-bottom:var(--lyc-bar)}\n.lyra-context .lyc-scroll{\n --lyc-col:clamp(13px,min(6.5cqw,calc((100cqh - 46px)/7)),24px);\n display:grid;position:relative;grid-template-rows:15px minmax(0,1fr);grid-template-columns:max-content;gap:3px;\n overflow-x:scroll;overflow-y:hidden;scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior-x:contain\n}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar{height:var(--lyc-bar);display:block;background:transparent}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-track{background:#183253;border-radius:7px;border-top:3px solid transparent;background-clip:padding-box}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-thumb{border-radius:7px;background:#5589ba;border:0;border-top:3px solid transparent;background-clip:padding-box}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-thumb:hover{background-color:#8cd9fa}\n.lyra-context .lyc-months,.lyra-context .lyc-heat{\n display:grid;grid-template-columns:repeat(var(--lyc-weeks,53),var(--lyc-col));gap:3px;align-items:center\n}\n.lyra-context .lyc-heat{grid-template-rows:repeat(7,minmax(0,1fr))}\n.lyra-context .lyc-heat button.lyc-cell{display:block;background:var(--lyc-fill,#1d3455);border-radius:2.5px;width:100%;height:100%}\n.lyra-context .lyc-heat button.lyc-cell[aria-disabled=true]{cursor:default}\n.lyra-context .lyc-heat button.lyc-now{box-shadow:inset 0 0 0 1px #a0d4ffad}\n.lyra-context .lyc-heat button.lyc-cell:enabled:hover{background:var(--lyc-fill,#1d3455);filter:brightness(1.45)}\n.lyra-context .lyc-key{display:flex;margin-top:5px;align-items:center;font-size:11px;gap:4px;white-space:nowrap;color:#9eb7db}\n.lyra-context .lyc-key span{margin-right:auto}\n.lyra-context .lyc-key b{font-weight:500;color:var(--lyra-accent)}\n.lyra-context .lyc-key i{height:9px;width:9px;background:#1d3455;border-radius:2px}\n.lyra-context .lyc-jump{height:36px;gap:4px;padding:0;font-size:12px}\n.lyra-context .lyc-jump button[data-lyc=now]{width:auto;margin-right:auto;color:var(--lyra-text)}\n.lyra-context .lyc-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:1fr;flex:1;min-height:0;align-items:center;justify-items:center;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;color:#b8d7fc}\n.lyra-context .lyc-portal:has(.lyc-preview:not([hidden])) .lyc-state{visibility:hidden}\n.lyra-context .lyc-hint{position:absolute;pointer-events:none;max-width:calc(100% - 12px);font-size:12px;font-weight:500;z-index:5;color:#dbf6ff;background:#091935;border:1px solid #4682a5;border-radius:7px;box-shadow:0 4px 12px #030e2170;padding:6px 9px;line-height:1.4;font-variant-numeric:tabular-nums}\n.lyra-context .lyc-days button>span{pointer-events:none}\n.lyra-context .lyc-days>span{font-size:10px;color:#809abe}\n.lyra-context .lyc-days button{width:100%;height:100%;position:relative}\n.lyra-context .lyc-days button.lyc-has-note::after{content:\"\";position:absolute;width:3px;height:3px;border-radius:50%;background:var(--lyra-accent);bottom:0}\n.lyra-context .lyc-days button:not(.lyc-has-note):not(:hover){color:#8499b7}\n.lyra-context .lyc-grid .lyc-days button.lyc-today{background:#194564;color:#8be8ff;box-shadow:inset 0 0 0 1px #367692}\n.lyra-context .lyc-grid .lyc-launch{\n display:flex;align-items:stretch;text-align:left;gap:8px;padding:14px 16px;font-size:13px;\n background:linear-gradient(120deg,#13284ad9,#252550cb)\n}\n.lyra-context .lyc-launch span:first-child{display:flex;align-items:center;gap:7px}\n.lyra-context .lyc-launch .lyc-icon:first-child{color:#baaaff;filter:drop-shadow(0 0 6px #9072e7)}\n.lyra-context .lyc-launch .lyc-icon:last-child{margin-left:auto}\n.lyra-context .lyc-launch small{font-size:12px;color:#a8bfe0;line-height:1.6}\n.lyra-context .lyc-launch:hover{border-color:#9ecdf9a8}\n@container(max-width:306px){\n .lyra-context .lyc-tabs{gap:2px;padding:0 6px}\n .lyra-context .lyc-tabs button{padding:0 5px}\n .lyra-context .lyc-tabs button[data-lyc=track] .lyc-icon,.lyra-context .lyc-tabs button[data-lyc=calendar] .lyc-icon{display:none}\n .lyra-context .lyc-years:not([hidden]) + [data-lyc=expand]{margin-left:1px}\n}\n@container(max-height:540px){\n .lyra-context .lyc-grid{gap:8px}\n .lyra-context .lyc-head,.lyra-context .lyc-tabs{height:34px}\n .lyra-context .lyc-grid .lyc-launch{padding:10px 14px}\n .lyra-context .lyc-launch small{display:none}\n .lyra-context .lyc-pick{margin:7px 0}\n}\n/* Native navigation and Bases, including Minimal's labelled navigation.\n   Set the resolved tokens on the actual controls. Minimal also derives\n   several of them at body level, above the workbench's colour scope. */\n@media screen {\n  body.lyra-on .horizontal-main-container :is(.workspace-split.mod-left-split,.workspace-split.mod-right-split),\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=search],[data-type=backlink],[data-type=outgoing-link],[data-type=file-explorer],[data-type=bookmarks],[data-type=outline],[data-type=tag],[data-type=git-view],[data-type=bases]) {\n    --bg1: #0b1c35;\n    --bg2: #0a182f;\n    --bg3: #62bcff18;\n    --ui1: #81b9fc2b;\n    --ui2: #84c8ff50;\n    --ui3: #88dbff9c;\n    --tx1: var(--lyra-text);\n    --tx2: #adc4e1;\n    --tx3: #8aa6c9;\n    --background-primary: var(--bg1);\n    --background-secondary: var(--bg2);\n    --background-primary-alt: #112642;\n    --background-secondary-alt: #0c203b;\n    --background-modifier-border: var(--ui1);\n    --background-modifier-border-hover: var(--ui2);\n    --background-modifier-border-focus: var(--ui3);\n    --background-modifier-form-field: #08172ded;\n    --background-modifier-form-field-highlighted: #102744;\n    --background-modifier-hover: var(--bg3);\n    --background-modifier-active-hover: #62bcff2b;\n    --interactive-normal: #152b49;\n    --interactive-hover: #1b3858;\n    --interactive-accent: #206184;\n    --interactive-accent-hover: #26789e;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--tx2);\n    --text-faint: var(--tx3);\n    --text-accent: var(--lyra-accent);\n    --text-on-accent: #f1fbff;\n    --text-selection: #378eda66;\n    --icon-color: #a9c3e6;\n    --icon-color-hover: #def6ff;\n    --icon-color-active: var(--lyra-accent);\n    --icon-color-focused: var(--lyra-accent);\n    --search-icon-color: #88abcf;\n    --scrollbar-bg: transparent;\n    --scrollbar-thumb-bg: #9cc9ff30;\n    --scrollbar-active-thumb-bg: #9cc9ff57;\n    --divider-color: #8ebcf033;\n    --divider-color-hover: var(--lyra-accent);\n    --nav-item-color: #b9cee8;\n    --nav-item-color-hover: #e8f8ff;\n    --nav-item-color-active: #d7f6ff;\n    --nav-item-color-selected: #c4f1ff;\n    --nav-item-background-hover: #5099d821;\n    --nav-item-background-active: #286b9554;\n    --nav-item-background-selected: #2452825e;\n    --nav-collapse-icon-color: #9cbbdc;\n    --nav-collapse-icon-color-collapsed: #809dbf;\n    --nav-indentation-guide-color: #72a6dd33;\n    --vault-profile-color: #c5dcf9;\n    --vault-profile-color-hover: #edf9ff;\n    --dropdown-background: #102744;\n    --search-result-background: #08172dc9;\n    --text-highlight-bg: #3badcf55;\n    --input-shadow: inset 0 0 0 1px var(--ui1);\n    --input-shadow-hover: inset 0 0 0 1px var(--ui2);\n    color: var(--text-normal);\n  }\n\n  body.lyra-on .menu {\n    --menu-background: #0c1e38f7;\n    --menu-border-color: var(--lyra-line);\n    --text-normal: var(--lyra-text);\n    --text-muted: #a7bfdf;\n    --background-modifier-hover: #549bde28;\n    --background-modifier-border: #81b9fc2b;\n    color: var(--lyra-text);\n  }\n\n  /* Bases has a separate sticky table header beneath its query toolbar.\n     Rebind both sets of colors in the native view. Keep all sizing, sorting,\n     virtualized rows, property editors and colored tags under native control. */\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] {\n    --link-color: var(--lyra-accent);\n    --link-color-hover: #bcf5ff;\n    --table-border-color: #89b7ee2e;\n    --bases-table-border-color: var(--table-border-color);\n    --bases-table-group-background: #0c1d36;\n    --bases-table-row-background-hover: #397ab72e;\n    --bases-table-summary-background: #0d213d;\n    --bases-table-summary-background-hover: #193658;\n    --bases-table-cell-background-disabled: #15274166;\n    --bases-table-cell-background-active: #142b49;\n    --bases-table-cell-background-selected: #319de82b;\n    --bases-table-cell-shadow-focus: inset 0 0 0 2px var(--lyra-accent);\n    --bases-table-cell-shadow-active: inset 0 0 0 1px var(--lyra-accent);\n    --bases-group-heading-value-color: #c3e3ff;\n    --bases-table-header-background: #102746;\n    --bases-table-header-background-hover: #1b3b60;\n    --bases-table-header-color: #c2dcfa;\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-header {\n    background-color: #0c1d36;\n    border-color: var(--bases-table-border-color);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-thead {\n    background-color: var(--bases-table-header-background);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-tbody {\n    background-color: var(--background-primary);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .clickable-icon.is-active {\n    color: var(--lyra-accent);\n    background-color: #349ddd22;\n    box-shadow: inset 0 0 0 1px #82deff39;\n  }\n\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header-container {\n    --tab-container-background: #0c1a33a1;\n    background: var(--tab-container-background);\n    border-color: var(--lyra-line);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header-container-inner,\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) :is(.nav-header,.nav-buttons-container) {\n    background: transparent;\n    border-color: var(--ui1);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header {\n    --tab-text-color: var(--tx2);\n    --tab-text-color-focused: #bfd7f3;\n    --tab-text-color-active: var(--lyra-accent);\n    --tab-text-color-focused-active: var(--lyra-accent);\n    --tab-text-color-focused-active-current: var(--lyra-accent);\n    --tab-background-active: transparent;\n    border-radius: 7px;\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header.is-active .workspace-tab-header-inner {\n    background: linear-gradient(100deg,#3175a742,#327fa615);\n    color: var(--lyra-accent);\n    box-shadow: inset 0 0 0 1px #80d4ff33;\n    border-radius: 7px;\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header.is-active :is(.workspace-tab-header-inner-icon,.workspace-tab-header-inner-title) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .workspace .workspace-split.mod-left-split .workspace-sidedock-vault-profile {\n    background: #0a1931a1;\n    border-color: var(--ui1);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=file-explorer] .nav-files-container {\n    --nav-item-background-active: #286b9554;\n    --nav-item-color-active: #ddf8ff;\n    --nav-item-color-selected: #c7f4ff;\n    --nav-item-background-selected: #2452825e;\n  }\n\n  /* Search, backlinks and outgoing links share a renderer. Leave Obsidian's\n     own search adornments, virtualised list metrics and match handlers intact. */\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search],\n  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text] {\n    color: var(--lyra-text);\n    caret-color: var(--lyra-accent);\n    background: #08172de0;\n    border-color: #7ea9db47;\n    border-radius: 8px;\n    box-shadow: inset 0 0 0 1px #639cd729;\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]::placeholder {\n    color: #94b0d1;\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container:focus-within {\n    --search-icon-color: var(--lyra-accent);\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]:focus,\n  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text]:focus {\n    background: #0b203e;\n    border-color: color-mix(in srgb,var(--lyra-accent) 60%,#22456e);\n    box-shadow: 0 0 0 2px #4fc6ff24,inset 0 0 0 1px #81d9ff47;\n  }\n  body.lyra-on .workspace .search-results-info :is(.dropdown,.search-results-result-count) {\n    color: #a6c4e5;\n    background-color: transparent;\n  }\n  body.lyra-on .workspace .search-results-info .dropdown option {\n    color: var(--lyra-text);\n    background: #102541;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-title {\n    color: #cbe8ff;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-matches {\n    background: #08172dc9;\n    border-radius: 8px;\n    color: #bfd4ed;\n    box-shadow: 0 0 0 1px #7fb3f233;\n  }\n  body.lyra-on .workspace .search-result-file-matches .search-result-file-match {\n    border-color: #729cd02d;\n  }\n  body.lyra-on .workspace .search-result-file-matches .search-result-file-match:is(:hover,.is-selected,.is-active) {\n    color: #e5f6ff;\n    background-color: #2357856e;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-matched-text {\n    color: #e1fbff;\n    background: #287c9b8a;\n    box-shadow: inset 0 -1px 0 #6ae9ff96;\n    border-radius: 3px;\n  }\n\n  /* Local variables preserve the existing plugins' own rendering and controls. */\n  body.lyra-on .workspace .workspace-leaf-content[data-type=calendar] :is(#calendar-container,.container) {\n    --color-text-title: #e0edff;\n    --color-text-heading: #97b7d9;\n    --color-text-day: #c5d8f0;\n    --color-text-weeknum: #819ec2;\n    --color-text-today: var(--lyra-accent);\n    --color-button: #acc4e3;\n    --color-arrow: #a2bcde;\n    --color-dot: #79d8f5;\n    --color-background-heading: transparent;\n    --color-background-weeknum: transparent;\n    --color-background-day: transparent;\n    --color-background-weekend: #4288bf09;\n    --interactive-accent: #215b80;\n    --interactive-accent-hover: #246f9a;\n    --text-on-accent: #e4fbff;\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=copilot-chat-view] {\n    --background-primary: #0a1a33;\n    --background-primary-alt: #0c2241;\n    --background-secondary: #102440;\n    --background-secondary-alt: #142945;\n    --background-modifier-form-field: #08172d;\n    --background-modifier-border: #80baff3b;\n    --background-modifier-border-hover: #80baff73;\n    --background-modifier-hover: #569bea22;\n    --dropdown-background: #132948;\n    --text-muted: #acc7e8;\n    --text-faint: #8da9cd;\n    --text-accent: var(--lyra-accent);\n    --code-background: #061124;\n    --interactive-normal: #163452;\n    --interactive-hover: #204461;\n    --interactive-accent: #24678d;\n    --interactive-accent-hover: #267ca7;\n  }\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) {\n    --graph-line: #527da9;\n    --graph-node: #b2deff;\n    --graph-node-focused: var(--lyra-accent);\n    --graph-node-tag: #b8adff;\n    --graph-node-attachment: #74d9ca;\n    --graph-node-unresolved: #91aace;\n    --graph-text: #d7ebff;\n    --menu-background: #0c1e38f7;\n    --menu-border-color: var(--lyra-line);\n  }\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) .graph-controls.is-close {\n    background-color: #0c1e38c7;\n    border-color: var(--lyra-line);\n  }\n  /* Third-party tracker controls inherit the workbench surface. Keep colored\n     data points, chart legends, thresholds and SVG fills owned by each plugin. */\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker,.block-language-tracker,.block-language-heatmap-calendar,.heatmap-calendar) {\n    --background-primary: #0a1b33;\n    --background-secondary: #112844;\n    --background-primary-alt: #0c213d;\n    --background-secondary-alt: #173357;\n    --background-modifier-form-field: #0a1c35;\n    --background-modifier-border: #76b7e83b;\n    --background-modifier-hover: #568bd226;\n    --interactive-normal: #173451;\n    --interactive-hover: #214a6c;\n    --text-normal: var(--lyra-text);\n    --text-muted: #adc4e1;\n    --text-faint: #8aa6c9;\n    --icon-color: #b5ccef;\n    --table-header-background: #163255;\n    --table-border-color: #7ebaf536;\n    --table-row-background-hover: #569bea22;\n    --heatmap-calendar-default-bg-color: #1b3353;\n    color: var(--text-normal);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker)\n  :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=datetime-local],textarea) {\n    color-scheme: dark;\n    color: var(--lyra-text);\n    caret-color: var(--lyra-accent);\n    background-color: var(--background-modifier-form-field);\n    border-color: var(--background-modifier-border);\n    box-shadow: inset 0 0 0 1px #90c7f51a;\n    border-radius: 6px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker) :is(input,textarea):focus-visible {\n    border-color: var(--lyra-accent);\n    box-shadow: 0 0 0 2px #4fc6ff24;\n  }\n  body.lyra-on .app-container .status-bar {\n    --status-bar-background: #09162dc9;\n    --status-bar-text-color: #a3bfe1;\n    --background-modifier-hover: #69baff1a;\n    --text-muted: #a3bfe1;\n    --icon-color: #a3bfe1;\n    background: var(--status-bar-background);\n    color: var(--status-bar-text-color);\n    border-color: #7cabdf25;\n  }\n}";
+const LYRA_CSS="/* All workspace paint is reversible. Keep the native titlebar buttons, editor,\n   tab drag zones, plugin containers, resizers and status bar in their own DOM. */\n@media screen {\nbody.lyra-on {\n --lyra-gap:clamp(10px,1.2vw,20px);--lyra-rail-width:48px;--lyra-line:#82b9fa45;--lyra-text:#e1ebff;--lyra-muted:#9aaecc;\n --lyra-panel:linear-gradient(125deg,#3873ab1a,transparent 43%,#7776ff09),rgba(8,19,43,var(--lyra-glass));\n --lyra-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 15px 38px #02071536;\n --titlebar-background:#09172b;--titlebar-background-focused:#0c1a31;\n --status-bar-background:#09152c;--status-bar-border-color:#5885b22e;--status-bar-text-color:#a8bedc;\n --status-bar-position:relative;--status-bar-radius:0;\n}\nbody.lyra-on .app-container{background:radial-gradient(ellipse at 68% 15%,#203765,transparent 60%),radial-gradient(ellipse at 85% 91%,#211f55,transparent 49%),radial-gradient(ellipse at 0% 75%,#064764,transparent 40%),#060f22}\nbody.lyra-on .horizontal-main-container{\n position:relative;isolation:isolate;min-height:0;min-width:0;box-sizing:border-box;align-items:stretch;\n padding:var(--lyra-gap) var(--lyra-gap) 8px;gap:var(--lyra-gap);background:transparent;\n}\nbody.lyra-on .lyra-sky{position:absolute;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%;opacity:var(--lyra-opacity);overflow:hidden;contain:strict;transition:opacity .9s ease}\nbody.lyra-on .lyra-sky canvas{position:absolute;top:-4%;left:-4%;width:108%;height:108%;pointer-events:none}\nbody.lyra-on.lyra-writing .lyra-sky{opacity:calc(var(--lyra-opacity) * .14);transition-duration:.56s}\nbody.lyra-on.lyra-graph .lyra-sky{opacity:0}\nbody.lyra-on .lyra-head {\n flex:0 0 56px;display:flex;align-items:center;position:relative;user-select:none;gap:10px;\n background:linear-gradient(110deg,#09182bea,#0d1935de 55%,#09152cef);border-bottom:1px solid #80c9ff33;\n box-shadow:0 5px 22px #010c1b40;padding:0 18px;-webkit-app-region:none;color:var(--lyra-text);\n}\nbody.lyra-on.is-hidden-frameless:not(.is-fullscreen) .lyra-head{padding-right:calc(16px + var(--frame-right-space,140px));padding-left:calc(18px + var(--frame-left-space,0px))}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container{padding-inline:6px}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container:is(:before,:after){display:none}\nbody.lyra-on.is-hidden-frameless .titlebar{background:transparent!important;pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container{pointer-events:auto;background:transparent!important}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button{\n --icon-size:16px;-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:34px;flex:none;\n background:transparent;border:none;box-shadow:none;border-radius:8px;padding:0 9px;margin:0;cursor:pointer;\n color:#b3c9e7;font:500 13px/1.25 var(--font-interface);text-transform:none;letter-spacing:normal;white-space:nowrap\n}\nbody.lyra-on .lyra-glyph{display:inline-flex;align-items:center;justify-content:center}\nbody.lyra-on .lyra-head [data-lyra=brand]{gap:8px;padding:0 9px 0 0;margin-right:8px;color:#f2f7fc}\nbody.lyra-on .lyra-head [data-lyra=brand] svg{stroke:none;stroke-width:0;fill:currentColor;flex:none}\nbody.lyra-on .lyra-head .lyra-icon{width:28px;height:28px;overflow:visible}\nbody.lyra-on .lyra-head .lyra-type{height:24px;width:59px;transform:translateY(2px)}\nbody.lyra-on .lyra-head [data-lyra=desk]{height:100%;border-radius:0;padding:0 12px}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button:hover{background-color:#62bcff16;color:#e3f9ff}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#48b1f71c,transparent 90%)}\nbody.lyra-on .lyra-head [data-lyra=brand][aria-pressed=true]{background:none;color:#effaff}\nbody.lyra-on .lyra-head [data-lyra=desk][aria-pressed=true]:after{content:'';position:absolute;height:2px;bottom:0;left:10px;right:10px;background:var(--lyra-accent);box-shadow:0 0 10px #38bfee85}\nbody.lyra-on .lyra-head .lyra-space{flex:1;min-width:6px;align-self:stretch;-webkit-app-region:drag}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right,\nbody.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right .titlebar-button{pointer-events:auto!important;-webkit-app-region:no-drag!important}\nbody.lyra-on.is-hidden-frameless .titlebar-button svg{pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar{-webkit-app-region:no-drag!important;z-index:calc(var(--layer-popover,30) + 1)}\nbody.lyra-on .lyra-head [data-lyra=command]{width:clamp(178px,21vw,300px);justify-content:flex-start;background:#20335361;border:1px solid #7094c84d;color:#c4d8f4}\nbody.lyra-on .lyra-head kbd{margin-left:auto;border-radius:4px;padding:0 5px;background:#95c4ff0a;border:1px solid #789fce54;font:11px/19px var(--font-monospace)}\nbody.lyra-on .lyra-head time{font:15px/1.2 var(--font-monospace);color:#d3eaff;padding-left:16px;margin-right:4px;border-left:1px solid #31435e;letter-spacing:1px}\n/* Keep the native ribbon in its layout slot. Minimal can attach a floating\n   ribbon, a frame cap and a hover margin to the left dock. Normalize all\n   three without changing Obsidian's saved order or hidden actions. */\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{\n --ribbon-width:var(--lyra-rail-width);--ribbon-background:transparent;--ribbon-background-collapsed:transparent;\n --background-primary:#0a1c36;--background-secondary:#0b203e;--hider-ribbon-display:flex;\n --icon-color:#aec5e4;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#e1faff;--background-modifier-hover:#62bcff16;\n position:relative;inset:auto;z-index:auto;display:flex!important;flex:0 0 var(--lyra-rail-width);flex-direction:column;\n box-sizing:border-box;width:var(--lyra-rail-width);height:auto;max-height:100%;min-height:0;align-self:flex-start;\n align-items:center;justify-content:flex-start;gap:4px;padding:7px 0;margin:0;\n background:linear-gradient(165deg,#0e2344ed,#0d1e3aba);border:1px solid var(--lyra-line);border-radius:14px;\n overflow:auto;overscroll-behavior:contain;scrollbar-width:none;box-shadow:var(--lyra-shadow);\n opacity:1;visibility:visible;pointer-events:auto;transition:none;transform:none;filter:none;-webkit-app-region:no-drag\n}\nbody.lyra-on .app-container .horizontal-main-container .workspace>.workspace-ribbon.mod-left.lyra-rail{margin-inline-end:var(--lyra-gap)}\nbody.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .sidebar-toggle-button.mod-left{display:none}\nbody.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .workspace-ribbon-collapse-btn{position:static;flex:0 0 32px}\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::before,\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::after{content:none;display:none}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left :is(.side-dock-actions,.side-dock-settings){\n display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:2px;padding:0;margin:0;\n width:100%;height:auto;overflow:visible;opacity:1;position:static;transition:none;background:transparent\n}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left .workspace-ribbon-collapse-btn{\n position:relative;inset:auto;height:32px;min-height:32px;padding:0;margin:0;\n background:transparent;border:0;opacity:1;-webkit-app-region:no-drag\n}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail .side-dock-ribbon-action{\n --icon-size:18px;flex:none;width:35px;height:clamp(26px,calc((100vh - 150px) / var(--lyra-action-count,1) - 2px),35px);\n min-height:26px;margin:0;padding:0;border-radius:8px;\n align-items:center;justify-content:center;-webkit-app-region:no-drag\n}\nbody.lyra-on .horizontal-main-container .lyra-rail [data-lyra][aria-pressed=true]{\n color:var(--lyra-accent);box-shadow:inset 0 0 0 1px #80deff36,0 0 14px #34cced11;background-color:#289edf10\n}\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail[hidden],\nbody.lyra-on.lyra-focus .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{display:none!important}\nbody.lyra-on .lyra-context{flex:0 0 clamp(250px,27vw,375px);align-self:stretch;position:relative}\nbody.lyra-on.lyra-overlay .lyra-context{position:absolute;right:var(--lyra-gap);top:var(--lyra-gap);bottom:10px;width:min(330px,100% - 90px);z-index:var(--layer-sidedock,10);border-radius:15px;background:#0c1931}\nbody.lyra-on .workspace {\n position:relative;background:transparent!important;min-width:0;min-height:0;\n --bg1:#0b1c35;--bg2:#0a182f;--bg3:#142a47;--tx1:var(--lyra-text);--tx2:var(--lyra-muted);--tx3:#8aa6c9;\n --ui1:#81b9fc2b;--ui2:#84c8ff50;--ui3:#88dbff9c;--background-modifier-form-field:#08172d;\n --interactive-normal:#152b49;--interactive-hover:#1b3858;--text-on-accent:#ebfaff;\n --background-primary:#0a1830;--background-primary-alt:#0c1a32;--background-secondary:#0b1931;--background-secondary-alt:#0c1d39;\n --background-modifier-border:#80b6f42a;--background-modifier-border-hover:#96caff55;--divider-color:#83bbff35;\n --text-normal:var(--lyra-text);--text-muted:var(--lyra-muted);--text-faint:#819abe;--text-accent:var(--lyra-accent);\n --icon-color:#9db8dc;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#cff9ff;\n --tab-container-background:transparent;--tab-background-active:transparent;--tab-outline-color:transparent;\n --tab-text-color:#a2bbda;--tab-text-color-active:#e0f4ff;--tab-text-color-focused-active:#e0f4ff;--tab-text-color-focused-active-current:#e0f4ff;\n --tab-divider-color:#a9d6ff20;--tab-radius-active:0px;--tab-curve:0px;\n --nav-item-color:#b7cce5;--nav-item-color-active:#d7f8ff;--nav-item-background-active:#2976a84d;--nav-item-background-hover:#569bea22;\n --interactive-accent:#24678d;--interactive-accent-hover:#267ca7;--background-modifier-hover:#72beff16;\n}\nbody.lyra-on .workspace :is(.workspace-split,.workspace-tabs,.workspace-tab-container,.workspace-leaf,.workspace-leaf-content){background:transparent}\nbody.lyra-on .workspace .mod-root.workspace-split {\n min-width:0;overflow:hidden;border:1px solid var(--lyra-line);border-top-color:#abdbff59;border-radius:15px;\n background:linear-gradient(110deg,rgba(8,19,42,.92),rgba(9,20,44,var(--lyra-glass)) 56%,rgba(16,29,58,.3) 98%),linear-gradient(0deg,rgba(14,26,60,.22),transparent 60%);box-shadow:var(--lyra-shadow)\n}\nbody.lyra-on .workspace :is(.mod-left-split,.mod-right-split){background:linear-gradient(145deg,#102745ed,#081329ed);border-radius:14px;box-shadow:inset 0 0 0 1px var(--lyra-line);overflow:hidden}\nbody.lyra-on .workspace .mod-left-split{margin-right:var(--lyra-gap)}\nbody.lyra-on .workspace .mod-right-split{margin-left:var(--lyra-gap)}\nbody.lyra-on .workspace .workspace-leaf-content[data-type=markdown] :is(.view-content,.markdown-reading-view,.markdown-preview-view,.markdown-source-view,.cm-editor,.cm-scroller,.cm-gutters):not(.daily,.daily *,.markdown-embed *){background-color:transparent}\nbody.lyra-on .workspace .workspace-leaf-content :is(.view-header,.view-header-title-container:after){background:transparent;border-color:#9fbfff17}\nbody.lyra-on .workspace .workspace-tab-header-container{background:#0b1a32a6;border-bottom:1px solid #9fbfff26}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container-inner{padding:0 5px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container{height:42px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header{border:0;border-radius:0;margin:0}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active{\n background:linear-gradient(90deg,#48a7ff,var(--lyra-accent)) top/100% 2px no-repeat,linear-gradient(180deg,#204463aa,#19335750);\n box-shadow:0 2px 12px #1cb2ff13;color:#e0f4ff\n}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active .workspace-tab-header-inner-icon{color:var(--lyra-accent)}\nbody.lyra-on .workspace :is(.nav-file-title,.nav-folder-title).is-active{color:#dcf6ff;background-color:#3379a745;box-shadow:inset 2px 0 var(--lyra-accent)}\nbody.lyra-on:not(.lyra-right) .workspace .mod-root .sidebar-toggle-button{display:none}\nbody.lyra-on .workspace .mod-root :is(.workspace-tab-header-inner-title,.view-header-title){font-weight:500}\nbody.lyra-on .workspace .mod-root .cm-scroller::-webkit-scrollbar-thumb,body.lyra-on .workspace .markdown-preview-view::-webkit-scrollbar-thumb{background:#92bbeb3b}\nbody.lyra-on .workspace-leaf-content:is([data-type=calendar],[data-type=copilot-chat-view]){--background-primary:#0a1930;--background-secondary:#10223f;--interactive-accent:#24678d;--text-normal:#d2e5fc;--text-muted:#a6bfdf;--color-accent:var(--lyra-accent);color:var(--text-normal)}\nbody.lyra-on .status-bar{position:relative;flex:none;align-self:stretch;display:flex;min-height:24px;max-height:34px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;color:#9db8da;background:#09162dc9;border:0;border-top:1px solid #7cabdf25;border-radius:0}\nbody.lyra-on .workspace .mod-root .lyra-shelf{display:none!important}\nbody.lyra-on .workspace .mod-root:is(.workspace-split),body.lyra-on .workspace .mod-root .workspace-split{min-height:0;min-width:0}\nbody.lyra-on .workspace .workspace-split.lyra-single>:is(.workspace-split,.workspace-tabs):not(.lyra-shelf){flex:1 1 0!important}\nbody.lyra-on .workspace .workspace-split.lyra-single>:is(.workspace-split,.workspace-tabs)>.workspace-leaf-resize-handle{display:none}\nbody.lyra-on:not(.lyra-left) .workspace .mod-left-split,\nbody.lyra-on:not(.lyra-right) .workspace .mod-right-split{\n position:absolute!important;left:-200vw!important;right:auto!important;top:0!important;pointer-events:none;opacity:0;\n /* Skip layout and paint outside the viewport. Search and keyboard focus can still reveal the panel. */\n content-visibility:auto\n}\nbody.lyra-on.lyra-left .workspace .mod-left-split{\n position:absolute;z-index:var(--layer-sidedock,10);left:0;top:0;height:100%;\n max-width:calc(100% - 92px);background:#0c1c35fa;box-shadow:inset 0 0 0 1px #6ec9ff4d,0 14px 45px #03091591;\n}\nbody.lyra-on.lyra-left .workspace>.lyra-rail~.workspace-split.mod-left-split{left:calc(var(--lyra-rail-width) + var(--lyra-gap))}\nbody.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-container{padding-left:0;transition:none}\nbody.lyra-on.ribbon-vertical-expand.labeled-nav:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-header-container{margin-left:0;transition:none}\nbody.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-sidedock-vault-profile{padding-left:8px;transition:none}\nbody.lyra-on.lyra-right .workspace .mod-right-split{max-width:min(465px,45vw)}\nbody.lyra-on .modal.lyra-settings{background:linear-gradient(145deg,#10233e,#09162c);color:var(--lyra-text);border:1px solid var(--lyra-line);border-radius:16px;--text-normal:#e0eeff;--text-muted:#99b4d5;--background-modifier-border:#85b1e830;--interactive-accent:#23789b;--background-modifier-form-field:#0a1529}\n@media(max-width:1040px){\n body.lyra-on .lyra-head{gap:5px}\n body.lyra-on .lyra-head time{display:none}\n body.lyra-on .lyra-context{flex-basis:236px}\n}\n@media(max-width:815px){\n body.lyra-on .lyra-head [data-lyra=command]{width:34px;background:transparent;border:0}\n body.lyra-on .lyra-head :is([data-lyra=command],[data-lyra=focus]) :is(.lyra-label,kbd){display:none}\n body.lyra-on .lyra-head [data-lyra=desk]{padding-inline:7px}\n body.lyra-on .lyra-head [data-lyra=brand]{margin-right:0;padding:0}\n}\n@media(max-width:630px){\n body.lyra-on .lyra-head :is(.lyra-type,.lyra-label){display:none}\n body.lyra-on .lyra-head{gap:1px}\n body.lyra-on .lyra-head button{padding-inline:5px}\n body.lyra-on.lyra-right .workspace .mod-right-split{position:absolute;right:10px;top:10px;bottom:10px;height:auto;max-width:calc(100% - 85px);z-index:var(--layer-sidedock,10)}\n}\n}\n/* Lyra 2.0 · native notes. Retain the user's daily-note palette and print styles. */\n@media screen {\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-source-view.mod-cm6, .markdown-preview-view):not(.daily, .daily *, .markdown-embed *) {\n    --font-text-size: var(--lyra-font, 16px);\n    --font-adaptive-normal: var(--font-text-size);\n    --line-height-normal: 1.83;\n    --text-normal: color-mix(in srgb, var(--lyra-text) 93%, #0d2039);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #809abc;\n    --text-accent: var(--lyra-accent);\n    --text-accent-hover: color-mix(in srgb, var(--lyra-accent) 58%, white);\n    --bold-color: #ebfbff;\n    --italic-color: #bfd8f6;\n    --caret-color: var(--lyra-accent);\n    --text-selection: #3986c364;\n    --text-highlight-bg: #d7a54750;\n    --hr-color: #7fb7fd44;\n    --indentation-guide-color: #86b3ef2e;\n    --indentation-guide-color-active: #79c5f482;\n\n    --h1-color: #effaff;\n    --h2-color: #a7ddff;\n    --h3-color: #d3dfff;\n    --h4-color: #bed6fd;\n    --h5-color: #c6c8ed;\n    --h6-color: #a8bcdd;\n    --h1-size: 2.08em;\n    --h2-size: 1.43em;\n    --h3-size: 1.14em;\n    --h4-size: 1.08em;\n    --h5-size: 1em;\n    --h6-size: .97em;\n    --h1-weight: 600;\n    --h2-weight: 600;\n    --h3-weight: 600;\n    --h1-letter-spacing: .01em;\n    --h2-letter-spacing: .02em;\n    --h1-line-height: 1.36;\n    --h2-line-height: 1.55;\n    --h3-line-height: 1.55;\n    --inline-title-size: var(--h1-size);\n    --inline-title-line-height: var(--h1-line-height);\n    --inline-title-weight: var(--h1-weight);\n    --inline-title-color: var(--h1-color);\n    --inline-title-margin-bottom: .45em;\n\n    --link-color: var(--lyra-accent);\n    --link-color-hover: var(--text-accent-hover);\n    --link-external-color: #98d8ff;\n    --link-external-color-hover: #caf0ff;\n    --link-unresolved-color: #cabfff;\n    --link-unresolved-opacity: .85;\n    --link-unresolved-decoration-color: #c5b1fd99;\n    --tag-color: #8ce5ff;\n    --tag-color-hover: #d5f6ff;\n    --tag-background: #1643616e;\n    --tag-background-hover: #23577896;\n    --tag-border-color: #75dbfd3b;\n    --tag-border-color-hover: #75dbfd77;\n    --tag-border-width: 1px;\n    --tag-radius: 6px;\n    --tag-size: .86em;\n    --tag-padding-x: .53em;\n    --tag-padding-y: .13em;\n    --list-marker-color: #88c7f5;\n    --list-marker-color-hover: var(--lyra-accent);\n    --list-marker-color-collapsed: var(--lyra-accent);\n    --checkbox-color: var(--lyra-accent);\n    --checkbox-color-hover: var(--text-accent-hover);\n    --checkbox-marker-color: #0a1c32;\n    --checkbox-border-color: #7391b5;\n    --checkbox-border-color-hover: var(--lyra-accent);\n    --checklist-done-color: var(--lyra-muted);\n\n    --code-normal: #d4e6fa;\n    --code-background: #061124cf;\n    --code-border-width: 1px;\n    --code-border-color: #84b9f838;\n    --code-radius: 9px;\n    --code-size: .93em;\n    --code-keyword: #d7a7ff;\n    --code-comment: #80a7c7;\n    --code-string: #9ce5c6;\n    --code-value: #ffbd83;\n    --code-function: #91e7ff;\n    --code-property: #a1c5ff;\n    --code-tag: #91d2ff;\n    --code-important: #ffabbc;\n    --code-operator: #b2cbec;\n    --code-punctuation: #cad8f4;\n    --code-bracket-background: #456b9675;\n\n    --blockquote-border-thickness: 2px;\n    --blockquote-border-color: #75d5ff;\n    --blockquote-color: #c8e5fb;\n    --blockquote-background-color: #17436a44;\n    --callout-default: 117, 213, 255;\n    --callout-info: 117, 213, 255;\n    --callout-blend-mode: normal;\n    --callout-radius: 9px;\n    --callout-border-opacity: .25;\n    --callout-title-weight: 600;\n    --table-background: #08182d55;\n    --table-border-color: #8ebafb30;\n    --table-header-border-color: #8ebafb38;\n    --table-header-background: #3d78aa33;\n    --table-header-background-hover: #3d78aa55;\n    --table-header-color: #9ce2ff;\n    --table-header-weight: 600;\n    --table-text-color: var(--text-normal);\n    --table-text-size: calc(var(--font-text-size) * .93);\n    --table-header-size: var(--table-text-size);\n    --table-line-height: 1.6;\n    --table-row-background-hover: #65bbff11;\n    --table-row-alt-background-hover: #65bbff16;\n    --table-selection: #4facff38;\n    --table-selection-border-color: var(--lyra-accent);\n\n    --metadata-label-text-color: var(--lyra-muted);\n    --metadata-label-text-color-hover: #d0e6ff;\n    --metadata-input-text-color: var(--lyra-text);\n    --metadata-divider-color: #7ca4d928;\n    --metadata-divider-color-hover: #7ca4d949;\n    --metadata-divider-color-focus: var(--lyra-accent);\n    --metadata-property-background-hover: #4b98d315;\n    --metadata-property-background-active: #4b98d321;\n    --metadata-input-background-active: #142c48;\n    --metadata-property-radius: 6px;\n  }\n\n  /* Keep folding affordances, native selections, mixed-language titles and\n     editable line contents intact. The decorative stripe only paints in reading mode. */\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.inline-title, .markdown-rendered h1, .HyperMD-header-1):not(.daily *) {\n    text-shadow: 0 2px 20px #89c7ff21;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:not(.daily *, .callout *, .el-embed *) {\n    padding-inline-start: .62em;\n    background-image: linear-gradient(var(--lyra-accent),var(--lyra-accent));\n    background-position: left center;\n    background-repeat: no-repeat;\n    background-size: 3px .88em;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:dir(rtl) { background-position: right center; }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered blockquote, .cm-blockquote-border):not(.daily *) {\n    border-radius: 2px 8px 8px 2px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered blockquote:not(.daily *) {\n    background-image: linear-gradient(100deg, #21608b32, transparent);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.math-block, .math-inline, .cm-math):not(.daily *) {\n    color: #c2e5ff;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered pre:not(.daily *) {\n    line-height: 1.66;\n    box-shadow: 0 4px 15px #02072120;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered :not(pre) > code, .cm-s-obsidian .cm-line:not(.HyperMD-codeblock) span.cm-inline-code):not(.daily *, .obsidian-search-match-highlight) {\n    --code-background: #5d9dd729;\n    --code-normal: #aeeeff;\n    --code-radius: 4px;\n    --code-border-width: 0px;\n    background-color: var(--code-background);\n    color: var(--code-normal);\n  }\n\n  /* Obsidian's own command palette, quick switcher, completion and search\n     menus retain their handlers, item measurements and keyboard focus. */\n  body.lyra-on :is(.prompt, .suggestion-container) {\n    --prompt-background: #0d1d34;\n    --prompt-border-color: #38536f;\n    --prompt-border-width: 1px;\n    --suggestion-background: #0d1d34;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #8ea6c8;\n    --text-accent: var(--lyra-accent);\n    --background-modifier-hover: #1b3855;\n    --background-modifier-border: #83aee929;\n    --background-secondary: #10233b;\n    --background-primary: #0d1d34;\n    --caret-color: var(--lyra-accent);\n    color: var(--lyra-text);\n    border-color: #38536f;\n    border-radius: 13px;\n    box-shadow: 0 22px 70px #02091470;\n  }\n  body.lyra-on .prompt input.prompt-input {\n    color: var(--lyra-text);\n    border-color: #83aee937;\n    caret-color: var(--lyra-accent);\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) .suggestion-item {\n    border-radius: 7px;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container:not(.combobox), .combobox.has-input-focus)\n  .suggestion-item.is-selected {\n    background-color: #1b3855;\n    color: #9cecff;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) :is(.suggestion-highlight, .suggestion-hotkey) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .prompt .prompt-instructions {\n    color: var(--lyra-muted);\n    border-color: #83aee929;\n  }\n}\n.lyra-context{min-height:0;min-width:0;container-type:size;contain:layout style paint}\n.lyra-context[hidden],.lyra-context [hidden]{display:none!important}\n.lyra-context .lyc-grid{\n height:100%;min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);\n grid-template-rows:minmax(136px,1.1fr) minmax(223px,1fr) auto;\n color:var(--lyra-text);font:13px/1.45 var(--font-interface);overflow:auto;scrollbar-width:thin\n}\n.lyra-context .lyc-grid *{box-sizing:border-box}\n.lyra-context .lyc-grid button{\n background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;\n font:inherit;min-width:0;border:0;border-radius:6px;gap:6px;padding:0;margin:0;box-shadow:none;\n cursor:var(--cursor-link,pointer);height:auto;letter-spacing:normal;text-transform:none\n}\n.lyra-context .lyc-grid button:enabled:hover{background-color:#6fbff41a;color:var(--lyra-accent)}\n.lyra-context .lyc-grid button:focus-visible{outline:2px solid var(--lyra-accent);outline-offset:-1px}\n.lyra-context .lyc-grid button:disabled{pointer-events:auto;opacity:1;cursor:default}\n.lyra-context .lyc-grid .lyc-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}\n.lyra-context .lyc-grid .lyc-icon svg{height:16px;width:16px;stroke-width:1.8}\n.lyra-context .lyc-grid .lyc-card{\n position:relative;display:flex;flex-flow:column;min-width:0;overflow:hidden;\n border-radius:15px;border:1px solid var(--lyra-line);border-top-color:#abdbff59;\n background:var(--lyra-panel);box-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 12px 26px #02071526\n}\n.lyra-context .lyc-card::before{content:\"\";position:absolute;top:0;height:1px;width:62%;left:8%;background:linear-gradient(90deg,transparent,#7aeaff8a,transparent);pointer-events:none}\n.lyra-context .lyc-grid .lyc-local{contain:layout paint;background:radial-gradient(ellipse at 52% 60%,#1a41785e,#06122b91 80%),var(--lyra-panel)}\n.lyra-context .lyc-head,.lyra-context .lyc-tabs,.lyra-context .lyc-jump{display:flex;align-items:center;gap:8px;padding:0 12px 0 15px;flex:none;height:42px;font-weight:500}\n.lyra-context .lyc-head>.lyc-icon{color:#88deff}\n.lyra-context .lyc-head small{margin-left:auto;font:10px var(--font-monospace);letter-spacing:.09em;color:#90afd6}\n.lyra-context .lyc-head button,.lyra-context .lyc-jump button,.lyra-context .lyc-tabs button[data-lyc=expand]{width:25px;height:25px;color:#a4bde1}\n.lyra-context .lyc-portal{position:relative;min-height:0;flex:1;container-type:size}\n.lyra-context .lyc-plot{position:absolute;inset:0 0 min(50px,35cqh)}\n.lyra-context .lyc-caption{\n position:absolute;z-index:3;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\n max-width:calc(100% - 8px);font:500 12px/1.45 var(--font-interface);color:#e5f7ff;\n background:#0a1d39f5;border:1px solid #75c9ff57;border-radius:6px;padding:3px 7px;box-shadow:0 3px 12px #04132680\n}\n.lyra-context .lyc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}\n.lyra-context .lyc-land,.lyra-context .lyc-wires{position:absolute;inset:0;width:100%;height:100%}\n.lyra-context .lyc-land{isolation:isolate;container-type:size;user-select:none}\n.lyra-context .lyc-wires{pointer-events:none}\n.lyra-context .lyc-wires path{fill:none;stroke:#87baff6b;stroke-width:.9px}\n.lyra-context .lyc-wires path.lyc-active-edge{stroke:#91e3ffbf;stroke-width:1.2px}\n.lyra-context .lyc-land .lyc-node{\n position:absolute;top:0;left:0;width:21px;height:21px;border-radius:50%;\n cursor:grab;touch-action:none;transition:none;\n background:radial-gradient(circle,#93c4ff2b,transparent 72%)\n}\n.lyra-context .lyc-land .lyc-node.is-dragging{cursor:grabbing;z-index:3}\n.lyra-context .lyc-land .lyc-node.is-selected{z-index:2}\n.lyra-context .lyc-node::after{content:\"\";width:5px;height:5px;border-radius:50%;background:#e7f8ff;box-shadow:0 0 5px #82dfff,0 0 11px #569aff}\n.lyra-context .lyc-node:nth-child(3n)::after{background:#b5dbff;width:4px;height:4px}\n.lyra-context .lyc-node.lyc-core::after,.lyra-context .lyc-node.is-selected::after,.lyra-context .lyc-node.is-dragging::after,.lyra-context .lyc-node:hover::after{\n width:9px;height:9px;box-shadow:0 0 6px #75e3ff,0 0 15px 3px #588dff,0 0 39px 6px #67abff65;background:white\n}\n.lyra-context .lyc-land .lyc-node.is-selected::after{background:var(--lyra-accent)}\n.lyra-context .lyc-state{position:absolute;bottom:5px;left:0;right:0;color:var(--lyra-muted);text-align:center;font-size:11px;pointer-events:none}\n.lyra-context .lyc-grid .lyc-preview{\n position:absolute;bottom:5px;left:5%;width:90%;display:block;text-align:left;z-index:2;\n background:#0d1f3ced;border:1px solid var(--lyra-line);padding:6px 9px;color:var(--lyra-text);font-size:12px\n}\n.lyra-context .lyc-grid .lyc-preview:hover{background:#142f53}\n.lyra-context .lyc-preview strong,.lyra-context .lyc-launch small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.lyra-context .lyc-grid .lyc-preview strong{color:#c9f0ff;font-weight:600}\n.lyra-context .lyc-grid .lyc-preview strong::after{content:\" ↗\"}\n.lyra-context .lyc-grid .lyc-preview{line-height:1.4;max-height:max(45px,35%);overflow-y:auto;scrollbar-width:thin}\n.lyra-context .lyc-preview span{display:block;white-space:normal;overflow-wrap:anywhere;color:var(--lyra-muted);font-size:11px}\n.lyra-context .lyc-grid .lyc-tray{background:linear-gradient(130deg,#0d254176,#11183980),var(--lyra-panel)}\n.lyra-context .lyc-tabs{font-size:12px;gap:4px;padding-left:9px;border-bottom:1px solid #83b7ff1c}\n.lyra-context .lyc-tabs button{position:relative;height:100%;color:#a2bad9;padding:0 9px}\n.lyra-context .lyc-tabs [data-lyc=expand]{margin-left:auto;padding:0}\n.lyra-context .lyc-years{display:flex;align-items:center;gap:1px;margin-left:auto}\n.lyra-context .lyc-years button{width:21px;height:23px;padding:0;font-variant-numeric:tabular-nums}\n.lyra-context .lyc-years [data-lyc=year]{width:39px;color:#c8e5ff}\n.lyra-context .lyc-years:not([hidden]) + [data-lyc=expand]{margin-left:5px}\n.lyra-context .lyc-tabs button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#53d4ff16,transparent 80%);border-radius:0}\n.lyra-context .lyc-tabs button[aria-pressed=true]::after{content:\"\";position:absolute;bottom:0;left:8px;right:8px;height:1px;background:var(--lyra-accent);box-shadow:0 0 7px #36dbff77}\n.lyra-context .lyc-track,.lyra-context .lyc-cal{display:flex;min-height:0;flex:1;flex-flow:column;padding:0 14px 13px}\n.lyra-context .lyc-pick{display:flex;background:#040e2382;border-radius:7px;padding:3px;margin:10px 0}\n.lyra-context .lyc-pick button{flex:1;font-size:11.5px;color:var(--lyra-muted);height:23px}\n.lyra-context .lyc-pick button[aria-pressed=true]{background:#2850739c;color:#97edff}\n.lyra-context .lyc-map{\n display:grid;grid-template-columns:26px minmax(0,1fr);flex:1;min-height:0;container-type:size;\n color:#adc6e8;font-size:10.5px;line-height:1;white-space:nowrap;--lyc-bar:10px\n}\n.lyra-context .lyc-axis{display:grid;grid-template-rows:15px repeat(7,minmax(0,1fr));gap:3px;align-items:center;padding-bottom:var(--lyc-bar)}\n.lyra-context .lyc-scroll{\n --lyc-col:clamp(13px,min(6.5cqw,calc((100cqh - 46px)/7)),24px);\n display:grid;position:relative;grid-template-rows:15px minmax(0,1fr);grid-template-columns:max-content;gap:3px;\n overflow-x:scroll;overflow-y:hidden;scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior-x:contain\n}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar{height:var(--lyc-bar);display:block;background:transparent}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-track{background:#183253;border-radius:7px;border-top:3px solid transparent;background-clip:padding-box}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-thumb{border-radius:7px;background:#5589ba;border:0;border-top:3px solid transparent;background-clip:padding-box}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-thumb:hover{background-color:#8cd9fa}\n.lyra-context .lyc-months,.lyra-context .lyc-heat{\n display:grid;grid-template-columns:repeat(var(--lyc-weeks,53),var(--lyc-col));gap:3px;align-items:center\n}\n.lyra-context .lyc-heat{grid-template-rows:repeat(7,minmax(0,1fr))}\n.lyra-context .lyc-heat button.lyc-cell{display:block;background:var(--lyc-fill,#1d3455);border-radius:2.5px;width:100%;height:100%}\n.lyra-context .lyc-heat button.lyc-cell[aria-disabled=true]{cursor:default}\n.lyra-context .lyc-heat button.lyc-now{box-shadow:inset 0 0 0 1px #a0d4ffad}\n.lyra-context .lyc-heat button.lyc-cell:enabled:hover{background:var(--lyc-fill,#1d3455);filter:brightness(1.45)}\n.lyra-context .lyc-key{display:flex;margin-top:5px;align-items:center;font-size:11px;gap:4px;white-space:nowrap;color:#9eb7db}\n.lyra-context .lyc-key span{margin-right:auto}\n.lyra-context .lyc-key b{font-weight:500;color:var(--lyra-accent)}\n.lyra-context .lyc-key i{height:9px;width:9px;background:#1d3455;border-radius:2px}\n.lyra-context .lyc-jump{height:36px;gap:4px;padding:0;font-size:12px}\n.lyra-context .lyc-jump button[data-lyc=now]{width:auto;margin-right:auto;color:var(--lyra-text)}\n.lyra-context .lyc-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:1fr;flex:1;min-height:0;align-items:center;justify-items:center;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;color:#b8d7fc}\n.lyra-context .lyc-portal.lyc-inspecting .lyc-state{visibility:hidden}\n.lyra-context .lyc-hint{position:absolute;pointer-events:none;max-width:calc(100% - 12px);font-size:12px;font-weight:500;z-index:5;color:#dbf6ff;background:#091935;border:1px solid #4682a5;border-radius:7px;box-shadow:0 4px 12px #030e2170;padding:6px 9px;line-height:1.4;font-variant-numeric:tabular-nums}\n.lyra-context .lyc-days button>span{pointer-events:none}\n.lyra-context .lyc-days>span{font-size:10px;color:#809abe}\n.lyra-context .lyc-days button{width:100%;height:100%;position:relative}\n.lyra-context .lyc-days button.lyc-has-note::after{content:\"\";position:absolute;width:3px;height:3px;border-radius:50%;background:var(--lyra-accent);bottom:0}\n.lyra-context .lyc-days button:not(.lyc-has-note):not(:hover){color:#8499b7}\n.lyra-context .lyc-grid .lyc-days button.lyc-today{background:#194564;color:#8be8ff;box-shadow:inset 0 0 0 1px #367692}\n.lyra-context .lyc-grid .lyc-launch{\n display:flex;align-items:stretch;text-align:left;gap:8px;padding:14px 16px;font-size:13px;\n background:linear-gradient(120deg,#13284ad9,#252550cb)\n}\n.lyra-context .lyc-launch span:first-child{display:flex;align-items:center;gap:7px}\n.lyra-context .lyc-launch .lyc-icon:first-child{color:#baaaff;filter:drop-shadow(0 0 6px #9072e7)}\n.lyra-context .lyc-launch .lyc-icon:last-child{margin-left:auto}\n.lyra-context .lyc-launch small{font-size:12px;color:#a8bfe0;line-height:1.6}\n.lyra-context .lyc-launch:hover{border-color:#9ecdf9a8}\n@container(max-width:306px){\n .lyra-context .lyc-tabs{gap:2px;padding:0 6px}\n .lyra-context .lyc-tabs button{padding:0 5px}\n .lyra-context .lyc-tabs button[data-lyc=track] .lyc-icon,.lyra-context .lyc-tabs button[data-lyc=calendar] .lyc-icon{display:none}\n .lyra-context .lyc-years:not([hidden]) + [data-lyc=expand]{margin-left:1px}\n}\n@container(max-height:540px){\n .lyra-context .lyc-grid{gap:8px}\n .lyra-context .lyc-head,.lyra-context .lyc-tabs{height:34px}\n .lyra-context .lyc-grid .lyc-launch{padding:10px 14px}\n .lyra-context .lyc-launch small{display:none}\n .lyra-context .lyc-pick{margin:7px 0}\n}\n/* Native navigation and Bases, including Minimal's labelled navigation.\n   Set the resolved tokens on the actual controls. Minimal also derives\n   several of them at body level, above the workbench's colour scope. */\n@media screen {\n  body.lyra-on .horizontal-main-container :is(.workspace-split.mod-left-split,.workspace-split.mod-right-split),\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=search],[data-type=backlink],[data-type=outgoing-link],[data-type=file-explorer],[data-type=bookmarks],[data-type=outline],[data-type=tag],[data-type=git-view],[data-type=bases]) {\n    --bg1: #0b1c35;\n    --bg2: #0a182f;\n    --bg3: #62bcff18;\n    --ui1: #81b9fc2b;\n    --ui2: #84c8ff50;\n    --ui3: #88dbff9c;\n    --tx1: var(--lyra-text);\n    --tx2: #adc4e1;\n    --tx3: #8aa6c9;\n    --background-primary: var(--bg1);\n    --background-secondary: var(--bg2);\n    --background-primary-alt: #112642;\n    --background-secondary-alt: #0c203b;\n    --background-modifier-border: var(--ui1);\n    --background-modifier-border-hover: var(--ui2);\n    --background-modifier-border-focus: var(--ui3);\n    --background-modifier-form-field: #08172ded;\n    --background-modifier-form-field-highlighted: #102744;\n    --background-modifier-hover: var(--bg3);\n    --background-modifier-active-hover: #62bcff2b;\n    --interactive-normal: #152b49;\n    --interactive-hover: #1b3858;\n    --interactive-accent: #206184;\n    --interactive-accent-hover: #26789e;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--tx2);\n    --text-faint: var(--tx3);\n    --text-accent: var(--lyra-accent);\n    --text-on-accent: #f1fbff;\n    --text-selection: #378eda66;\n    --icon-color: #a9c3e6;\n    --icon-color-hover: #def6ff;\n    --icon-color-active: var(--lyra-accent);\n    --icon-color-focused: var(--lyra-accent);\n    --search-icon-color: #88abcf;\n    --scrollbar-bg: transparent;\n    --scrollbar-thumb-bg: #9cc9ff30;\n    --scrollbar-active-thumb-bg: #9cc9ff57;\n    --divider-color: #8ebcf033;\n    --divider-color-hover: var(--lyra-accent);\n    --nav-item-color: #b9cee8;\n    --nav-item-color-hover: #e8f8ff;\n    --nav-item-color-active: #d7f6ff;\n    --nav-item-color-selected: #c4f1ff;\n    --nav-item-background-hover: #5099d821;\n    --nav-item-background-active: #286b9554;\n    --nav-item-background-selected: #2452825e;\n    --nav-collapse-icon-color: #9cbbdc;\n    --nav-collapse-icon-color-collapsed: #809dbf;\n    --nav-indentation-guide-color: #72a6dd33;\n    --vault-profile-color: #c5dcf9;\n    --vault-profile-color-hover: #edf9ff;\n    --dropdown-background: #102744;\n    --search-result-background: #08172dc9;\n    --text-highlight-bg: #3badcf55;\n    --input-shadow: inset 0 0 0 1px var(--ui1);\n    --input-shadow-hover: inset 0 0 0 1px var(--ui2);\n    color: var(--text-normal);\n  }\n\n  body.lyra-on .menu {\n    --menu-background: #0c1e38f7;\n    --menu-border-color: var(--lyra-line);\n    --text-normal: var(--lyra-text);\n    --text-muted: #a7bfdf;\n    --background-modifier-hover: #549bde28;\n    --background-modifier-border: #81b9fc2b;\n    color: var(--lyra-text);\n  }\n\n  /* Bases has a separate sticky table header beneath its query toolbar.\n     Rebind both sets of colors in the native view. Keep all sizing, sorting,\n     virtualized rows, property editors and colored tags under native control. */\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] {\n    --link-color: var(--lyra-accent);\n    --link-color-hover: #bcf5ff;\n    --table-border-color: #89b7ee2e;\n    --bases-table-border-color: var(--table-border-color);\n    --bases-table-group-background: #0c1d36;\n    --bases-table-row-background-hover: #397ab72e;\n    --bases-table-summary-background: #0d213d;\n    --bases-table-summary-background-hover: #193658;\n    --bases-table-cell-background-disabled: #15274166;\n    --bases-table-cell-background-active: #142b49;\n    --bases-table-cell-background-selected: #319de82b;\n    --bases-table-cell-shadow-focus: inset 0 0 0 2px var(--lyra-accent);\n    --bases-table-cell-shadow-active: inset 0 0 0 1px var(--lyra-accent);\n    --bases-group-heading-value-color: #c3e3ff;\n    --bases-table-header-background: #102746;\n    --bases-table-header-background-hover: #1b3b60;\n    --bases-table-header-color: #c2dcfa;\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-header {\n    background-color: #0c1d36;\n    border-color: var(--bases-table-border-color);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-thead {\n    background-color: var(--bases-table-header-background);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-tbody {\n    background-color: var(--background-primary);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .clickable-icon.is-active {\n    color: var(--lyra-accent);\n    background-color: #349ddd22;\n    box-shadow: inset 0 0 0 1px #82deff39;\n  }\n\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header-container {\n    --tab-container-background: #0c1a33a1;\n    background: var(--tab-container-background);\n    border-color: var(--lyra-line);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header-container-inner,\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) :is(.nav-header,.nav-buttons-container) {\n    background: transparent;\n    border-color: var(--ui1);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header {\n    --tab-text-color: var(--tx2);\n    --tab-text-color-focused: #bfd7f3;\n    --tab-text-color-active: var(--lyra-accent);\n    --tab-text-color-focused-active: var(--lyra-accent);\n    --tab-text-color-focused-active-current: var(--lyra-accent);\n    --tab-background-active: transparent;\n    border-radius: 7px;\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header.is-active .workspace-tab-header-inner {\n    background: linear-gradient(100deg,#3175a742,#327fa615);\n    color: var(--lyra-accent);\n    box-shadow: inset 0 0 0 1px #80d4ff33;\n    border-radius: 7px;\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header.is-active :is(.workspace-tab-header-inner-icon,.workspace-tab-header-inner-title) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .workspace .workspace-split.mod-left-split .workspace-sidedock-vault-profile {\n    background: #0a1931a1;\n    border-color: var(--ui1);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=file-explorer] .nav-files-container {\n    --nav-item-background-active: #286b9554;\n    --nav-item-color-active: #ddf8ff;\n    --nav-item-color-selected: #c7f4ff;\n    --nav-item-background-selected: #2452825e;\n  }\n\n  /* Search, backlinks and outgoing links share a renderer. Leave Obsidian's\n     own search adornments, virtualised list metrics and match handlers intact. */\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search],\n  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text] {\n    color: var(--lyra-text);\n    caret-color: var(--lyra-accent);\n    background: #08172de0;\n    border-color: #7ea9db47;\n    border-radius: 8px;\n    box-shadow: inset 0 0 0 1px #639cd729;\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]::placeholder {\n    color: #94b0d1;\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container:focus-within {\n    --search-icon-color: var(--lyra-accent);\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]:focus,\n  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text]:focus {\n    background: #0b203e;\n    border-color: color-mix(in srgb,var(--lyra-accent) 60%,#22456e);\n    box-shadow: 0 0 0 2px #4fc6ff24,inset 0 0 0 1px #81d9ff47;\n  }\n  body.lyra-on .workspace .search-results-info :is(.dropdown,.search-results-result-count) {\n    color: #a6c4e5;\n    background-color: transparent;\n  }\n  body.lyra-on .workspace .search-results-info .dropdown option {\n    color: var(--lyra-text);\n    background: #102541;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-title {\n    color: #cbe8ff;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-matches {\n    background: #08172dc9;\n    border-radius: 8px;\n    color: #bfd4ed;\n    box-shadow: 0 0 0 1px #7fb3f233;\n  }\n  body.lyra-on .workspace .search-result-file-matches .search-result-file-match {\n    border-color: #729cd02d;\n  }\n  body.lyra-on .workspace .search-result-file-matches .search-result-file-match:is(:hover,.is-selected,.is-active) {\n    color: #e5f6ff;\n    background-color: #2357856e;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-matched-text {\n    color: #e1fbff;\n    background: #287c9b8a;\n    box-shadow: inset 0 -1px 0 #6ae9ff96;\n    border-radius: 3px;\n  }\n\n  /* Local variables preserve the existing plugins' own rendering and controls. */\n  body.lyra-on .workspace .workspace-leaf-content[data-type=calendar] :is(#calendar-container,.container) {\n    --color-text-title: #e0edff;\n    --color-text-heading: #97b7d9;\n    --color-text-day: #c5d8f0;\n    --color-text-weeknum: #819ec2;\n    --color-text-today: var(--lyra-accent);\n    --color-button: #acc4e3;\n    --color-arrow: #a2bcde;\n    --color-dot: #79d8f5;\n    --color-background-heading: transparent;\n    --color-background-weeknum: transparent;\n    --color-background-day: transparent;\n    --color-background-weekend: #4288bf09;\n    --interactive-accent: #215b80;\n    --interactive-accent-hover: #246f9a;\n    --text-on-accent: #e4fbff;\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=copilot-chat-view] {\n    --background-primary: #0a1a33;\n    --background-primary-alt: #0c2241;\n    --background-secondary: #102440;\n    --background-secondary-alt: #142945;\n    --background-modifier-form-field: #08172d;\n    --background-modifier-border: #80baff3b;\n    --background-modifier-border-hover: #80baff73;\n    --background-modifier-hover: #569bea22;\n    --dropdown-background: #132948;\n    --text-muted: #acc7e8;\n    --text-faint: #8da9cd;\n    --text-accent: var(--lyra-accent);\n    --code-background: #061124;\n    --interactive-normal: #163452;\n    --interactive-hover: #204461;\n    --interactive-accent: #24678d;\n    --interactive-accent-hover: #267ca7;\n  }\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) {\n    --graph-line: #527da9;\n    --graph-node: #b2deff;\n    --graph-node-focused: var(--lyra-accent);\n    --graph-node-tag: #b8adff;\n    --graph-node-attachment: #74d9ca;\n    --graph-node-unresolved: #91aace;\n    --graph-text: #d7ebff;\n    --menu-background: #0c1e38f7;\n    --menu-border-color: var(--lyra-line);\n  }\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) .graph-controls.is-close {\n    background-color: #0c1e38c7;\n    border-color: var(--lyra-line);\n  }\n  /* Third-party tracker controls inherit the workbench surface. Keep colored\n     data points, chart legends, thresholds and SVG fills owned by each plugin. */\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker,.block-language-tracker,.block-language-heatmap-calendar,.heatmap-calendar) {\n    --background-primary: #0a1b33;\n    --background-secondary: #112844;\n    --background-primary-alt: #0c213d;\n    --background-secondary-alt: #173357;\n    --background-modifier-form-field: #0a1c35;\n    --background-modifier-border: #76b7e83b;\n    --background-modifier-hover: #568bd226;\n    --interactive-normal: #173451;\n    --interactive-hover: #214a6c;\n    --text-normal: var(--lyra-text);\n    --text-muted: #adc4e1;\n    --text-faint: #8aa6c9;\n    --icon-color: #b5ccef;\n    --table-header-background: #163255;\n    --table-border-color: #7ebaf536;\n    --table-row-background-hover: #569bea22;\n    --heatmap-calendar-default-bg-color: #1b3353;\n    color: var(--text-normal);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker)\n  :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=datetime-local],textarea) {\n    color-scheme: dark;\n    color: var(--lyra-text);\n    caret-color: var(--lyra-accent);\n    background-color: var(--background-modifier-form-field);\n    border-color: var(--background-modifier-border);\n    box-shadow: inset 0 0 0 1px #90c7f51a;\n    border-radius: 6px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker) :is(input,textarea):focus-visible {\n    border-color: var(--lyra-accent);\n    box-shadow: 0 0 0 2px #4fc6ff24;\n  }\n  body.lyra-on .app-container .status-bar {\n    --status-bar-background: #09162dc9;\n    --status-bar-text-color: #a3bfe1;\n    --background-modifier-hover: #69baff1a;\n    --text-muted: #a3bfe1;\n    --icon-color: #a3bfe1;\n    background: var(--status-bar-background);\n    color: var(--status-bar-text-color);\n    border-color: #7cabdf25;\n  }\n}";
 // Configuration is read at the time of the click. Neither template nor
 // plugin settings are copied to Lyra storage. Paths must remain in the vault.
 function lyraRelative(raw) {
@@ -2156,17 +2240,26 @@ function lyraActivityChart(data,k,prefs,large=false) {
  const scale=large?1.42:1;
  return heading+'<div class="atlas-plot" style="--scale:'+scale+'"><svg class="atlas-scale" viewBox="0 0 38 140" aria-hidden="true">'+labels+'</svg><div class="atlas-chart"><svg viewBox="0 0 '+width+' 140" role="img" aria-label="'+title+'" preserveAspectRatio="none" style="width:'+Math.ceil(width*scale)+'px;min-width:100%">'+axes+path+trendPath+'<g fill="'+tone+'">'+marks+'</g>'+targets+'</svg></div></div>';
 }
-// Ribbon from the approved workspace. Never run the background while the main graph is visible.
-function lyraSky(ribbon,options,signal){
-const win=ribbon.ownerDocument.defaultView,hctx=ribbon.getContext('2d');
-if(!hctx)return {sync(){}};
+// Two cached drawings drift independently on the compositor. No JS animation
+// loop, layout measurements or repeated canvas work during editing.
+function lyraSky(ribbon,options,signal,busy=false){
+const doc=ribbon.ownerDocument,win=doc.defaultView;
+const layers=[0,1].map(i=>{
+ const canvas=doc.createElement('canvas');
+ ribbon.appendChild(canvas);
+ const ctx=canvas.getContext('2d');
+ const drift=canvas.animate?.(i?[
+   {transform:'translate3d(2%,1.9%,0) scale(1.045) rotate(.65deg)'},
+   {transform:'translate3d(-2%,-2%,0) scale(1.01) rotate(-.65deg)'}
+ ]:[
+   {transform:'translate3d(-2.1%,1.4%,0) scale(1.015) rotate(-.55deg)'},
+   {transform:'translate3d(2.1%,-1.9%,0) scale(1.05) rotate(.7deg)'}
+ ],{duration:i?17700:13200,iterations:Infinity,direction:'alternate',easing:'ease-in-out'});
+ drift?.pause();
+ return {canvas,ctx,drift};
+});
 function rand(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}}
-const tau=Math.PI*2,cos=Math.cos,sin=Math.sin,lerp=(a,b,t)=>a+(b-a)*t;
-function fit(c,ct){
- let w=c.clientWidth,h=c.clientHeight,k=Math.min(win.devicePixelRatio||1,1.5,Math.sqrt(1550000/Math.max(1,w*h)));
- if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}
- ct.setTransform(k,0,0,k,0,0);ct.clearRect(0,0,w,h);return [w,h]
-}
+const tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
 function point(ct,x,y,size,energy){
  ct.globalAlpha=energy;
  if(size>=1.16){
@@ -2205,7 +2298,7 @@ function connect(items,max,near,ratio){
 }
 
 const rng=rand(61729),noise=()=>rng()+rng()+rng()-1.5;
-let ambient=0;
+const ambient=0;
 const particles=Array.from({length:160},()=>[rng(),rng(),rng(),rng()]);
 const strands=[0,1,2].map(n=>{
  const verts=Array.from({length:n===0?350:n===1?235:165},()=>{
@@ -2215,12 +2308,12 @@ const strands=[0,1,2].map(n=>{
  const edges=connect(verts,.14,5,2.8);
  return {verts,edges,n,v:verts.map(()=>({x:0,y:0}))}
 });
-function ambientFrame(){
- const [w,h]=fit(ribbon,hctx);if(!w||!h)return;
- const t=ambient*.19,ct=hctx;
+function ambientFrame(ct,w,h,layer){
+ const t=0;
  ct.globalCompositeOperation="lighter";
- particles.forEach(([x,y,z,f])=>point(ct,w*x+sin(t+f*5)*8,h*y+cos(t*.82+z*8)*10,z>.965?1.38:.24+.6*z,.28+f*.26+sin(f*tau+t)*.16));
+ if(layer===0)particles.forEach(([x,y,z,f])=>point(ct,w*x+sin(t+f*5)*8,h*y+cos(t*.82+z*8)*10,z>.965?1.38:.24+.6*z,.28+f*.26+sin(f*tau+t)*.16));
  for(const {verts,edges,n,v} of strands){
+ if((n===0?0:1)!==layer)continue;
  const a=ct.createLinearGradient(0,h*.3,w,h*.55);
  a.addColorStop(0,"#57f1ff");a.addColorStop(.27,"#4591ff");a.addColorStop(.57,n===0?"#64d7ff":"#6e90ff");a.addColorStop(.74,"#8a95ff");a.addColorStop(1,"#c79aff");
  function warp(x,d,z,out){
@@ -2260,30 +2353,54 @@ function ambientFrame(){
  }
  ct.globalCompositeOperation="source-over";
 }
-let timer=0,frame=0,last=0,painted=false;
-const doc=ribbon.ownerDocument;
-function stop(){win.clearTimeout(timer);win.cancelAnimationFrame(frame);frame=timer=last=0}
-function active(){return !signal.aborted && ribbon.isConnected && !doc.hidden && !doc.body.classList.contains("lyra-graph") && options.intensity>0}
-function moving(){return options.motion && doc.hasFocus() && !doc.body.classList.contains('lyra-writing')}
-function tick(now){
+let timer=0,frame=0,width=0,height=0,painted='',running=false;
+const key=()=>width+'x'+height;
+const visible=()=>!signal.aborted&&ribbon.isConnected&&!doc.hidden&&
+ !doc.body.classList.contains('lyra-graph')&&options.intensity>0;
+function stop(){
+ win.clearTimeout(timer);win.cancelAnimationFrame(frame);
+ timer=frame=0;
+}
+function paint(){
  frame=0;
- if(!active()){last=0;return}
- const animate=moving();
- if(!animate&&painted){last=0;return}
- ambient+=last?Math.min(120,now-last)*options.speed/1000:0;
- last=now;ambientFrame();painted=true;
- if(animate)timer=win.setTimeout(()=>{frame=win.requestAnimationFrame(tick)},60)
+ if(!visible()||busy||!width||!height||key()===painted)return;
+ const w=width*1.08,h=height*1.08;
+ const k=Math.min(win.devicePixelRatio||1,1.35,Math.sqrt(1150000/Math.max(1,w*h)));
+ layers.forEach(({canvas,ctx},index)=>{
+   if(!ctx)return;
+   canvas.width=Math.max(1,Math.round(w*k));canvas.height=Math.max(1,Math.round(h*k));
+   ctx.setTransform(k,0,0,k,0,0);ambientFrame(ctx,w,h,index);
+ });
+ painted=key();sync();
 }
-function sync(){
- stop();if(!active())return;
- if(!painted||moving())frame=win.requestAnimationFrame(tick)
+function sync(value=busy){
+ busy=value;
+ const enabled=visible()&&!busy;
+ if(!enabled)stop();
+ else if(width&&height&&painted!==key()&&!frame&&!timer)frame=win.requestAnimationFrame(paint);
+ const moving=!!(enabled&&painted&&doc.hasFocus()&&options.motion&&options.ambient!==false);
+ for(const {drift} of layers)if(drift){
+   if(drift.playbackRate!==options.speed)drift.playbackRate=options.speed;
+   if(moving!==running){if(moving)drift.play();else drift.pause()}
+ }
+ running=moving;
 }
-const ro=new win.ResizeObserver(()=>{painted=false;sync()});
+const ro=new win.ResizeObserver(([{contentRect:box}])=>{
+ const w=Math.round(box.width),h=Math.round(box.height);
+ if(width===w&&height===h)return;
+ width=w;height=h;stop();
+ if(painted&&visible()&&!busy)timer=win.setTimeout(()=>{timer=0;sync()},125);
+ else sync();
+});
 ro.observe(ribbon);
-doc.addEventListener("visibilitychange",sync,{signal});
-win.addEventListener('blur',sync,{signal});
-win.addEventListener('focus',sync,{signal});
-signal.addEventListener('abort',()=>{stop();ro.disconnect()},{once:true});
+const changed=()=>sync();
+doc.addEventListener('visibilitychange',changed,{signal});
+win.addEventListener('blur',changed,{signal});
+win.addEventListener('focus',changed,{signal});
+signal.addEventListener('abort',()=>{
+ stop();ro.disconnect();
+ for(const {drift} of layers)drift?.cancel();
+},{once:true});
 sync();return {sync};
 }
 // The activity map is read-only. Only an explicit calendar action can request a new daily note.
@@ -2297,7 +2414,9 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  let category=0, mode='track', today=dayInShanghai(), month=today.slice(0,7), stats=null;
  let year=Number(today.slice(0,4)), positionedYear=null;
  const dayCache=plugin.dayCache;
- let dirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
+ let busy=false, switching=false, graphDirty=true, activePathName='', blurred=false;
+ const editedDays=new Set();
+ let dirty=true, indexDirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
  const days=new Map(), fmt=ms=>new Date(ms).toISOString().slice(0,10);
  const utc=iso=>Date.parse(iso+'T00:00:00Z');
  const icon=name=>'<span class="lyc-icon" data-lyc-icon="'+name+'" aria-hidden="true"></span>';
@@ -2320,17 +2439,17 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
   '<div class="lyc-cal" hidden><div class="lyc-jump"><button type="button" data-lyc="now" aria-label="回到本月"></button>'+action('prev','上个月','chevron-left')+action('next','下个月','chevron-right')+'</div><div class="lyc-days"></div></div></section>'+
   '<button type="button" class="lyc-card lyc-launch" data-lyc="copilot"><span>'+icon('sparkles')+'Copilot'+icon('arrow-up-right')+'</span><small></small></button></div>';
  for(const n of el.querySelectorAll('[data-lyc-icon]')) setIcon(n,n.dataset.lycIcon);
- const land=$('.lyc-land'), preview=$('.lyc-preview'), caption=$('.lyc-caption');
+ const portal=$('.lyc-portal'), land=$('.lyc-land'), preview=$('.lyc-preview'), caption=$('.lyc-caption');
  const scroll=$('.lyc-scroll'), squares=$('.lyc-heat');
  const live=()=>!disposed&&!signal?.aborted;
- const visible=()=>live()&&!el.hidden&&el.isConnected&&el.clientWidth>0;
+ const visible=()=>live()&&!doc.hidden&&!el.hidden&&el.isConnected;
  function listen(emitter,event,handler) {
    if(!emitter?.on || !emitter?.offref)return;
    const ref=emitter.on(event,handler);
    cleanup.push(()=>emitter.offref(ref));
  }
  function closePreview() {
-   selected=null;caption.hidden=preview.hidden=true;clearTimeout(previewTimeout);
+   selected=null;portal.classList.remove('lyc-inspecting');caption.hidden=preview.hidden=true;clearTimeout(previewTimeout);
    $('.lyc-node.is-selected')?.classList.remove('is-selected');
    highlight(null);
  }
@@ -2343,12 +2462,12 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const name=file.extension==='md'?file.basename:file.name;
    preview.querySelector('strong').textContent=name;
    preview.querySelector('span').textContent=file.path;
-   preview.hidden=false;
+   preview.hidden=false;portal.classList.add('lyc-inspecting');
    // Keep the filename next to the stationary hovered dot, inside the card.
    caption.textContent=name;caption.hidden=false;
-   const w=caption.offsetWidth,above=parseFloat(button.style.top)>50;
-   caption.style.left='clamp(4px, calc('+button.style.left+' - '+w/2+'px), calc(100% - '+(w+4)+'px))';
-   caption.style.top=button.style.top;
+   const w=caption.offsetWidth,above=hot.y>50;
+   caption.style.left='clamp(4px, calc('+hot.x+'% - '+w/2+'px), calc(100% - '+(w+4)+'px))';
+   caption.style.top=hot.y+'%';
    caption.style.transform=above?'translateY(calc(-100% - 12px))':'translateY(12px)';
  }
  // Positions and velocities use the same normalized coordinates as the SVG.
@@ -2361,16 +2480,18 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  function paint(){
    if(!bodies.length)return;
    for(const p of bodies){
-     p.button.style.left=p.x.toFixed(3)+'%';p.button.style.top=p.y.toFixed(3)+'%';
+     // Transform relative to the graph container without moving layout boxes.
+     p.xy=p.x.toFixed(2)+' '+p.y.toFixed(2);
+     p.button.style.transform='translate('+p.x.toFixed(3)+'cqw,'+p.y.toFixed(3)+'cqh) translate(-50%,-50%)';
    }
    let dim='',lit='';
    for(const [a,b] of edges){
-     const d='M'+a.x.toFixed(2)+' '+a.y.toFixed(2)+'L'+b.x.toFixed(2)+' '+b.y.toFixed(2);
+     const d='M'+a.xy+'L'+b.xy;
      if(a===hot||b===hot)lit+=d;else dim+=d;
    }
    wirePath.setAttribute('d',dim);activePath.setAttribute('d',lit);
  }
- function highlight(p){hot=p;paint()}
+ function highlight(p){if(hot!==p){hot=p;paint()}}
  function step(dt){
    const drift=moves();
    if(drift)phase+=dt*(Number(settings.speed)||.6)/60;
@@ -2400,19 +2521,48 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      p.x=bound(p.x+p.vx*dt);p.y=bound(p.y+p.vy*dt,7);
    }
  }
+ // A high-refresh monitor can tick hundreds of times a second. Wake just
+ // before the next decorative frame, and let a drag preempt that wait.
+ let wake=0;
+ function animate(){
+   return visible()&&!switching&&!blurred&&bodies.length&&(grab?.moved||(!busy&&(moves()||settling>0)));
+ }
+ function stop(){
+   if(raf)win.cancelAnimationFrame(raf);
+   if(wake)clearTimeout(wake);
+   wake=raf=last=0;
+ }
  function run(){
-   if(!raf&&live()&&!doc.hidden&&!el.hidden&&bodies.length&&(moves()||grab?.moved||settling>0))
-     raf=win.requestAnimationFrame(tick);
+   if(raf||!animate())return;
+   if(wake){
+     if(!grab?.moved)return;
+     clearTimeout(wake);wake=0;
+   }
+   raf=win.requestAnimationFrame(tick);
  }
  function tick(now){
    raf=0;
-   if(!visible()||doc.hidden||!bodies.length){last=0;return}
+   if(!animate()){last=0;return}
    const elapsed=last?Math.min(now-last,66):16;
-   if(last&&elapsed<(grab?11:31)){run();return}
+   if(last&&elapsed<(grab?10:settling?30:45)){run();return}
    last=now;settling=Math.max(0,settling-elapsed);
    const steps=Math.ceil(elapsed/16.67);
    for(let i=0;i<steps;i++)step(elapsed*.06/steps);
-   paint();run();
+   paint();
+   if(grab||!animate())run();
+   else wake=setTimeout(()=>{wake=0;run()},settling?20:38);
+ }
+ function setBusy(value){
+   if(!live()||busy===value)return;
+   busy=value;
+   if(busy){
+     if(!grab?.moved)stop();
+     clearTimeout(dataTimeout);clearTimeout(graphTimeout);graphTimeout=0;
+   }else if(visible()){
+     run();
+     if(graphDirty)queueGraph();
+     if(dirty)queueLoad();
+   }
  }
  function endDrag(e){
    if(!grab||(e?.pointerId!=null&&grab.id!==e.pointerId))return;
@@ -2449,7 +2599,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(!b||e.button!==0||grab)return;
    blockClick=null;
    const p=bodies[Number(b.dataset.node)];
-   grab={p,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:p.x,y:p.y,moved:false};
+   grab={p,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:p.x,y:p.y,rect:land.getBoundingClientRect(),moved:false};
    b.setPointerCapture(e.pointerId);
  });
  watch(land,'pointermove',e=>{
@@ -2459,17 +2609,26 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      if(Math.hypot(dx,dy)<(e.pointerType==='touch'?7:3))return;
      grab.moved=true;closePreview();highlight(p);p.button.classList.add('is-dragging');
    }
-   const rect=land.getBoundingClientRect();
+   const rect=grab.rect;
    p.x=bound(grab.x+dx*100/Math.max(1,rect.width));
    p.y=bound(grab.y+dy*100/Math.max(1,rect.height),7);
-   paint();run();
+   run();
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])watch(land,type,endDrag);
- watch(win,'blur',()=>{endDrag();closePreview()});
- watch(doc,'visibilitychange',()=>{if(doc.hidden){endDrag();closePreview()}else run()});
+ watch(win,'blur',()=>{blurred=true;endDrag();closePreview();stop()});
+ watch(win,'focus',()=>{blurred=false;run()});
+ watch(doc,'visibilitychange',()=>{if(doc.hidden){endDrag();closePreview();stop()}else refresh()});
  watch(reduced,'change',run);
  function renderGraph() {
-   if(!visible())return;
+   if(!visible()||busy)return;
+   if(!graphDirty){run();return}
+   if(switching){
+     switching=false;
+     land.hidden=false;
+     const state=$('.lyc-state');
+     state.hidden=!state.textContent;
+   }
+   graphDirty=false;
    const path=active?.path, links=cache.resolvedLinks||{}, files=new Map();
    if(path&&get(path)) {
      for(const to of Object.keys(links[path]||{}))if(to!==path)files.set(to,get(to));
@@ -2491,7 +2650,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(graphKey===key&&next.every((f,i)=>nodes[i]===f)){run();return}
    endDrag();graphKey=key;nodes=next;closePreview();blockClick=null;
    const main=nodes[0];
-   $('.lyc-launch small').textContent=main?'在 Copilot 中讨论「'+(main.basename||main.name)+'」':'打开 Copilot 对话';
+   if(!main)header(null);
    const state=$('.lyc-state');
    state.textContent=!main?'打开笔记查看关联':!all.length?'暂无已解析关联':all.length>36?'已显示 36 / '+all.length+' 个关联':'';
    state.hidden=!state.textContent;
@@ -2574,10 +2733,33 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  // Position only once per year. Category changes and file updates preserve
  // the visible weeks, even if the calendar or another view briefly takes over.
  function positionYear(){
-   if(!stats||mode!=='track'||!scroll.clientWidth||year===positionedYear)return;
+   if(!stats||mode!=='track'||year===positionedYear||!scroll.clientWidth)return;
    const cell=squares.querySelector('.lyc-now');
    scroll.scrollLeft=cell?cell.offsetLeft+cell.offsetWidth-scroll.clientWidth*.8:0;
    positionedYear=year;
+ }
+ function cellValues(i,tone){
+   const day=stats.dates[i],yes=!!stats.series[category][i],duration=stats.durations[category]?.[i];
+   const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
+   const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
+   return {yes,detail:labels[category]+' · '+detail,fill:yes?'color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':''};
+ }
+ // Preserve scroll, keyboard focus and all unaffected cells on diary saves.
+ function patchDay(day,result){
+   const i=stats.dates.indexOf(day);
+   if(i<0)return;
+   const tone=lyraHeat(settings)[category],previous=cellValues(i,tone);
+   for(const name of ['series','durations','seconds']){
+     stats[name].forEach((values,k)=>{values[i]=result[name][k][0]});
+   }
+   stats.weights[i]=result.weights[0];
+   const {yes,detail,fill}=cellValues(i,tone);
+   if(previous.detail===detail&&previous.fill===fill)return;
+   const cell=squares.children[i];
+   if(!cell){heat();return}
+   cell.querySelector('.lyc-sr').textContent=day+' · '+detail;
+   cell.style.setProperty('--lyc-fill',fill);
+   if(previous.yes!==yes) $('.lyc-key b').textContent=String(stats.series[category].filter(Boolean).length);
  }
  function heat(){
    dismissHint();
@@ -2594,12 +2776,9 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    for(const [i,day] of stats.dates.entries()){
      const slot=i+offset, col=Math.floor(slot/7)+1, row=(slot%7)+1;
      if(day.endsWith('-01'))monthLine+='<span style="grid-row:1;grid-column:'+col+' / span 3">'+Number(day.slice(5,7))+'月</span>';
-     const yes=!!stats.series[category][i],duration=stats.durations[category]?.[i];
+     const {yes,detail,fill}=cellValues(i,tone);
      if(yes)count++;
-     const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
-     const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
-     const fill=yes?'--lyc-fill:color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':'';
-     grid+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',labels[category]+' · '+detail,'grid-column:'+col+';grid-row:'+row+';'+fill,true);
+     grid+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',detail,'grid-column:'+col+';grid-row:'+row+';'+(fill?'--lyc-fill:'+fill:''),true);
    }
    scroll.style.setProperty('--lyc-weeks',String(cols));
    months.innerHTML=monthLine;squares.innerHTML=grid;
@@ -2643,35 +2822,70 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    expand.hidden=isTrack&&!get(trackerPath);
  }
  async function load(){
-   if(!visible()||reading||!dirty)return;
-   reading=true;dirty=false;const version=invalidated,requested=year;
+   if(!dirty||reading||busy||!visible())return;
+   reading=true;dirty=false;
+   const version=invalidated,requested=year;
+   const alive=()=>live()&&version===invalidated&&!busy&&visible();
    try {
-     readIndex();calendar();updateTabs();
-     const result=await nexusStats(app,today,{year,cache:dayCache,alive:()=>live()&&version===invalidated&&visible()});
-     if(!live()||invalidated!==version)return;
-     if(!result){dirty=true;return}
-     stats=result;heat();
+     const full=indexDirty||!stats||editedDays.size>5;
+     if(indexDirty){readIndex();calendar();updateTabs()}
+     if(full){
+       const result=await nexusStats(app,today,{year,cache:dayCache,alive,dayIndex:days});
+       if(!alive()||!result){dirty=true;return}
+       stats=result;indexDirty=false;heat();
+     }else{
+       for(const day of editedDays){
+         if(!stats.dates.includes(day))continue;
+         const result=await nexusStats(app,day,{days:1,cache:dayCache,alive,dayIndex:days});
+         if(!alive()||!result){dirty=true;return}
+         patchDay(day,result);
+       }
+     }
+     editedDays.clear();
    }catch{
-     if(live()&&invalidated===version)$('.lyc-key').textContent='无法读取日记记录';
+     if(live()&&invalidated===version){
+       indexDirty=true;$('.lyc-key').textContent='无法读取日记记录';
+     }
    }finally{
      reading=false;
-     if(live()&&dirty){
+     if(dirty&&!busy&&visible()){
        if(requested!==year)load();else queueLoad();
      }
    }
  }
  function queueLoad(){
-   clearTimeout(dataTimeout);dataTimeout=setTimeout(load,550);
+   clearTimeout(dataTimeout);
+   if(!busy&&visible())dataTimeout=setTimeout(load,550);
  }
- function invalidate(file,oldPath){
+ function invalidate(file,oldPath,modified=false){
    const relevant=path=>typeof path==='string'&&(path.startsWith(folder)||path===trackerPath);
    if(!relevant(file?.path)&&!relevant(oldPath))return;
+   const day=file?.path?.match(/(?:^|\/)(\d{4}-\d{2}-\d{2})\.md$/i)?.[1];
+   if(modified&&!day)return;
    dayCache.delete(file?.path);dayCache.delete(oldPath);
+   if(!modified)indexDirty=true;
+   else if(days.get(day)===file.path)editedDays.add(day);
+   else indexDirty=true;
    dirty=true;invalidated++;queueLoad();
+ }
+ function header(file){
+   $('.lyc-launch small').textContent=file?'在 Copilot 中讨论「'+(file.basename||file.name)+'」':'打开 Copilot 对话';
  }
  function refresh(file){
    if(!live())return;
-   if(file!==undefined)active=file;
+   if(file!==undefined){
+     if(active!==file||activePathName!==file?.path){
+       graphDirty=true;header(file);
+       if(graphKey){
+         // Release the old hover/drag target before Obsidian paints the
+         // next note. Rapid tab changes only need the last graph.
+         switching=true;endDrag();stop();closePreview();
+         land.hidden=true;$('.lyc-state').hidden=true;
+         queueGraph();
+       }
+     }
+     active=file;activePathName=file?.path;
+   }
    if(!visible())return;
    const now=dayInShanghai();
    if(now!==today){
@@ -2679,9 +2893,11 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      if(year===Number(today.slice(0,4))&&year!==Number(now.slice(0,4))){
        year=Number(now.slice(0,4));stats=null;positionedYear=null;heat();
      }
-     today=now;dirty=true;invalidated++;
+     today=now;dirty=indexDirty=true;invalidated++;
    }
-   renderGraph();positionYear();load();
+   if(!switching)renderGraph();
+   else if(!busy&&!graphTimeout)queueGraph();
+   positionYear();if(dirty)load();
  }
  function select(name){
    if(!live())return;
@@ -2723,13 +2939,19 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    }
  },{signal:events.signal});
  el.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview()},{signal:events.signal});
- function queueGraph(){clearTimeout(graphTimeout);graphTimeout=setTimeout(renderGraph,280)}
- for(const event of ['create','delete','modify','rename'])listen(vault,event,invalidate);
+ function queueGraph(){
+   graphDirty=true;
+   clearTimeout(graphTimeout);
+   graphTimeout=0;
+   if(!busy&&visible())graphTimeout=setTimeout(()=>{graphTimeout=0;renderGraph()},switching?125:280)
+ }
+ for(const event of ['create','delete','rename'])listen(vault,event,(file,old)=>invalidate(file,old));
+ listen(vault,'modify',file=>invalidate(file,null,true));
  listen(cache,'resolved',queueGraph);
  const dateTimer=setInterval(()=>{if(visible()&&today!==dayInShanghai())refresh()},60000);
  function destroy(){
    if(disposed)return;
-   disposed=true;events.abort();endDrag();win.cancelAnimationFrame(raf);clearInterval(dateTimer);
+   disposed=true;events.abort();endDrag();stop();clearInterval(dateTimer);
    clearTimeout(graphTimeout);clearTimeout(dataTimeout);clearTimeout(previewTimeout);
    for(const off of cleanup)off();
    signal?.removeEventListener('abort',destroy);
@@ -2737,7 +2959,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  }
  signal?.addEventListener('abort',destroy,{once:true});
  updateTabs();heat();refresh(workspace.getActiveFile?.()||null);
- return {refresh,select,destroy,repaint:heat};
+ return {refresh,select,destroy,repaint:heat,setBusy};
 }
 // Keep each native leaf and ribbon action in its own container. Obsidian owns
 // ribbon order, the visibility menu, drag gestures and third-party callbacks.
@@ -2754,7 +2976,7 @@ class LyraDesk {
    this.plugin=plugin;this.o=plugin.options;this.app=plugin.app;this.ws=this.app.workspace;
    this.doc=this.ws.containerEl?.ownerDocument||document;this.win=this.doc.defaultView;
    this.body=this.doc.body;this.abort=new this.win.AbortController();this.signal=this.abort.signal;
-   this.nodes=[];this.events=[];this.buttons={};this.parked=new Set();
+   this.nodes=[];this.events=[];this.buttons={};this.parked=new Set();this.single=new Set();
    this.left='';this.right=false;this.focus=false;this.pane='track';this.expanded=false;
  }
  add(parent,tag,cls,before=null){
@@ -2828,7 +3050,7 @@ class LyraDesk {
    this.showingGraph=startHome||!!this.plugin.session;
    body.classList.toggle('lyra-graph',this.showingGraph);
    this.style=this.add(doc.head,'style','lyra-css');this.style.textContent=LYRA_CSS;
-   this.sky=this.add(main,'canvas','lyra-sky',main.firstChild);this.sky.setAttribute('aria-hidden','true');
+   this.sky=this.add(main,'div','lyra-sky',main.firstChild);this.sky.setAttribute('aria-hidden','true');
    const head=this.head=this.add(container,'header','lyra-head',main);
    const logo=this.button(head,'brand','Lyra · 知识图谱');logo.innerHTML=LYRA_MARK;
    this.button(head,'desk','工作台','panels-top-left','工作台');
@@ -2865,8 +3087,26 @@ class LyraDesk {
      if(this.collapsed[1]!==c[1])this.right=!c[1];
      this.collapsed=c;this.update()
    });
-   doc.addEventListener('input',e=>{if(e.target.closest?.('.mod-root .cm-editor,.mod-root .inline-title'))this.writing()},{capture:true,signal});
-   doc.addEventListener('beforeinput',e=>{if(e.target.closest?.('.mod-root .cm-editor,.mod-root .inline-title'))this.writing()},{capture:true,signal});
+   const capture={capture:true,passive:true,signal};
+   const editor=e=>e.target.closest?.('.mod-root .cm-editor,.mod-root .inline-title');
+   const typing=e=>{if(editor(e))this.activity(true)};
+   for(const type of ['beforeinput','input','compositionupdate'])doc.addEventListener(type,typing,capture);
+   doc.addEventListener('compositionstart',e=>{
+     if(editor(e)){this.composing=true;this.activity(true)}
+   },capture);
+   const finish=()=>{if(this.composing){this.composing=false;this.activity(true)}};
+   doc.addEventListener('compositionend',finish,capture);
+   doc.addEventListener('focusout',finish,capture);
+   win.addEventListener('blur',finish,{signal});
+   // CodeMirror can handle strokes directly without an input event.
+   doc.addEventListener('keydown',e=>{
+     if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key.length===1||['Backspace','Delete','Enter','Process'].includes(e.key)))typing(e)
+   },capture);
+   const scroll=e=>{
+     if(e.target.closest?.('.workspace'))this.activity(false)
+   };
+   main.addEventListener('wheel',scroll,capture);
+   main.addEventListener('scroll',scroll,capture);
    doc.addEventListener('focusin',e=>{
      if(e.target.closest?.('.mod-left-split')&&!this.left)this.nativeSide('left');
      if(e.target.closest?.('.mod-right-split')&&!this.right)this.nativeSide('right')
@@ -2877,13 +3117,30 @@ class LyraDesk {
    win.addEventListener('resize',()=>this.update(),{signal});
    this.sync()
  }
- writing(){
-   if(this.showingGraph||!this.o.dim||!this.canvas||this.signal.aborted)return;
-   this.win.clearTimeout(this.pause);
-   if(!this.body.classList.contains('lyra-writing')){
-     this.body.classList.add('lyra-writing');this.canvas.sync()
-   }
-   this.pause=this.win.setTimeout(()=>{this.body.classList.remove('lyra-writing');this.canvas.sync()},1700)
+ // Keep native edits synchronous. Only pause our own decorative work.
+ setBusy(busy){
+   if(this.busy===busy)return;
+   this.busy=busy;
+   this.canvas?.sync(busy);
+   this.context?.setBusy(busy||this.showingGraph||this.aside.hidden);
+   this.plugin.trackerNote?.setBusy(busy||this.showingGraph);
+ }
+ activity(typing){
+   if(this.showingGraph||this.signal.aborted)return;
+   if(typing&&this.o.dim&&!this.body.classList.contains('lyra-writing'))this.body.classList.add('lyra-writing');
+   this.setBusy(true);
+   // One deadline for key repeats, inertial scrolling and IME composition.
+   this.resumeAt=Math.max(this.resumeAt||0,this.win.performance.now()+(typing?1450:650));
+   if(this.pause)return;
+   const resume=()=>{
+     this.pause=0;
+     if(this.signal.aborted)return;
+     const left=this.resumeAt-this.win.performance.now();
+     if(left>0){this.pause=this.win.setTimeout(resume,Math.ceil(left));return}
+     if(this.composing)return;
+     this.body.classList.remove('lyra-writing');this.setBusy(false);
+   };
+   this.pause=this.win.setTimeout(resume,typing?1450:650);
  }
  active(leaf){
    if(!leaf||this.signal.aborted)return;
@@ -2920,6 +3177,7 @@ class LyraDesk {
    this.showingGraph=on;
    this.body.classList.toggle('lyra-graph',on);
    if(this.plugin.dead)return;
+   this.plugin.trackerNote?.setBusy(!!this.busy||on);
    this.canvas?.sync();this.sync()
  }
  // Show only the active tab group, even inside a nested horizontal/vertical
@@ -2927,11 +3185,12 @@ class LyraDesk {
  // unloading restore all pinned tabs, handles and original proportions.
  selectGroup(root,active){
    if(!root)return;
-   const next=new Set();
+   const next=new Set(),parents=new Set();
    let split=root;
    while(split.matches('.workspace-split')){
      const branches=[...split.children].filter(n=>n.matches('.workspace-tabs,.workspace-split'));
      if(!branches.length)break;
+     if(branches.length>1)parents.add(split);
      const chosen=branches.find(n=>active&&n.contains(active))||branches[0];
      for(const item of branches)if(item!==chosen)next.add(item);
      split=chosen;
@@ -2939,6 +3198,9 @@ class LyraDesk {
    for(const node of this.parked)if(!next.has(node))node.classList.remove('lyra-shelf');
    for(const node of next)node.classList.add('lyra-shelf');
    this.parked=next;
+   for(const node of this.single)if(!parents.has(node))node.classList.remove('lyra-single');
+   for(const node of parents)if(!this.single.has(node))node.classList.add('lyra-single');
+   this.single=parents;
  }
  more(){
    const menu=new LyraMenu(),button=this.buttons.more[0];
@@ -2973,19 +3235,23 @@ class LyraDesk {
    for(const [k,v] of Object.entries({'left':left,'right':right,'focus':this.focus,'overlay':narrow&&hasAside})){
      body.classList.toggle('lyra-'+k,!!v)
    }
-   this.aside.hidden=!hasAside||graph;
+   const hidden=!hasAside||graph;
+   if(this.aside.hidden!==hidden)this.aside.hidden=hidden;
+   this.context?.setBusy(hidden||!!this.busy);
    for(const [k,on] of Object.entries({brand:graph,desk:!graph,focus:!graph&&this.focus,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
-     for(const b of this.buttons[k])b.setAttribute('aria-pressed',String(!!on))
+     for(const b of this.buttons[k])if(b.getAttribute('aria-pressed')!==String(!!on))b.setAttribute('aria-pressed',String(!!on))
    }
-   this.buttons.focus[0].querySelector('.lyra-label').textContent=this.focus&&!graph?'退出专注':'专注';
+   const label=this.buttons.focus[0].querySelector('.lyra-label'),text=this.focus&&!graph?'退出专注':'专注';
+   if(label.textContent!==text)label.textContent=text;
    if(graph)return;
-   if(!this.canvas&&this.o.intensity>0)this.canvas=lyraSky(this.sky,this.o,this.signal);
+   if(!this.canvas&&this.o.intensity>0)this.canvas=lyraSky(this.sky,this.o,this.signal,!!this.busy);
    if(this.aside.hidden)return;
    if(this.context)this.context.refresh(ws.getActiveFile());
    else this.context=mountLyraContext({app:this.app,doc,el:this.aside,plugin:this.plugin,signal:this.signal,
      openFile:file=>this.openFile(file),openDay:day=>this.plugin.openDay(day,file=>this.openFile(file)),
      openGraph:file=>this.plugin.show(false,file),
      openNative:type=>this.openNative(type),settings:this.o,setIcon});
+   if(this.busy)this.context.setBusy(true);
  }
  async openFile(file){
    if(!file||this.app.vault.getAbstractFileByPath(file.path)!==file)return;
@@ -3049,6 +3315,7 @@ class LyraDesk {
  }
  destroy(){
    if(this.signal.aborted)return;
+   this.plugin.trackerNote?.setBusy(false);
    this.abort.abort();this.win.clearInterval(this.clockTimer);this.win.clearTimeout(this.pause);this.win.cancelAnimationFrame(this.scheduled);
    for(const ref of this.events)this.ws.offref(ref);
    try{this.context?.destroy()}catch(e){console.warn('[Lyra]',e)}
@@ -3061,6 +3328,8 @@ class LyraDesk {
    }
    for(const node of this.parked)node.classList.remove('lyra-shelf');
    this.parked.clear();
+   for(const node of this.single)node.classList.remove('lyra-single');
+   this.single.clear();
    for(const n of this.nodes)n.remove();
    for(const k of Object.keys(this.vars||{}))this.body.style.removeProperty(k);
    for(const k of ['on','motion','focus','left','right','overlay','graph','writing'])this.body.classList.remove('lyra-'+k)
@@ -3069,7 +3338,7 @@ class LyraDesk {
 // Only plugin preferences are persisted, and only after an explicit user change.
 const lyraColors={javaHeat:'#48c9ff',algoHeat:'#9d84ff',wordsHeat:'#5eebcf',workoutHeat:'#ee9ce7',javaBar:'#6cd2fe',algoBar:'#ad9bff',weightLine:'#4ecdc4',trendLine:'#ff6b6b'};
 const lyraHeat=o=>[o.javaHeat,o.algoHeat,o.wordsHeat,o.workoutHeat];
-const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:82,trans:39,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
+const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:82,trans:39,ambient:true,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
 function lyraPrefs(data){
  const o=LYRA_DEFAULTS();
  for(const k of Object.keys(o))if(typeof o[k]==='boolean'&&typeof data?.[k]==='boolean')o[k]=data[k];
@@ -3097,7 +3366,8 @@ function lyraPreferences(plugin,container){
  new Setting(container).setName('强调色').addColorPicker(c=>c.setValue(values.accent).onChange(v=>plugin.change('accent',v)));
  toggle('motion','动态效果','控制背景流动、星光和下次打开图谱时的动画。');
  slide('speed','星网速度',.3,2,.1,' ×');
- toggle('dim','输入时减弱星网','书写期间暂停背景，停笔后自动恢复。');
+ toggle('ambient','工作台星网漂移','关闭后保留静态星网，主图谱和局部图谱仍可交互。');
+ toggle('dim','输入时减弱星网','输入和滚动时始终暂停装饰动画。开启后，输入时同时降低背景亮度。');
  container.createEl('h3',{text:'活动追踪配色'});
  const colorNames=['Java 热力图','算法热力图','英语热力图','健身热力图','Java 时长柱状图','算法时长柱状图','体重折线','体重趋势线'];
  Object.keys(lyraColors).forEach((key,i)=>new Setting(container).setName(colorNames[i]).addColorPicker(c=>c.setValue(values[key]).onChange(v=>plugin.change(key,v))));
@@ -3207,7 +3477,7 @@ class Lyra extends NexusHome{
      if(this.desk){this.hide();this.desk.destroy();this.desk=null}
    }else{
      if(!this.desk){this.hide();this.mount()}
-     this.desk?.apply();this.desk?.context?.repaint?.()
+     this.desk?.apply();if(!key||lyraColors[key])this.desk?.context?.repaint?.()
    }
    if(!key||lyraColors[key])this.trackerNote?.refresh();
    const saved={...this.options};

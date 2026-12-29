@@ -1,14 +1,23 @@
-// Ribbon from the approved workspace. Never run the background while the main graph is visible.
-function lyraSky(ribbon,options,signal){
-const win=ribbon.ownerDocument.defaultView,hctx=ribbon.getContext('2d');
-if(!hctx)return {sync(){}};
+// Two cached drawings drift independently on the compositor. No JS animation
+// loop, layout measurements or repeated canvas work during editing.
+function lyraSky(ribbon,options,signal,busy=false){
+const doc=ribbon.ownerDocument,win=doc.defaultView;
+const layers=[0,1].map(i=>{
+ const canvas=doc.createElement('canvas');
+ ribbon.appendChild(canvas);
+ const ctx=canvas.getContext('2d');
+ const drift=canvas.animate?.(i?[
+   {transform:'translate3d(2%,1.9%,0) scale(1.045) rotate(.65deg)'},
+   {transform:'translate3d(-2%,-2%,0) scale(1.01) rotate(-.65deg)'}
+ ]:[
+   {transform:'translate3d(-2.1%,1.4%,0) scale(1.015) rotate(-.55deg)'},
+   {transform:'translate3d(2.1%,-1.9%,0) scale(1.05) rotate(.7deg)'}
+ ],{duration:i?17700:13200,iterations:Infinity,direction:'alternate',easing:'ease-in-out'});
+ drift?.pause();
+ return {canvas,ctx,drift};
+});
 function rand(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}}
-const tau=Math.PI*2,cos=Math.cos,sin=Math.sin,lerp=(a,b,t)=>a+(b-a)*t;
-function fit(c,ct){
- let w=c.clientWidth,h=c.clientHeight,k=Math.min(win.devicePixelRatio||1,1.5,Math.sqrt(1550000/Math.max(1,w*h)));
- if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}
- ct.setTransform(k,0,0,k,0,0);ct.clearRect(0,0,w,h);return [w,h]
-}
+const tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
 function point(ct,x,y,size,energy){
  ct.globalAlpha=energy;
  if(size>=1.16){
@@ -47,7 +56,7 @@ function connect(items,max,near,ratio){
 }
 
 const rng=rand(61729),noise=()=>rng()+rng()+rng()-1.5;
-let ambient=0;
+const ambient=0;
 const particles=Array.from({length:160},()=>[rng(),rng(),rng(),rng()]);
 const strands=[0,1,2].map(n=>{
  const verts=Array.from({length:n===0?350:n===1?235:165},()=>{
@@ -57,12 +66,12 @@ const strands=[0,1,2].map(n=>{
  const edges=connect(verts,.14,5,2.8);
  return {verts,edges,n,v:verts.map(()=>({x:0,y:0}))}
 });
-function ambientFrame(){
- const [w,h]=fit(ribbon,hctx);if(!w||!h)return;
- const t=ambient*.19,ct=hctx;
+function ambientFrame(ct,w,h,layer){
+ const t=0;
  ct.globalCompositeOperation="lighter";
- particles.forEach(([x,y,z,f])=>point(ct,w*x+sin(t+f*5)*8,h*y+cos(t*.82+z*8)*10,z>.965?1.38:.24+.6*z,.28+f*.26+sin(f*tau+t)*.16));
+ if(layer===0)particles.forEach(([x,y,z,f])=>point(ct,w*x+sin(t+f*5)*8,h*y+cos(t*.82+z*8)*10,z>.965?1.38:.24+.6*z,.28+f*.26+sin(f*tau+t)*.16));
  for(const {verts,edges,n,v} of strands){
+ if((n===0?0:1)!==layer)continue;
  const a=ct.createLinearGradient(0,h*.3,w,h*.55);
  a.addColorStop(0,"#57f1ff");a.addColorStop(.27,"#4591ff");a.addColorStop(.57,n===0?"#64d7ff":"#6e90ff");a.addColorStop(.74,"#8a95ff");a.addColorStop(1,"#c79aff");
  function warp(x,d,z,out){
@@ -102,29 +111,53 @@ function ambientFrame(){
  }
  ct.globalCompositeOperation="source-over";
 }
-let timer=0,frame=0,last=0,painted=false;
-const doc=ribbon.ownerDocument;
-function stop(){win.clearTimeout(timer);win.cancelAnimationFrame(frame);frame=timer=last=0}
-function active(){return !signal.aborted && ribbon.isConnected && !doc.hidden && !doc.body.classList.contains("lyra-graph") && options.intensity>0}
-function moving(){return options.motion && doc.hasFocus() && !doc.body.classList.contains('lyra-writing')}
-function tick(now){
+let timer=0,frame=0,width=0,height=0,painted='',running=false;
+const key=()=>width+'x'+height;
+const visible=()=>!signal.aborted&&ribbon.isConnected&&!doc.hidden&&
+ !doc.body.classList.contains('lyra-graph')&&options.intensity>0;
+function stop(){
+ win.clearTimeout(timer);win.cancelAnimationFrame(frame);
+ timer=frame=0;
+}
+function paint(){
  frame=0;
- if(!active()){last=0;return}
- const animate=moving();
- if(!animate&&painted){last=0;return}
- ambient+=last?Math.min(120,now-last)*options.speed/1000:0;
- last=now;ambientFrame();painted=true;
- if(animate)timer=win.setTimeout(()=>{frame=win.requestAnimationFrame(tick)},60)
+ if(!visible()||busy||!width||!height||key()===painted)return;
+ const w=width*1.08,h=height*1.08;
+ const k=Math.min(win.devicePixelRatio||1,1.35,Math.sqrt(1150000/Math.max(1,w*h)));
+ layers.forEach(({canvas,ctx},index)=>{
+   if(!ctx)return;
+   canvas.width=Math.max(1,Math.round(w*k));canvas.height=Math.max(1,Math.round(h*k));
+   ctx.setTransform(k,0,0,k,0,0);ambientFrame(ctx,w,h,index);
+ });
+ painted=key();sync();
 }
-function sync(){
- stop();if(!active())return;
- if(!painted||moving())frame=win.requestAnimationFrame(tick)
+function sync(value=busy){
+ busy=value;
+ const enabled=visible()&&!busy;
+ if(!enabled)stop();
+ else if(width&&height&&painted!==key()&&!frame&&!timer)frame=win.requestAnimationFrame(paint);
+ const moving=!!(enabled&&painted&&doc.hasFocus()&&options.motion&&options.ambient!==false);
+ for(const {drift} of layers)if(drift){
+   if(drift.playbackRate!==options.speed)drift.playbackRate=options.speed;
+   if(moving!==running){if(moving)drift.play();else drift.pause()}
+ }
+ running=moving;
 }
-const ro=new win.ResizeObserver(()=>{painted=false;sync()});
+const ro=new win.ResizeObserver(([{contentRect:box}])=>{
+ const w=Math.round(box.width),h=Math.round(box.height);
+ if(width===w&&height===h)return;
+ width=w;height=h;stop();
+ if(painted&&visible()&&!busy)timer=win.setTimeout(()=>{timer=0;sync()},125);
+ else sync();
+});
 ro.observe(ribbon);
-doc.addEventListener("visibilitychange",sync,{signal});
-win.addEventListener('blur',sync,{signal});
-win.addEventListener('focus',sync,{signal});
-signal.addEventListener('abort',()=>{stop();ro.disconnect()},{once:true});
+const changed=()=>sync();
+doc.addEventListener('visibilitychange',changed,{signal});
+win.addEventListener('blur',changed,{signal});
+win.addEventListener('focus',changed,{signal});
+signal.addEventListener('abort',()=>{
+ stop();ro.disconnect();
+ for(const {drift} of layers)drift?.cancel();
+},{once:true});
 sync();return {sync};
 }

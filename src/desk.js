@@ -13,7 +13,7 @@ class LyraDesk {
    this.plugin=plugin;this.o=plugin.options;this.app=plugin.app;this.ws=this.app.workspace;
    this.doc=this.ws.containerEl?.ownerDocument||document;this.win=this.doc.defaultView;
    this.body=this.doc.body;this.abort=new this.win.AbortController();this.signal=this.abort.signal;
-   this.nodes=[];this.events=[];this.buttons={};this.parked=new Set();
+   this.nodes=[];this.events=[];this.buttons={};this.parked=new Set();this.single=new Set();
    this.left='';this.right=false;this.focus=false;this.pane='track';this.expanded=false;
  }
  add(parent,tag,cls,before=null){
@@ -87,7 +87,7 @@ class LyraDesk {
    this.showingGraph=startHome||!!this.plugin.session;
    body.classList.toggle('lyra-graph',this.showingGraph);
    this.style=this.add(doc.head,'style','lyra-css');this.style.textContent=LYRA_CSS;
-   this.sky=this.add(main,'canvas','lyra-sky',main.firstChild);this.sky.setAttribute('aria-hidden','true');
+   this.sky=this.add(main,'div','lyra-sky',main.firstChild);this.sky.setAttribute('aria-hidden','true');
    const head=this.head=this.add(container,'header','lyra-head',main);
    const logo=this.button(head,'brand','Lyra · 知识图谱');logo.innerHTML=LYRA_MARK;
    this.button(head,'desk','工作台','panels-top-left','工作台');
@@ -124,8 +124,26 @@ class LyraDesk {
      if(this.collapsed[1]!==c[1])this.right=!c[1];
      this.collapsed=c;this.update()
    });
-   doc.addEventListener('input',e=>{if(e.target.closest?.('.mod-root .cm-editor,.mod-root .inline-title'))this.writing()},{capture:true,signal});
-   doc.addEventListener('beforeinput',e=>{if(e.target.closest?.('.mod-root .cm-editor,.mod-root .inline-title'))this.writing()},{capture:true,signal});
+   const capture={capture:true,passive:true,signal};
+   const editor=e=>e.target.closest?.('.mod-root .cm-editor,.mod-root .inline-title');
+   const typing=e=>{if(editor(e))this.activity(true)};
+   for(const type of ['beforeinput','input','compositionupdate'])doc.addEventListener(type,typing,capture);
+   doc.addEventListener('compositionstart',e=>{
+     if(editor(e)){this.composing=true;this.activity(true)}
+   },capture);
+   const finish=()=>{if(this.composing){this.composing=false;this.activity(true)}};
+   doc.addEventListener('compositionend',finish,capture);
+   doc.addEventListener('focusout',finish,capture);
+   win.addEventListener('blur',finish,{signal});
+   // CodeMirror can handle strokes directly without an input event.
+   doc.addEventListener('keydown',e=>{
+     if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key.length===1||['Backspace','Delete','Enter','Process'].includes(e.key)))typing(e)
+   },capture);
+   const scroll=e=>{
+     if(e.target.closest?.('.workspace'))this.activity(false)
+   };
+   main.addEventListener('wheel',scroll,capture);
+   main.addEventListener('scroll',scroll,capture);
    doc.addEventListener('focusin',e=>{
      if(e.target.closest?.('.mod-left-split')&&!this.left)this.nativeSide('left');
      if(e.target.closest?.('.mod-right-split')&&!this.right)this.nativeSide('right')
@@ -136,13 +154,30 @@ class LyraDesk {
    win.addEventListener('resize',()=>this.update(),{signal});
    this.sync()
  }
- writing(){
-   if(this.showingGraph||!this.o.dim||!this.canvas||this.signal.aborted)return;
-   this.win.clearTimeout(this.pause);
-   if(!this.body.classList.contains('lyra-writing')){
-     this.body.classList.add('lyra-writing');this.canvas.sync()
-   }
-   this.pause=this.win.setTimeout(()=>{this.body.classList.remove('lyra-writing');this.canvas.sync()},1700)
+ // Keep native edits synchronous. Only pause our own decorative work.
+ setBusy(busy){
+   if(this.busy===busy)return;
+   this.busy=busy;
+   this.canvas?.sync(busy);
+   this.context?.setBusy(busy||this.showingGraph||this.aside.hidden);
+   this.plugin.trackerNote?.setBusy(busy||this.showingGraph);
+ }
+ activity(typing){
+   if(this.showingGraph||this.signal.aborted)return;
+   if(typing&&this.o.dim&&!this.body.classList.contains('lyra-writing'))this.body.classList.add('lyra-writing');
+   this.setBusy(true);
+   // One deadline for key repeats, inertial scrolling and IME composition.
+   this.resumeAt=Math.max(this.resumeAt||0,this.win.performance.now()+(typing?1450:650));
+   if(this.pause)return;
+   const resume=()=>{
+     this.pause=0;
+     if(this.signal.aborted)return;
+     const left=this.resumeAt-this.win.performance.now();
+     if(left>0){this.pause=this.win.setTimeout(resume,Math.ceil(left));return}
+     if(this.composing)return;
+     this.body.classList.remove('lyra-writing');this.setBusy(false);
+   };
+   this.pause=this.win.setTimeout(resume,typing?1450:650);
  }
  active(leaf){
    if(!leaf||this.signal.aborted)return;
@@ -179,6 +214,7 @@ class LyraDesk {
    this.showingGraph=on;
    this.body.classList.toggle('lyra-graph',on);
    if(this.plugin.dead)return;
+   this.plugin.trackerNote?.setBusy(!!this.busy||on);
    this.canvas?.sync();this.sync()
  }
  // Show only the active tab group, even inside a nested horizontal/vertical
@@ -186,11 +222,12 @@ class LyraDesk {
  // unloading restore all pinned tabs, handles and original proportions.
  selectGroup(root,active){
    if(!root)return;
-   const next=new Set();
+   const next=new Set(),parents=new Set();
    let split=root;
    while(split.matches('.workspace-split')){
      const branches=[...split.children].filter(n=>n.matches('.workspace-tabs,.workspace-split'));
      if(!branches.length)break;
+     if(branches.length>1)parents.add(split);
      const chosen=branches.find(n=>active&&n.contains(active))||branches[0];
      for(const item of branches)if(item!==chosen)next.add(item);
      split=chosen;
@@ -198,6 +235,9 @@ class LyraDesk {
    for(const node of this.parked)if(!next.has(node))node.classList.remove('lyra-shelf');
    for(const node of next)node.classList.add('lyra-shelf');
    this.parked=next;
+   for(const node of this.single)if(!parents.has(node))node.classList.remove('lyra-single');
+   for(const node of parents)if(!this.single.has(node))node.classList.add('lyra-single');
+   this.single=parents;
  }
  more(){
    const menu=new LyraMenu(),button=this.buttons.more[0];
@@ -232,19 +272,23 @@ class LyraDesk {
    for(const [k,v] of Object.entries({'left':left,'right':right,'focus':this.focus,'overlay':narrow&&hasAside})){
      body.classList.toggle('lyra-'+k,!!v)
    }
-   this.aside.hidden=!hasAside||graph;
+   const hidden=!hasAside||graph;
+   if(this.aside.hidden!==hidden)this.aside.hidden=hidden;
+   this.context?.setBusy(hidden||!!this.busy);
    for(const [k,on] of Object.entries({brand:graph,desk:!graph,focus:!graph&&this.focus,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
-     for(const b of this.buttons[k])b.setAttribute('aria-pressed',String(!!on))
+     for(const b of this.buttons[k])if(b.getAttribute('aria-pressed')!==String(!!on))b.setAttribute('aria-pressed',String(!!on))
    }
-   this.buttons.focus[0].querySelector('.lyra-label').textContent=this.focus&&!graph?'退出专注':'专注';
+   const label=this.buttons.focus[0].querySelector('.lyra-label'),text=this.focus&&!graph?'退出专注':'专注';
+   if(label.textContent!==text)label.textContent=text;
    if(graph)return;
-   if(!this.canvas&&this.o.intensity>0)this.canvas=lyraSky(this.sky,this.o,this.signal);
+   if(!this.canvas&&this.o.intensity>0)this.canvas=lyraSky(this.sky,this.o,this.signal,!!this.busy);
    if(this.aside.hidden)return;
    if(this.context)this.context.refresh(ws.getActiveFile());
    else this.context=mountLyraContext({app:this.app,doc,el:this.aside,plugin:this.plugin,signal:this.signal,
      openFile:file=>this.openFile(file),openDay:day=>this.plugin.openDay(day,file=>this.openFile(file)),
      openGraph:file=>this.plugin.show(false,file),
      openNative:type=>this.openNative(type),settings:this.o,setIcon});
+   if(this.busy)this.context.setBusy(true);
  }
  async openFile(file){
    if(!file||this.app.vault.getAbstractFileByPath(file.path)!==file)return;
@@ -308,6 +352,7 @@ class LyraDesk {
  }
  destroy(){
    if(this.signal.aborted)return;
+   this.plugin.trackerNote?.setBusy(false);
    this.abort.abort();this.win.clearInterval(this.clockTimer);this.win.clearTimeout(this.pause);this.win.cancelAnimationFrame(this.scheduled);
    for(const ref of this.events)this.ws.offref(ref);
    try{this.context?.destroy()}catch(e){console.warn('[Lyra]',e)}
@@ -320,6 +365,8 @@ class LyraDesk {
    }
    for(const node of this.parked)node.classList.remove('lyra-shelf');
    this.parked.clear();
+   for(const node of this.single)node.classList.remove('lyra-single');
+   this.single.clear();
    for(const n of this.nodes)n.remove();
    for(const k of Object.keys(this.vars||{}))this.body.style.removeProperty(k);
    for(const k of ['on','motion','focus','left','right','overlay','graph','writing'])this.body.classList.remove('lyra-'+k)

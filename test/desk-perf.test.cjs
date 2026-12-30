@@ -38,7 +38,7 @@ test('scrolling, edits and Chinese composition share one idle deadline', () => {
     win, signal:new AbortController().signal, showingGraph:false, o:{dim:true},
     canvas:{sync:paused('sky')}, context:{setBusy:paused('panel')},
     plugin:{trackerNote:{setBusy:paused('chart')}}, aside:{hidden:false},
-    body:{classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)}}
+    sky:{classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)}}
   });
   for (let i = 0; i < 135; i++) desk.activity(false);
   assert.equal(pending.size,1);
@@ -58,54 +58,42 @@ test('scrolling, edits and Chinese composition share one idle deadline', () => {
   assert.equal(pending.size,0);
 });
 
-test('sky caches two drawings, coalesces resizes and stops without a background timer', () => {
-  const {win,step,pending} = clock();
-  const doc = new EventTarget(), abort = new AbortController();
-  let resize, draws = 0, disconnected = false, graph = false;
-  const states = [];
-  win.ResizeObserver = class {
-    constructor(fn) { resize = width => fn([{contentRect:{width,height:900}}]); }
-    observe() {}
-    disconnect() { disconnected = true; }
-  };
+test('Static desktop allocates no canvas, timer or animation loop, and respects user activity', () => {
+  const {win,pending} = clock();
+  const doc = new EventTarget(), abort = new AbortController(),media = new EventTarget();
+  win.matchMedia=()=>media;
+  let focused=true, graph=false, speed;
+  const flags = new Set();
   doc.body = {classList:{contains:()=>graph}};
-  doc.hasFocus = () => true;
+  doc.hasFocus = () => focused;
   doc.defaultView = win;
-  const noop = () => {};
-  const gradient = () => ({addColorStop:noop});
-  const ctx = new Proxy({setTransform(){draws++},createLinearGradient:gradient,createRadialGradient:gradient},
-    {get:(o,k)=>o[k]??noop});
-  doc.createElement = () => ({
-    getContext:()=>ctx,
-    animate() {
-      const i = states.length;
-      states.push('initial');
-      return {play(){states[i]='running'},pause(){states[i]='paused'},cancel(){states[i]='canceled'}};
-    }
-  });
-  const options = {motion:true,intensity:82,speed:.6,ambient:true};
-  const sky = load('sky','lyraSky')({ownerDocument:doc,appendChild:noop,isConnected:true},options,abort.signal);
-  resize(1400); step(20);
-  assert.equal(draws,2);
-  assert.deepEqual(states,['running','running']);
+  const surface = {
+    ownerDocument:doc,
+    classList:{toggle(k,on){if(on)flags.add(k);else flags.delete(k)}},
+    style:{setProperty(_,v){speed=v}}
+  };
+  const playing=()=>flags.has('lyra-playing');
+  const options = {motion:true,intensity:72,speed:.6,ambient:false};
+  const sky = load('sky','lyraSky')(surface,options,abort.signal);
+  assert.equal(speed,'30s');
+  assert.equal(flags.size,0);
+  options.ambient=true;sky.sync();
+  assert(playing());
   sky.sync(true);
-  assert.deepEqual(states,['paused','paused']);
-  for (let i=0;i<100;i++) resize(1410+i);
-  step(2000);
-  assert.equal(draws,2);
-  sky.sync(false); step(20);
-  assert.equal(draws,4);
-  resize(1510); resize(1530); resize(1570);
-  step(130); step(20);
-  assert.equal(draws,6);
-  graph=true; sky.sync();
-  assert.deepEqual(states,['paused','paused']);
-  graph=false; options.ambient=false; sky.sync();
-  assert.deepEqual(states,['paused','paused']);
+  assert(!playing());
+  sky.sync(false);
+  assert(playing());
+  graph=true;sky.sync();
+  assert(!playing());
+  graph=false;focused=false;win.dispatchEvent(new Event('blur'));
+  assert(!playing());
+  focused=true;win.dispatchEvent(new Event('focus'));
+  assert(playing());
+  doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));
+  assert(!playing());
+  doc.hidden=false;media.matches=true;media.dispatchEvent(new Event('change'));
+  assert.equal(flags.size,0);
+  abort.abort();media.matches=false;win.dispatchEvent(new Event('focus'));
+  assert(!playing());
   assert.equal(pending.size,0);
-  resize(1600); abort.abort(); step(2000);
-  assert.equal(draws,6);
-  assert.equal(pending.size,0);
-  assert.deepEqual(states,['canceled','canceled']);
-  assert(disconnected);
 });

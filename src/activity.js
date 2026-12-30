@@ -11,7 +11,7 @@ function lyraDayDetail(data,k,i) {
  return label;
 }
 function lyraCellColor(data,k,i,tone) {
- if(!data.series[k][i])return '#1a2944';
+ if(!data.series[k][i])return '#18181a';
  const minutes=data.durations[k]?.[i];
  return tone+(minutes==null?'d9':Math.round(115+140*Math.min(minutes/120,1)).toString(16));
 }
@@ -56,7 +56,7 @@ function lyraActivityChart(data,k,prefs,large=false) {
  for(let i=0;i<=4;i++){
    const value=low+(high-low)*i/4,top=y(value);
    labels+='<text x="32" y="'+(top+3)+'" text-anchor="end">'+Number(value.toFixed(2))+'</text>';
-   axes+='<path d="M0 '+top+'H'+width+'" stroke="#93b9f525"/>';
+   axes+='<path d="M0 '+top+'H'+width+'" stroke="#b6b7bc25"/>';
  }
  entries.forEach(({day,v,i},j)=>{
    const a=x(j), b=y(v),w=Math.min(large?18:13,step*.68);

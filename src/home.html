@@ -1,9 +1,9 @@
 <div id="lazyx-nexus" lang="zh-CN" aria-label="Lyra 知识图谱">
 <style>
 #lazyx-nexus{
-  --ice:#64e4ff;--lit:#e9f4ff;--pale:#96abc9;--violet:#a897ff;--edge:#7db7ff24;--glaze:#0b1428f5;
+  --ice:#c5c6cb;--lit:#f2f3f8;--pale:#a5a6ab;--violet:#a7a8ad;--edge:#afb0b524;--glaze:#0c0c0ef5;
   position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;color-scheme:dark;
-  font:14px/1.5 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--lit);background:#030617;
+  font:14px/1.5 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--lit);background:#040404;
   -webkit-font-smoothing:antialiased;text-align:left;letter-spacing:normal
 }
 #lazyx-nexus *{box-sizing:border-box}
@@ -11,7 +11,7 @@
 #lazyx-nexus :is(h1,h2,h3,p){margin:0;color:inherit}
 #lazyx-nexus button,#lazyx-nexus input{font:inherit;letter-spacing:inherit;line-height:1.4;color:inherit;border:0;box-shadow:none;min-width:0;margin:0;background:transparent}
 #lazyx-nexus button{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:left;cursor:pointer;transition:background-color .18s,color .18s;user-select:none;padding:0;white-space:normal;border-radius:7px}
-#lazyx-nexus button:hover{color:var(--ice);background:#65bcff16}
+#lazyx-nexus button:hover{color:var(--ice);background:#acadb216}
 #lazyx-nexus button:focus-visible,#lazyx-nexus input:focus-visible{outline:2px solid var(--ice);outline-offset:1px}
 #lazyx-nexus svg.lucide{width:17px;height:17px;stroke-width:1.65;flex:none}
 #lazyx-nexus .ico{display:inline-grid;place-items:center;width:19px;height:19px;flex:none}
@@ -24,138 +24,138 @@
 #lazyx-nexus .dim{color:var(--pale);font-size:12px}
 #lazyx-nexus .cyan{color:var(--ice)}
 #lazyx-nexus .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#lazyx-nexus .shell{position:relative;display:flex;flex-direction:column;height:clamp(665px,68cqw,1020px);background:#030613;overflow:hidden}
+#lazyx-nexus .shell{position:relative;display:flex;flex-direction:column;height:clamp(665px,68cqw,1020px);background:#040404;overflow:hidden}
 #lazyx-nexus:fullscreen .shell{height:100dvh}
-#lazyx-nexus .top{position:relative;z-index:9;display:grid;align-items:center;grid-template-columns:1fr minmax(225px,34%) 1fr;gap:15px;padding:0 24px;height:72px;flex:none;background:linear-gradient(#080e21eb,#060c1fbf);border-bottom:1px solid var(--edge)}
+#lazyx-nexus .top{position:relative;z-index:9;display:grid;align-items:center;grid-template-columns:1fr minmax(225px,34%) 1fr;gap:15px;padding:0 24px;height:72px;flex:none;background:linear-gradient(#08080aeb,#070707bf);border-bottom:1px solid var(--edge)}
 #lazyx-nexus .brand{justify-self:start;gap:10px;text-align:left}
 #lazyx-nexus .brand:hover{background:transparent}
-#lazyx-nexus .brand-mark{width:39px;height:39px;background:radial-gradient(circle,#54dfff25,transparent 73%);display:grid;place-items:center;color:var(--ice);filter:drop-shadow(0 0 7px #3baeff8a)}
+#lazyx-nexus .brand-mark{width:39px;height:39px;background:radial-gradient(circle,#bebfc425,transparent 73%);display:grid;place-items:center;color:var(--ice);filter:drop-shadow(0 0 7px #96979c8a)}
 #lazyx-nexus .brand-mark svg.lucide{height:34px;width:34px;stroke-width:1.35}
 #lazyx-nexus .brand-mark i:before{font-size:32px}
-#lazyx-nexus .word{display:block;font:650 20px/1.2 "Segoe UI",Arial,sans-serif;letter-spacing:.21em;color:#f5fbff}
-#lazyx-nexus .vault{display:block;font:11px/1.55 Consolas,monospace;color:#97adcf;letter-spacing:.075em}
+#lazyx-nexus .word{display:block;font:650 20px/1.2 "Segoe UI",Arial,sans-serif;letter-spacing:.21em;color:#f9faff}
+#lazyx-nexus .vault{display:block;font:11px/1.55 Consolas,monospace;color:#a8a9ae;letter-spacing:.075em}
 #lazyx-nexus .lookup{position:relative}
-#lazyx-nexus .inputWrap{height:38px;border-radius:9px;background:#0d1830c4;display:flex;gap:10px;align-items:center;padding:0 12px;border:1px solid #8ac8ff38;color:#88a6cd}
-#lazyx-nexus .inputWrap:focus-within{border-color:#69d8f7aa;box-shadow:0 0 14px #269bf926}
+#lazyx-nexus .inputWrap{height:38px;border-radius:9px;background:#0e0e10c4;display:flex;gap:10px;align-items:center;padding:0 12px;border:1px solid #bfc0c538;color:#9e9fa4}
+#lazyx-nexus .inputWrap:focus-within{border-color:#bebfc4aa;box-shadow:0 0 14px #82838826}
 #lazyx-nexus .inputWrap input{padding:0;width:100%;height:100%;color:var(--lit);outline:none;font-size:13px}
-#lazyx-nexus .inputWrap input::placeholder{color:#91a4c0}
-#lazyx-nexus .key{padding:0 5px;min-width:18px;border-radius:4px;border:1px solid #93baff42;background:#8dbaff0d;text-align:center;color:#90abcf;font:12px/18px Consolas,monospace}
+#lazyx-nexus .inputWrap input::placeholder{color:#9e9fa4}
+#lazyx-nexus .key{padding:0 5px;min-width:18px;border-radius:4px;border:1px solid #b9babf42;background:#b6b7bc0d;text-align:center;color:#a5a6ab;font:12px/18px Consolas,monospace}
 #lazyx-nexus .topright{display:flex;align-items:center;justify-self:end;gap:19px}
 #lazyx-nexus .clock{text-align:right;display:grid;gap:1px}
-#lazyx-nexus #nxTime{font:500 20px/1.15 Consolas,monospace;letter-spacing:.06em;color:#f0f8ff}
-#lazyx-nexus #nxDate{font:11px/1.5 "Segoe UI",sans-serif;color:#9bb1d4;white-space:nowrap;letter-spacing:.03em}
-#lazyx-nexus .demoTag{font:11px/1.55 Consolas,monospace;display:flex;align-items:center;gap:6px;letter-spacing:.085em;color:#adbcda}
-#lazyx-nexus .demoTag:before{content:"";width:5px;height:5px;border-radius:50%;background:#5cf5db;box-shadow:0 0 8px #5cf5db}
-#lazyx-nexus .map{flex:1;position:relative;isolation:isolate;min-height:0;background:radial-gradient(ellipse at 45% 50%,#0a1c45,transparent 74%),#030716}
+#lazyx-nexus #nxTime{font:500 20px/1.15 Consolas,monospace;letter-spacing:.06em;color:#f6f7fc}
+#lazyx-nexus #nxDate{font:11px/1.5 "Segoe UI",sans-serif;color:#adaeb3;white-space:nowrap;letter-spacing:.03em}
+#lazyx-nexus .demoTag{font:11px/1.55 Consolas,monospace;display:flex;align-items:center;gap:6px;letter-spacing:.085em;color:#bbbcc1}
+#lazyx-nexus .demoTag:before{content:"";width:5px;height:5px;border-radius:50%;background:#c7c8cd;box-shadow:0 0 8px #c7c8cd}
+#lazyx-nexus .map{flex:1;position:relative;isolation:isolate;min-height:0;background:radial-gradient(ellipse at 45% 50%,#111113,transparent 74%),#040404}
 #lazyx-nexus canvas{display:block;position:absolute;width:100%;height:100%;inset:0;touch-action:none;user-select:none}
 #lazyx-nexus #nxSpace{cursor:grab}
 #lazyx-nexus .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#lazyx-nexus .world-label{position:absolute;left:0;top:0;will-change:transform;pointer-events:auto;white-space:nowrap;gap:5px;padding:3px 7px;text-shadow:0 1px 4px #030717,0 1px 10px #030717,0 0 15px var(--accent);font-size:14px;font-weight:500;letter-spacing:.025em;color:#f0f6ff;background:radial-gradient(ellipse,#040a1ecc,transparent 76%)}
-#lazyx-nexus .world-label:hover{color:var(--accent);background:#071025da}
+#lazyx-nexus .world-label{position:absolute;left:0;top:0;will-change:transform;pointer-events:auto;white-space:nowrap;gap:5px;padding:3px 7px;text-shadow:0 1px 4px #050505,0 1px 10px #050505,0 0 15px var(--accent);font-size:14px;font-weight:500;letter-spacing:.025em;color:#f5f6fb;background:radial-gradient(ellipse,#070707cc,transparent 76%)}
+#lazyx-nexus .world-label:hover{color:var(--accent);background:#09090bda}
 #lazyx-nexus .world-label .pip{width:5px;height:5px;box-shadow:0 0 7px var(--accent);background:var(--accent);transform:rotate(45deg);flex:none}
 #lazyx-nexus .world-label .num{color:var(--accent);font:11px/1.2 Consolas,monospace;letter-spacing:0}
-#lazyx-nexus .world-label.today{font-size:12px;color:#b9f5ff;background:#08304ab3;border:1px solid #48dfff55;border-radius:20px;padding:3px 9px}
-#lazyx-nexus .meta{position:absolute;left:23px;top:17px;display:flex;align-items:center;gap:14px;pointer-events:none;color:#b0c3df;font-size:12px}
+#lazyx-nexus .world-label.today{font-size:12px;color:#e5e6eb;background:#19191bb3;border:1px solid #bbbcc155;border-radius:20px;padding:3px 9px}
+#lazyx-nexus .meta{position:absolute;left:23px;top:17px;display:flex;align-items:center;gap:14px;pointer-events:none;color:#c1c2c7;font-size:12px}
 #lazyx-nexus .meta div{display:flex;align-items:center;gap:6px}
-#lazyx-nexus .meta .ico{color:#86b4e6}
-#lazyx-nexus .meta b{font:500 15px/1.4 Consolas,monospace;color:#ecf5ff}
-#lazyx-nexus .meta .sep{width:1px;height:12px;background:#759ac755}
-#lazyx-nexus .navback{position:absolute;top:12px;left:20px;background:#0b1a32ed;color:#cceaff;border:1px solid #5491c84a;padding:6px 10px;font-size:13px}
-#lazyx-nexus .rail{position:absolute;top:50%;transform:translateY(-50%);background:linear-gradient(140deg,#121f3994,#071027a8);border:1px solid #a0caff28;backdrop-filter:blur(14px);border-radius:13px;display:flex;flex-direction:column;align-items:center;padding:4px;color:#a6bedf;gap:3px}
+#lazyx-nexus .meta .ico{color:#acadb2}
+#lazyx-nexus .meta b{font:500 15px/1.4 Consolas,monospace;color:#f3f4f9}
+#lazyx-nexus .meta .sep{width:1px;height:12px;background:#90919655}
+#lazyx-nexus .navback{position:absolute;top:12px;left:20px;background:#0e0e10ed;color:#e4e5ea;border:1px solid #8081864a;padding:6px 10px;font-size:13px}
+#lazyx-nexus .rail{position:absolute;top:50%;transform:translateY(-50%);background:linear-gradient(140deg,#12121494,#09090ba8);border:1px solid #c6c7cc28;border-radius:13px;display:flex;flex-direction:column;align-items:center;padding:4px;color:#bbbcc1;gap:3px}
 #lazyx-nexus .rail.left{left:17px}
 #lazyx-nexus .rail.right{right:17px}
 #lazyx-nexus .rail .divider{width:18px;height:1px;background:var(--edge);margin:2px auto}
-#lazyx-nexus .round{width:34px;height:34px;flex:none;color:#adbfde}
-#lazyx-nexus .round.active{color:var(--ice);background:#43afff24}
-#lazyx-nexus .rail .round:is(:hover,.active){color:var(--ice);background:#55cfff1f}
+#lazyx-nexus .round{width:34px;height:34px;flex:none;color:#bdbec3}
+#lazyx-nexus .round.active{color:var(--ice);background:#999a9f24}
+#lazyx-nexus .rail .round:is(:hover,.active){color:var(--ice);background:#b4b5ba1f}
 #lazyx-nexus .corner{position:absolute;right:20px;top:10px;display:flex;align-items:center;gap:5px}
-#lazyx-nexus .corner button{font-size:12px;color:#a7bcdd}
-#lazyx-nexus .corner .reset-net{border:1px solid #75b4ed38;padding:5px 9px;background:#08132cbd;gap:5px}
+#lazyx-nexus .corner button{font-size:12px;color:#babbc0}
+#lazyx-nexus .corner .reset-net{border:1px solid #a8a9ae38;padding:5px 9px;background:#0b0b0dbd;gap:5px}
 #lazyx-nexus .reset-net .lucide{width:14px;height:14px}
-#lazyx-nexus .labels .world-label{pointer-events:none;color:#d2deef;font-weight:400;letter-spacing:.02em;font-size:13px;
- background:none;text-shadow:0 1px 4px #021326,0 0 8px #051329,0 0 12px #041022;padding:2px 6px;gap:0}
+#lazyx-nexus .labels .world-label{pointer-events:none;color:#dcdde2;font-weight:400;letter-spacing:.02em;font-size:13px;
+ background:none;text-shadow:0 1px 4px #0a0a0c,0 0 8px #0a0a0c,0 0 12px #09090b;padding:2px 6px;gap:0}
 #lazyx-nexus .labels .world-label .pip,#lazyx-nexus .labels .world-label .num{display:none}
-#lazyx-nexus .labels .world-label.today{color:#d0ebff;border:none;background:none;font-size:12px}
-#lazyx-nexus .labels .world-label.picked{color:#fff;background:#06162ad6}
-#lazyx-nexus .corner .label-switch{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;color:#afc2d9}
-#lazyx-nexus .corner .label-switch[aria-pressed="false"]{color:#879cb7}
+#lazyx-nexus .labels .world-label.today{color:#e5e6eb;border:none;background:none;font-size:12px}
+#lazyx-nexus .labels .world-label.picked{color:#fff;background:#0c0c0ed6}
+#lazyx-nexus .corner .label-switch{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;color:#bfc0c5}
+#lazyx-nexus .corner .label-switch[aria-pressed="false"]{color:#94959a}
 #lazyx-nexus .corner .label-switch .ico,#lazyx-nexus .corner .label-switch .lucide{width:15px;height:15px}
 @container (max-width:565px){
  #lazyx-nexus .corner .label-switch span:last-child{display:none}
  #lazyx-nexus .labels .world-label{font-size:12px}
 }
-#lazyx-nexus .labels .world-label.picked{color:var(--accent);background:#08142ccc}
+#lazyx-nexus .labels .world-label.picked{color:var(--accent);background:#0c0c0ecc}
 @container (max-width:440px){
  #lazyx-nexus .corner .reset-net{padding:5px 6px}
  #lazyx-nexus .corner .reset-net .ico{display:none}
  #lazyx-nexus .navback:not([hidden])~.corner .reset-net{display:none}
 }
-#lazyx-nexus .world-label{background:radial-gradient(ellipse,#04091de6 11%,#04091d80 58%,transparent 79%);text-shadow:0 2px 3px #030615,0 0 7px #04091d,0 0 14px var(--accent)}
+#lazyx-nexus .world-label{background:radial-gradient(ellipse,#060606e6 11%,#06060680 58%,transparent 79%);text-shadow:0 2px 3px #040404,0 0 7px #060606,0 0 14px var(--accent)}
 @container (max-width:520px){
  #lazyx-nexus .corner{gap:0;right:5px}
  #lazyx-nexus .meta .ico{display:none}
 }
-#lazyx-nexus .hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#8298ba;display:flex;align-items:center;gap:15px;white-space:nowrap;font-size:11px;pointer-events:none;text-shadow:0 1px 4px #030617}
+#lazyx-nexus .hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#909196;display:flex;align-items:center;gap:15px;white-space:nowrap;font-size:11px;pointer-events:none;text-shadow:0 1px 4px #040404}
 #lazyx-nexus .hint span{display:flex;align-items:center;gap:4px}
 #lazyx-nexus .hint .lucide{width:14px;height:14px}
-#lazyx-nexus .skip{position:absolute;bottom:10px;right:16px;font-size:12px;color:var(--ice);padding:6px 10px;background:#0e1e36}
-#lazyx-nexus .dock{position:relative;display:grid;grid-template-columns:.9fr 1.14fr 1fr;gap:0;background:linear-gradient(108deg,#0b1429,#091126 50%,#0d1229);border-top:1px solid #7dbbfa35;padding:16px 0 17px;flex:none;box-shadow:0 -5px 35px #03061533}
-#lazyx-nexus .dock:before{content:"";position:absolute;top:-1px;height:1px;background:linear-gradient(90deg,transparent,#5cccff88,#9176ff88,transparent);left:14%;right:14%}
+#lazyx-nexus .skip{position:absolute;bottom:10px;right:16px;font-size:12px;color:var(--ice);padding:6px 10px;background:#111113}
+#lazyx-nexus .dock{position:relative;display:grid;grid-template-columns:.9fr 1.14fr 1fr;gap:0;background:linear-gradient(108deg,#0c0c0e,#0a0a0c 50%,#0b0b0d);border-top:1px solid #b2b3b835;padding:16px 0 17px;flex:none;box-shadow:0 -5px 35px #04040433}
+#lazyx-nexus .dock:before{content:"";position:absolute;top:-1px;height:1px;background:linear-gradient(90deg,transparent,#b4b5ba88,#8a8b9088,transparent);left:14%;right:14%}
 #lazyx-nexus .unit{padding:0 clamp(14px,2.4cqw,36px);min-width:0}
-#lazyx-nexus .unit+.unit{border-left:1px solid #91baff20}
-#lazyx-nexus .unit-title{width:100%;justify-content:space-between;font-weight:500;color:#dceaff;font-size:13px;margin-bottom:10px}
-#lazyx-nexus .unit-title .en{color:#889fc4;font:11px/1.3 Consolas,monospace;letter-spacing:.1em}
-#lazyx-nexus .unit-title .ico{color:#7897bf}
+#lazyx-nexus .unit+.unit{border-left:1px solid #b8b9be20}
+#lazyx-nexus .unit-title{width:100%;justify-content:space-between;font-weight:500;color:#e8e9ee;font-size:13px;margin-bottom:10px}
+#lazyx-nexus .unit-title .en{color:#98999e;font:11px/1.3 Consolas,monospace;letter-spacing:.1em}
+#lazyx-nexus .unit-title .ico{color:#8d8e93}
 #lazyx-nexus .unit-title svg.lucide{width:15px;height:15px}
 #lazyx-nexus .summary{display:flex;align-items:center;gap:clamp(10px,2cqw,30px);height:80px}
 #lazyx-nexus .donut{display:grid;place-items:center;position:relative;height:66px;aspect-ratio:1;flex:none}
 #lazyx-nexus .donut svg{position:absolute;inset:0;display:block;width:100%;height:100%}
-#lazyx-nexus .donut span{font:500 16px Consolas,monospace;color:#dffbff}
+#lazyx-nexus .donut span{font:500 16px Consolas,monospace;color:#f3f4f9}
 #lazyx-nexus .twoStats{display:grid;grid-template-columns:auto auto;align-items:center;gap:8px clamp(8px,1.4cqw,23px);font-size:12px;color:var(--pale)}
-#lazyx-nexus .twoStats b{font:500 17px/1.4 Consolas,monospace;letter-spacing:-.04em;color:#eff6ff;white-space:nowrap}
-#lazyx-nexus .twoStats small{font:12px "Segoe UI",sans-serif;color:#b4cae5}
-#lazyx-nexus .micro{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;font-size:11px;color:#aabbda;cursor:pointer}
+#lazyx-nexus .twoStats b{font:500 17px/1.4 Consolas,monospace;letter-spacing:-.04em;color:#f5f6fb;white-space:nowrap}
+#lazyx-nexus .twoStats small{font:12px "Segoe UI",sans-serif;color:#c7c8cd}
+#lazyx-nexus .micro{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;font-size:11px;color:#babbc0;cursor:pointer}
 #lazyx-nexus .strip{display:grid;gap:3px}
 #lazyx-nexus .cell{display:block;background:var(--cell);border-radius:2px;height:11px;min-width:0}
 #lazyx-nexus .recent{display:grid;gap:2px}
-#lazyx-nexus .recent button{font-size:12px;gap:7px;padding:3px 0;justify-content:flex-start;color:#c2d2ec;max-width:100%;min-width:0}
-#lazyx-nexus .recent .ico{width:15px;height:15px;color:#839ed0}
+#lazyx-nexus .recent button{font-size:12px;gap:7px;padding:3px 0;justify-content:flex-start;color:#d0d1d6;max-width:100%;min-width:0}
+#lazyx-nexus .recent .ico{width:15px;height:15px;color:#98999e}
 #lazyx-nexus .recent svg.lucide{width:14px;height:14px}
-#lazyx-nexus .recent time{color:#8ea3c6;margin-left:auto;flex:none;font-size:11px}
+#lazyx-nexus .recent time{color:#9d9ea3;margin-left:auto;flex:none;font-size:11px}
 
 #lazyx-nexus .brand{gap:12px}
 #lazyx-nexus .lyra-symbol{display:flex;gap:8px;align-items:center}
-#lazyx-nexus .lyra-symbol svg{stroke:none;fill:#f2f7fc}
+#lazyx-nexus .lyra-symbol svg{stroke:none;fill:#f6f7fc}
 #lazyx-nexus .lyra-icon{width:28px;height:28px;overflow:visible}
 #lazyx-nexus .lyra-type{width:59px;height:24px;transform:translateY(2px)}
 #lazyx-nexus[data-desk] .lyra-symbol,#lazyx-nexus[data-desk] .shell .topright .return{display:none}
 @media(min-width:1041px){#lazyx-nexus[data-desk] .clock #nxTime{display:none}}
 #lazyx-nexus[data-desk] .vault{font:500 13px 'Segoe UI',sans-serif;letter-spacing:.04em}
-#lazyx-nexus[data-desk] .shell .top{background:#0a172cde}
+#lazyx-nexus[data-desk] .shell .top{background:#0d0d0fde}
 @container(min-width:676px){#lazyx-nexus[data-desk] .shell .top{height:57px}}
 @container(max-width:860px){#lazyx-nexus:not([data-desk]) .shell .vault{display:none}}
 </style>
 <style>
-#lazyx-nexus .floater{position:absolute;box-shadow:0 16px 50px #01041091,0 0 32px #1f63f51c;background:linear-gradient(150deg,#101f3bf9,#0a1128fc);border:1px solid #77bbff4a;border-radius:14px;z-index:6;padding:16px;backdrop-filter:blur(22px);font-size:13px;overflow:auto;scrollbar-width:thin;scrollbar-color:#426399 transparent;overscroll-behavior:contain}
+#lazyx-nexus .floater{position:absolute;box-shadow:0 16px 50px #03030391,0 0 32px #5a5b5e1c;background:linear-gradient(150deg,#121214f9,#0a0a0cfc);border:1px solid #b1b2b74a;border-radius:14px;z-index:6;padding:16px;font-size:13px;overflow:auto;scrollbar-width:thin;scrollbar-color:#535457 transparent;overscroll-behavior:contain}
 #lazyx-nexus .panel{left:70px;width:min(310px,calc(100% - 85px));top:50%;transform:translateY(-50%);max-height:calc(100% - 30px)}
 #lazyx-nexus .panel.rhs{left:auto;right:18px}
 #lazyx-nexus .panel.wide{width:min(414px,calc(100% - 80px));left:50%;transform:translate(-50%,-50%)}
 #lazyx-nexus .panel.preview{top:auto;bottom:18px;transform:none;right:18px;left:auto;width:min(280px,calc(100% - 40px))}
 #lazyx-nexus .panel h2{font-size:16px;font-weight:500;overflow-wrap:anywhere}
-#lazyx-nexus .panel p{font-size:13px;line-height:1.8;color:#bfd0e9;margin:10px 0 14px;overflow-wrap:anywhere}
+#lazyx-nexus .panel p{font-size:13px;line-height:1.8;color:#cecfd4;margin:10px 0 14px;overflow-wrap:anywhere}
 #lazyx-nexus .cap{font:11px/1.5 Consolas,monospace;letter-spacing:.14em;color:var(--ice);text-transform:uppercase}
 #lazyx-nexus .panel-head{margin-bottom:10px}
 #lazyx-nexus .panel-head button{width:27px;height:27px}
 #lazyx-nexus .panel-head .dim{overflow-wrap:anywhere}
 #lazyx-nexus .rowBtn{display:flex;justify-content:flex-start;padding:9px 7px;gap:9px;width:100%;font-size:13px;min-width:0}
-#lazyx-nexus .rowBtn .ico{color:#99b2d8}
-#lazyx-nexus .rowBtn .trail{margin-left:auto;font-size:11px;flex:none;color:#91aace}
-#lazyx-nexus .rowBtn.active{background:#53aeff24;color:#a7eeff}
+#lazyx-nexus .rowBtn .ico{color:#aeafb4}
+#lazyx-nexus .rowBtn .trail{margin-left:auto;font-size:11px;flex:none;color:#a4a5aa}
+#lazyx-nexus .rowBtn.active{background:#9d9ea324;color:#dcdde2}
 #lazyx-nexus .rowBtn .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 9px var(--accent);margin-right:4px;flex:none}
-#lazyx-nexus .cta{display:flex;width:100%;background:linear-gradient(100deg,#1184ad4d,#3267c742);color:#9eeaff;padding:9px;border:1px solid #6ad1ff40}
-#lazyx-nexus .section{margin:13px 0 5px;border-top:1px solid #8cbfff23;padding-top:11px}
-#lazyx-nexus .chip{padding:5px 10px;font-size:12px;background:#709bda18;line-height:1.5}
-#lazyx-nexus .chip.sel{color:#93eeff;background:#1399ea33}
+#lazyx-nexus .cta{display:flex;width:100%;background:linear-gradient(100deg,#5e5f624d,#5a5b5e42);color:#d8d9de;padding:9px;border:1px solid #bcbdc240}
+#lazyx-nexus .section{margin:13px 0 5px;border-top:1px solid #babbc023;padding-top:11px}
+#lazyx-nexus .chip{padding:5px 10px;font-size:12px;background:#92939818;line-height:1.5}
+#lazyx-nexus .chip.sel{color:#d7d8dd;background:#78797e33}
 #lazyx-nexus .chips{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
 #lazyx-nexus .task{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}
 #lazyx-nexus .task input{appearance:auto;accent-color:var(--ice);height:15px;width:15px;flex:none}
@@ -164,7 +164,7 @@
 #lazyx-nexus .results .empty{padding:18px}
 #lazyx-nexus .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:4px;margin:12px 0 8px}
 #lazyx-nexus .heat button{width:100%;height:17px;background:var(--cell);border-radius:3px}
-#lazyx-nexus .heat button.sel{box-shadow:0 0 0 1px #d7fcff}
+#lazyx-nexus .heat button.sel{box-shadow:0 0 0 1px #f2f3f8}
 #lazyx-nexus .trend{width:100%;height:62px;display:block;margin:5px 0 2px}
 #lazyx-nexus .panel.wide{padding:12px 16px}
 #lazyx-nexus .panel.wide .panel-head{margin-bottom:6px}
@@ -172,7 +172,7 @@
 #lazyx-nexus .panel.wide .section{margin:7px 0 4px;padding-top:7px}
 #lazyx-nexus .panel.wide .heat{margin:7px 0;gap:3px}
 #lazyx-nexus .panel.wide .heat button{height:15px}
-#lazyx-nexus .bubble{position:absolute;pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap;background:#09152eed;color:#f4faff;border:1px solid #74dcff57;border-radius:7px;padding:6px 9px;font-size:12px;z-index:4}
+#lazyx-nexus .bubble{position:absolute;pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap;background:#0c0c0eed;color:#f8f9fe;border:1px solid #c5c6cb57;border-radius:7px;padding:6px 9px;font-size:12px;z-index:4}
 #lazyx-nexus .focus .dock,#lazyx-nexus .focus .left,#lazyx-nexus .focus .hint{display:none}
 #lazyx-nexus .screenReader{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 @container (max-width:855px){
@@ -231,8 +231,8 @@
  --entry-head:0;--entry-dock:0;--entry-tools:0;--entry-stats:0;--entry-hint:0;
  --ride-x:0px;--ride-y:0px;
 }
-#lazyx-nexus .top{opacity:var(--entry-head);transform:translateY(calc((var(--entry-head) - 1)*36px));background:linear-gradient(#080e21eb,#070f20bd)}
-#lazyx-nexus .dock{opacity:var(--entry-dock);transform:translateY(calc((1 - var(--entry-dock))*46px));z-index:2;background:linear-gradient(115deg,#091328ef,#081428df,#0c142bf0)}
+#lazyx-nexus .top{opacity:var(--entry-head);transform:translateY(calc((var(--entry-head) - 1)*36px));background:linear-gradient(#08080aeb,#09090bbd)}
+#lazyx-nexus .dock{opacity:var(--entry-dock);transform:translateY(calc((1 - var(--entry-dock))*46px));z-index:2;background:linear-gradient(115deg,#0b0b0def,#0b0b0ddf,#0c0c0ef0)}
 #lazyx-nexus .dock .unit{opacity:var(--entry-unit,1);translate:0 calc((1 - var(--entry-unit,1))*14px)}
 #lazyx-nexus .left,#lazyx-nexus .right{opacity:var(--entry-tools)}
 #lazyx-nexus .rail.left{translate:calc((var(--entry-tools) - 1)*30px + var(--ride-x)) var(--ride-y)}
@@ -242,20 +242,20 @@
 #lazyx-nexus .shell.entering :is(.top,.dock,.rail,.corner,.meta,.hint,.labels){pointer-events:none}
 #lazyx-nexus .shell.entering .labels button{pointer-events:none}
 #lazyx-nexus .map{overflow:visible}
-#lazyx-nexus .skip{z-index:14;bottom:18px;right:22px;letter-spacing:.04em;display:flex;align-items:center;gap:9px;font-size:12px;background:#0714289c;color:#cbdff8;padding:8px 13px;border:1px solid #a9cbff3b;border-radius:24px;backdrop-filter:blur(8px)}
+#lazyx-nexus .skip{z-index:14;bottom:18px;right:22px;letter-spacing:.04em;display:flex;align-items:center;gap:9px;font-size:12px;background:#0b0b0d9c;color:#dcdde2;padding:8px 13px;border:1px solid #c8c9ce3b;border-radius:24px;}
 #lazyx-nexus .skip svg{width:16px;height:16px;transform:rotate(-90deg)}
 #lazyx-nexus .skip circle:last-child{stroke-dasharray:44;stroke-dashoffset:var(--progress,44)}
 #lazyx-nexus .shell .top,#lazyx-nexus .shell .dock{will-change:transform,opacity}
 #lazyx-nexus .shell.opening .top{transform-origin:50% 0;transform:perspective(840px) translateY(calc((var(--entry-head) - 1)*35px)) rotateX(calc((var(--entry-head) - 1)*18deg))}
 #lazyx-nexus .shell.opening .dock{transform-origin:50% 100%;transform:perspective(840px) translateY(calc((1 - var(--entry-dock))*46px)) rotateX(calc((1 - var(--entry-dock))*21deg))}
-#lazyx-nexus .shell .map .labels .world-label{transition:none;will-change:auto;color:#e0ebff;text-shadow:0 1px 3px #021326,0 0 5px #051329,0 0 12px #041022}
-#lazyx-nexus .shell .map .labels .world-label.today{color:#c8e9ff}
+#lazyx-nexus .shell .map .labels .world-label{transition:none;will-change:auto;color:#e9eaef;text-shadow:0 1px 3px #0a0a0c,0 0 5px #0a0a0c,0 0 12px #09090b}
+#lazyx-nexus .shell .map .labels .world-label.today{color:#e2e3e8}
 #lazyx-nexus .shell .map .labels .world-label.picked{color:#fff}
-#lazyx-nexus .shell .recent button.locating{color:#c5f2ff;background:linear-gradient(90deg,#5395f827,transparent)}
-#lazyx-nexus .shell .recent button.locating .ico{color:#88eaff}
+#lazyx-nexus .shell .recent button.locating{color:#e6e7ec;background:linear-gradient(90deg,#8b8c9127,transparent)}
+#lazyx-nexus .shell .recent button.locating .ico{color:#d2d3d8}
 #lazyx-nexus .shell .navback{max-width:calc(100% - 288px);min-width:0}
 #lazyx-nexus .shell .navback .cut{white-space:nowrap}
-#lazyx-nexus .navback .destination{color:#a0eafa}
+#lazyx-nexus .navback .destination{color:#d7d8dd}
 #lazyx-nexus .map .panel.preview{pointer-events:auto}
 #lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:nx-arrival .54s cubic-bezier(.22,.58,.28,1) both}
 @keyframes nx-arrival{from{opacity:0;translate:0 13px}to{opacity:1;translate:0 0}}
@@ -268,12 +268,12 @@
 @media(prefers-reduced-motion:reduce){
  #lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:none}
 }
-#lazyx-nexus .shell .top::after,#lazyx-nexus .shell .dock::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 48% 135% at var(--tide,20%) 10%,#69b7ff10,transparent 86%)}
-#lazyx-nexus .shell .top::after{background:radial-gradient(ellipse 33% 135% at calc(100% - var(--tide,20%)) 95%,#7cc7ff13,transparent 80%)}
-#lazyx-nexus .shell .rail .round[data-do="motion"]{color:#bceaff}
+#lazyx-nexus .shell .top::after,#lazyx-nexus .shell .dock::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 48% 135% at var(--tide,20%) 10%,#aaabb010,transparent 86%)}
+#lazyx-nexus .shell .top::after{background:radial-gradient(ellipse 33% 135% at calc(100% - var(--tide,20%)) 95%,#babbc013,transparent 80%)}
+#lazyx-nexus .shell .rail .round[data-do="motion"]{color:#dfe0e5}
 #lazyx-nexus .shell.opening .skip{opacity:var(--skip-lit,1)}
 #lazyx-nexus .shell:not(.opening) .skip{display:none}
-#lazyx-nexus .skip:hover{color:#fff;background:#142844}
+#lazyx-nexus .skip:hover{color:#fff;background:#161618}
 @container (max-width:675px){
  #lazyx-nexus .rail.left,#lazyx-nexus .rail.right{translate:0 calc((1 - var(--entry-tools))*18px)}
  #lazyx-nexus .shell>.skip{right:14px;bottom:14px}
@@ -281,12 +281,12 @@
 :host{color-scheme:dark;display:block;overflow:hidden;user-select:none}
 #lazyx-nexus,#lazyx-nexus .shell{height:100%;width:100%;outline:none}
 #lazyx-nexus .shell .topright{gap:18px}
-#lazyx-nexus .shell .return{color:#bcd1ed;font-size:12px;display:flex;align-items:center;padding:6px 9px;gap:6px;border:1px solid #87acd841}
+#lazyx-nexus .shell .return{color:#cecfd4;font-size:12px;display:flex;align-items:center;padding:6px 9px;gap:6px;border:1px solid #a4a5aa41}
 #lazyx-nexus .shell .return svg{width:15px;height:15px}
 #lazyx-nexus .excerpt{user-select:text;max-height:10em;overflow:auto}
 #lazyx-nexus .excerpt img{display:block;width:100%;height:100px;object-fit:contain;margin-top:5px}
 #lazyx-nexus .panel .task{overflow-wrap:anywhere}
-#lazyx-nexus .panel .task .ico{flex-shrink:0;color:#75dffd}
+#lazyx-nexus .panel .task .ico{flex-shrink:0;color:#c6c7cc}
 #lazyx-nexus .panel .task span{min-width:0}
 #lazyx-nexus .results{max-height:min(52vh,410px)}
 #lazyx-nexus .map .panel.preview{bottom:36px}
@@ -306,12 +306,12 @@
 #lazyx-nexus .unit-title[aria-expanded=true]{color:var(--ice)}
 #lazyx-nexus .unit-title[aria-expanded=true] .ico{transform:rotate(135deg)}
 #lazyx-nexus .unit-title .ico{transition:transform .26s}
-#lazyx-nexus .map .panel.atlas-up{width:var(--fly-width);left:var(--fly-left);max-height:calc(100% - 25px);bottom:11px;top:auto;right:auto;transform:none;transform-origin:50% 100%;padding:15px 17px;background:linear-gradient(144deg,#122644f7,#0a172efc 62%,#0e1830fa);border:1px solid #7cbaff47;box-shadow:0 12px 32px #01041066,0 1px 0 #9cdcff29 inset;z-index:8}
+#lazyx-nexus .map .panel.atlas-up{width:var(--fly-width);left:var(--fly-left);max-height:calc(100% - 25px);bottom:11px;top:auto;right:auto;transform:none;transform-origin:50% 100%;padding:15px 17px;background:linear-gradient(144deg,#161618f7,#0d0d0ffc 62%,#0e0e10fa);border:1px solid #b2b3b847;box-shadow:0 12px 32px #03030366,0 1px 0 #cfd0d529 inset;z-index:8}
 #lazyx-nexus .atlas-up .cap{font-size:10px;letter-spacing:.15em}
 #lazyx-nexus .atlas-up .panel-head{margin-bottom:8px}
-#lazyx-nexus .panel .atlas-section{font-size:12px;color:#94b5d7;padding:9px 0 4px;margin:7px 0 2px;border-top:1px solid var(--edge);font-weight:500}
+#lazyx-nexus .panel .atlas-section{font-size:12px;color:#aeafb4;padding:9px 0 4px;margin:7px 0 2px;border-top:1px solid var(--edge);font-weight:500}
 #lazyx-nexus .panel.atlas-up .task{padding:6px 3px;line-height:1.45;border-radius:5px}
-#lazyx-nexus .panel.atlas-up .task:hover{background:#7abafe12}
+#lazyx-nexus .panel.atlas-up .task:hover{background:#b1b2b712}
 #lazyx-nexus .panel.atlas-up .task input{cursor:pointer}
 #lazyx-nexus .study-time{font-variant-numeric:tabular-nums;font-size:clamp(12px,1.34cqw,18px)}
 #lazyx-nexus .atlas-up.recent-panel .rowBtn{padding-block:8px}
@@ -319,32 +319,71 @@
 #lazyx-nexus .atlas-filters{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0 12px;gap:5px}
 #lazyx-nexus .atlas-filters .chips{margin:0}
 #lazyx-nexus .atlas-years{display:flex;gap:3px;align-items:center}
-#lazyx-nexus .atlas-years button{padding:1px 7px;font-size:20px;color:#abc9ee}
-#lazyx-nexus .atlas-years [data-year="0"]{font:13px/2 system-ui;color:#e1efff}
+#lazyx-nexus .atlas-years button{padding:1px 7px;font-size:20px;color:#c5c6cb}
+#lazyx-nexus .atlas-years [data-year="0"]{font:13px/2 system-ui;color:#ecedf2}
 #lazyx-nexus .atlas-calendar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;margin:7px 0}
-#lazyx-nexus .atlas-weekdays{color:#90accc;font:11px/17px system-ui;padding-top:23px}
-#lazyx-nexus :is(.atlas-chart,.atlas-scroll){position:relative;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-color:#51799d #0c1832;scrollbar-width:thin}
+#lazyx-nexus .atlas-weekdays{color:#a5a6ab;font:11px/17px system-ui;padding-top:23px}
+#lazyx-nexus :is(.atlas-chart,.atlas-scroll){position:relative;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-color:#66676c #0e0e10;scrollbar-width:thin}
 #lazyx-nexus .atlas-months,#lazyx-nexus .atlas-up .heat{display:grid;grid-template-columns:repeat(var(--weeks),14px);gap:3px;width:max-content;padding:2px}
-#lazyx-nexus .atlas-months{font:11px/17px system-ui;color:#96b3d8}
+#lazyx-nexus .atlas-months{font:11px/17px system-ui;color:#adaeb3}
 #lazyx-nexus .atlas-up .heat{margin:0;padding-bottom:9px;grid-template-rows:repeat(7,14px)}
 #lazyx-nexus .atlas-up .heat button{display:block;width:14px;height:14px;padding:0}
-#lazyx-nexus .atlas-up .heat button:is(.sel,:hover,:focus-visible){outline:1px solid #dcf9ff;outline-offset:0;box-shadow:0 0 6px #71ccff88}
+#lazyx-nexus .atlas-up .heat button:is(.sel,:hover,:focus-visible){outline:1px solid #f1f2f7;outline-offset:0;box-shadow:0 0 6px #bbbcc188}
 #lazyx-nexus .atlas-day{font-size:12px;font-variant-numeric:tabular-nums;min-height:17px}
 #lazyx-nexus .atlas-trend{border-top:2px solid;display:inline-block;width:16px;margin-right:6px;vertical-align:middle}
 #lazyx-nexus .atlas-plot{display:flex;min-width:0}
-#lazyx-nexus .atlas-plot svg{display:block;height:140px;max-width:none;fill:#99b4d7;font:10px system-ui}
+#lazyx-nexus .atlas-plot svg{display:block;height:140px;max-width:none;fill:#afb0b5;font:10px system-ui}
 #lazyx-nexus .atlas-scale{flex:none;width:38px}
 #lazyx-nexus .atlas-chart{flex:1;min-width:0}
-#lazyx-nexus .atlas-chart [data-sample]:hover{fill:#a0d8ff12}
+#lazyx-nexus .atlas-chart [data-sample]:hover{fill:#cecfd412}
 @container(max-width:675px){
  #lazyx-nexus .map .panel.atlas-up{padding:12px}
  #lazyx-nexus .atlas-filters .chip{padding:5px 7px}
+}
+/* Silver-on-carbon surfaces. Keep the graph visible between the controls. */
+#lazyx-nexus .shell .top{
+ background:linear-gradient(180deg,#09090afc,#0c0c0ee6);
+ border-bottom:1px solid #efefff17;
+}
+#lazyx-nexus .shell .inputWrap{
+ background:linear-gradient(165deg,#161618,#101012);
+ border-color:#d2d3dd33;border-radius:20px;
+ box-shadow:inset 0 1px #fff1,0 2px 7px #0003;
+ color:#c2c4cc;
+}
+#lazyx-nexus .shell .inputWrap:focus-within{
+ border-color:#c4c7d394;box-shadow:0 0 0 3px #d1d4e70d
+}
+#lazyx-nexus .shell .rail{
+ border-radius:26px;border:1px solid #d4d5dd42;
+ background:linear-gradient(158deg,#34353aeb 0%,#121214ee 23%,#09090af2 72%,#26272aec);
+ box-shadow:inset 0 1px #fafaff38,0 7px 22px #0007;
+}
+#lazyx-nexus .shell .round{border-radius:50%;color:#c8c9cf}
+#lazyx-nexus .shell .round:is(:hover,.active){color:#fff;background:#e7ebff1a}
+#lazyx-nexus .shell .floater{background:linear-gradient(145deg,#1e1e21fc,#101012fc);border-color:#bfc3ce47;box-shadow:inset 0 1px #fff1,0 14px 40px #0008}
+#lazyx-nexus .shell .dock{
+ background:linear-gradient(162deg,#202125ed 0%,#0e0e10f2 27%,#0a0a0cf7 76%,#1d1d21f5);
+ box-shadow:inset 0 1px #fff1,0 -7px 36px #0005;
+ border:1px solid #dedfeb33;border-bottom:0;
+ border-radius:24px 24px 0 0;
+}
+#lazyx-nexus .shell .dock:before{left:3%;right:3%;background:linear-gradient(90deg,transparent,#d8dce670,transparent 45%,#bfc3cf42,transparent)}
+#lazyx-nexus .shell .dock .unit-title{font-weight:550;color:#f5f5f7}
+#lazyx-nexus .shell .en{font-size:10px;letter-spacing:.15em;color:#9a9ca6}
+#lazyx-nexus .shell .cell{border-radius:3px}
+#lazyx-nexus .shell .meta{color:#c6c6cb}
+#lazyx-nexus .shell .map .labels .world-label{font-weight:500;color:#ebebee;text-shadow:0 1px 4px #000,0 0 10px #030304}
+#lazyx-nexus .shell .hint{color:#b3b3bb}
+@container(min-width:861px){
+ #lazyx-nexus .shell .dock{margin:0 clamp(14px,1.4cqw,28px)}
+ #lazyx-nexus .shell .top{grid-template-columns:1fr minmax(315px,35%) 1fr}
 }
 </style>
 <div class="shell opening">
   <header class="top">
     <button class="brand" data-do="home" aria-label="返回知识图谱">
-      <span class="lyra-symbol"><svg class="lyra-icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="var(--lyra-accent,#71e7ff)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="12" cy="20" r="2"/><path d="M10.58 5.42 5.42 10.58M6 12H18M18.58 13.42 13.42 18.58"/></g></svg><svg class="lyra-type" viewBox="0 0 54 22" aria-hidden="true"><title>Lyra</title><path fill-rule="evenodd" d="M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z"/></svg></span><span class="vault"></span>
+      <span class="lyra-symbol"><svg class="lyra-icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="var(--lyra-accent,#cacbd0)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="12" cy="20" r="2"/><path d="M10.58 5.42 5.42 10.58M6 12H18M18.58 13.42 13.42 18.58"/></g></svg><svg class="lyra-type" viewBox="0 0 54 22" aria-hidden="true"><title>Lyra</title><path fill-rule="evenodd" d="M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z"/></svg></span><span class="vault"></span>
     </button>
     <div class="lookup">
       <label class="inputWrap">
@@ -360,7 +399,7 @@
     </div>
   </header>
   <main class="map" aria-label="三维图谱">
-    <canvas id="nxSpace" role="img" aria-label="用蓝白色圆点和细线组成的三维知识图谱。可用搜索或文件夹访问所有笔记。"></canvas>
+    <canvas id="nxSpace" role="img" aria-label="用银白色圆点和细线组成的三维知识图谱。可用搜索或文件夹访问所有笔记。"></canvas>
     <div class="labels"></div>
     <div class="meta"><div><span class="ico"><i data-lucide="files" data-alt="▤"></i></span>笔记 <b>—</b></div><span class="sep"></span><div><span class="ico"><i data-lucide="waypoints" data-alt="◇"></i></span>关联 <b>—</b></div></div>
     <button class="navback" data-do="back" hidden></button>
@@ -385,7 +424,7 @@
       <div class="recent"></div>
     </section>
   </footer>
-  <button class="skip" data-do="skip"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" stroke="#93b9e344" stroke-width="1.4" fill="none"/><circle cx="9" cy="9" r="7" stroke="#b8e1ff" stroke-linecap="round" stroke-width="1.5" fill="none"/></svg>跳过开场</button>
+  <button class="skip" data-do="skip"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" stroke="#b3b4b944" stroke-width="1.4" fill="none"/><circle cx="9" cy="9" r="7" stroke="#d9dadf" stroke-linecap="round" stroke-width="1.5" fill="none"/></svg>跳过开场</button>
   <div class="screenReader" aria-live="polite"></div>
 </div>
 </div>

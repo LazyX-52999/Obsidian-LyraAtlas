@@ -1,7 +1,7 @@
 // Only plugin preferences are persisted, and only after an explicit user change.
-const lyraColors={javaHeat:'#48c9ff',algoHeat:'#9d84ff',wordsHeat:'#5eebcf',workoutHeat:'#ee9ce7',javaBar:'#6cd2fe',algoBar:'#ad9bff',weightLine:'#4ecdc4',trendLine:'#ff6b6b'};
+const lyraColors={javaHeat:'#e8ebf4',algoHeat:'#b5c0d6',wordsHeat:'#c7c8d0',workoutHeat:'#ddcfc2',javaBar:'#d5dbe8',algoBar:'#acb6c9',weightLine:'#eaebf1',trendLine:'#bda78e'};
 const lyraHeat=o=>[o.javaHeat,o.algoHeat,o.wordsHeat,o.workoutHeat];
-const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:82,trans:39,ambient:true,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
+const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:72,trans:22,ambient:false,alwaysLocal:false,sidePanel:true,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#e2e6f1',size:16});
 function lyraPrefs(data){
  const o=LYRA_DEFAULTS();
  for(const k of Object.keys(o))if(typeof o[k]==='boolean'&&typeof data?.[k]==='boolean')o[k]=data[k];
@@ -23,14 +23,16 @@ function lyraPreferences(plugin,container){
  };
  toggle('enabled','工作台美化','关闭后保留三维图谱和 Obsidian 原有工作台。');
  toggle('home','启动时显示知识图谱','关闭后直接进入笔记。');
- slide('intensity','星网亮度',0,100,1,'%');
+ slide('intensity','背景亮度',0,100,1,'%');
  slide('trans','面板透明度',0,85,1,'%');
  slide('size','笔记字号',12,26,1,' px');
  new Setting(container).setName('强调色').addColorPicker(c=>c.setValue(values.accent).onChange(v=>plugin.change('accent',v)));
  toggle('motion','动态效果','控制背景流动、星光和下次打开图谱时的动画。');
- slide('speed','星网速度',.3,2,.1,' ×');
- toggle('ambient','工作台星网漂移','关闭后保留静态星网，主图谱和局部图谱仍可交互。');
- toggle('dim','输入时减弱星网','输入和滚动时始终暂停装饰动画。开启后，输入时同时降低背景亮度。');
+ slide('speed','动效速度',.3,2,.1,' ×');
+ toggle('ambient','工作台光影漂移','默认使用静态银灰轮廓。开启后仅移动背景，输入和滚动时暂停。');
+ toggle('alwaysLocal','局部图谱持续运动','关闭后只在鼠标进入或拖动图谱时运动。可随时拖动节点。');
+ toggle('dim','输入时减弱背景','降低背景亮度，让文字保持清晰。');
+ toggle('sidePanel','默认展开信息栏','也可在顶栏临时收起或展开，保留原生编辑器与工具栏。');
  container.createEl('h3',{text:'活动追踪配色'});
  const colorNames=['Java 热力图','算法热力图','英语热力图','健身热力图','Java 时长柱状图','算法时长柱状图','体重折线','体重趋势线'];
  Object.keys(lyraColors).forEach((key,i)=>new Setting(container).setName(colorNames[i]).addColorPicker(c=>c.setValue(values[key]).onChange(v=>plugin.change(key,v))));
@@ -54,6 +56,7 @@ class Lyra extends NexusHome{
    this.options=lyraPrefs(raw);this.writes=Promise.resolve();this.desk=null;
    this.addSettingTab(new LyraTab(this.app,this));
    this.addCommand({id:'preferences',name:'外观与动效设置',callback:()=>this.preferences()});
+   this.addCommand({id:'inspector',name:'切换工作台信息栏',callback:()=>this.tool('inspector')});
    this.addCommand({id:'focus',name:'切换专注模式',callback:()=>this.tool('focus')});
    this.addCommand({id:'locate',name:'在三维图谱中定位当前笔记',callback:()=>this.show(false,this.app.workspace.getActiveFile())});
    this.dayCache=new Map();
@@ -68,23 +71,16 @@ class Lyra extends NexusHome{
    if(!doc.body)return;
    const win=doc.defaultView,layer=doc.createElement('div');
    layer.className='lyra-dawn';layer.setAttribute('aria-hidden','true');
-   layer.style.cssText='pointer-events:none;position:fixed;inset:0;z-index:var(--layer-popover,30);overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 52%,#172d4c 0%,#09172d 58%,#060e1d 95%)';
+   layer.style.cssText='pointer-events:none;position:fixed;inset:0;z-index:var(--layer-popover,30);overflow:hidden;isolation:isolate;background:#030304';
    const progress=doc.querySelector('body > .progress-bar-container');
    const drift=progress?.getAnimations?.({subtree:true}).find(a=>a.animationName==='lyra-early-drift');
    const offset=drift?.currentTime;
    if(Number.isFinite(offset))layer.style.setProperty('--lyra-phase-delay',-offset+'ms');
    if(!this.options.motion)layer.classList.add('lyra-still');
    doc.body.append(layer);this.dawn=layer;
-   if(win.getComputedStyle(layer).getPropertyValue('--lyra-early-phase').trim()!=='starfield'){
-     const field=doc.createElement('div');
-     field.style.cssText='position:absolute;inset:0;overflow:hidden';
-     for(let i=0;i<68;i++){
-       const star=doc.createElement('span'),a=i*2.4,r=5+Math.sqrt(i)*5.9;
-       star.style.cssText='position:absolute;left:'+(50+r*Math.cos(a))+'%;top:'+(48+r*.55*Math.sin(a))+'%;width:2px;height:2px;border-radius:50%;background:#daeaff;box-shadow:0 0 8px 1px #82bfff;opacity:'+(i%5===0?.92:.4);
-       field.append(star)
-     }
-     layer.append(field);
-     if(this.options.motion)field.animate([{opacity:.24,transform:'scale(.86) rotate(-4deg)'},{opacity:1,transform:'scale(1.08)'}],{duration:3400,easing:'ease-out',fill:'both'});
+   if(win.getComputedStyle(layer).getPropertyValue('--lyra-early-phase').trim()!=='silver'){
+     // A single static CSS backdrop is sufficient without the optional snippet.
+     layer.style.background='radial-gradient(ellipse 65% 45% at 22% 0%,#585a65 0%,#191a20 48%,transparent 80%),radial-gradient(ellipse 65% 46% at 85% 105%,#41424b,transparent 88%),#030304';
    }
    this.dawnTimer=win.setTimeout(()=>this.endIntro(),12000)
  }
@@ -111,6 +107,7 @@ class Lyra extends NexusHome{
  }
  ready(){
    this.layoutReady=true;
+   this.app.workspace.containerEl.ownerDocument.body.classList.add('lyra-ready');
    if(!this.trackerNote)this.trackerNote=lyraTrackerNote(this);
    const startHome=this.options.home&&!this.everShown;
    if(this.options.enabled)this.mount(startHome);
@@ -140,6 +137,7 @@ class Lyra extends NexusHome{
      if(this.desk){this.hide();this.desk.destroy();this.desk=null}
    }else{
      if(!this.desk){this.hide();this.mount()}
+     if(this.desk&&(!key||key==='sidePanel'))this.desk.folded=!this.options.sidePanel;
      this.desk?.apply();if(!key||lyraColors[key])this.desk?.context?.repaint?.()
    }
    if(!key||lyraColors[key])this.trackerNote?.refresh();
@@ -147,6 +145,7 @@ class Lyra extends NexusHome{
    this.writes=this.writes.then(()=>this.saveData(saved)).catch(()=>new Notice('Lyra 设置未能保存。'))
  }
  onunload(){
+   this.app.workspace.containerEl.ownerDocument.body.classList.remove('lyra-ready');
    this.endIntro();this.trackerNote?.destroy();this.dayCache?.clear();this.quick?.close();super.onunload();this.desk?.destroy();this.desk=null;this.layoutReady=false
  }
 }

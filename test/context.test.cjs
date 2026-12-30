@@ -21,7 +21,7 @@ test('Typing and scrolling stop the graph frame loop but allow direct drag', () 
   };
   const graph = vm.runInNewContext(`
     let raf=0,last=0,switching=false,busy=false,settling=0,grab=null,blurred=false,graphDirty=false,dirty=false,graphTimeout,dataTimeout;
-    const bodies=[{}],live=()=>true,visible=()=>true,moves=()=>true;
+    const el={hidden:false},bodies=[{}],live=()=>true,visible=()=>true,moves=()=>true;
     ${section(' let wake=0;', ' function endDrag(')}
     ({setBusy,run,drag(){grab={moved:true};run()},release(){grab=null}})
   `, {win, setTimeout(fn){timers.set(++id,fn);return id}, clearTimeout(n){timers.delete(n)}, step() {}, paint() { paints++; }});
@@ -75,7 +75,7 @@ test('A diary save updates just the edited day and retains all categories', asyn
   };
   const tracker = vm.runInNewContext(`
     let busy=true,reading=false,dirty=false,indexDirty=false,invalidated=0,year=2026;
-    const editedDays=new Set();
+    const editedDays=new Set(),cellFills=[];
     ${section(' function cellValues(', ' function heat(){')}
     ${section(' async function load(){', ' function queueLoad(){')}
     ${section(' function invalidate(', ' function refresh(file)')}

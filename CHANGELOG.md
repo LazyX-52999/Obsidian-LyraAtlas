@@ -2,6 +2,20 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.3.0 · Lyra Atlas
+
+- The graph, editor, activity panels and optional startup screen now share a near-black background and silver edges. The top bar lets you fold the information panel without leaving the editor. Narrow windows start with the panel folded.
+- The workspace uses static CSS by default. Hover over the local graph to wake it, or drag a node directly. Continuous local motion and background drift have separate switches. Both pause during typing, IME composition and scrolling.
+- The main graph reuses its backdrop and stops requesting frames when paused and settled. The activity panel reuses its annual grid when you switch categories, keeping the same weeks in view.
+- Keep your existing plugin preferences. If you use the optional startup snippet, replace it separately with `Lyra.Startup.css` saved as `Lyra Startup.css`.
+
+### 中文
+
+- 启动页、主图谱、工作台与活动面板统一为黑底银边。顶栏可单独收起和展开信息栏，窄窗口默认收起。
+- 工作台背景默认静止，鼠标进入局部图谱或拖动节点时才运行动画。背景漂移和局部图谱持续运动可分别打开，输入、选词与滚动时暂停。
+- 主图谱复用背景，暂停且画面稳定后停止请求动画帧。切换活动类别时复用全年网格，保留当前滚动位置。
+- 保留已有偏好。使用可选启动片段时，需单独下载附件 `Lyra.Startup.css` 并存为 `Lyra Startup.css`。
+
 ## 2.2.2 · Lyra Atlas
 
 - Pause background motion and local graph animation during editing, IME composition and scrolling. The workspace now moves two cached drawings instead of redrawing the sky every frame. A new setting keeps the backdrop still independently of the graphs.

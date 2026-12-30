@@ -6,7 +6,7 @@ Find a note on a 3D map, open it in Obsidian’s native editor, and keep its lin
 
 ![Lyra’s graph with a note search field, linked clusters and a daily summary](./images/graph.png)
 
-*Screenshots use sample notes. In 2.2.1, the blue ribbon holds both Lyra tools and native commands, even when Obsidian restores it late. Scroll for more buttons on short windows.*
+*Screenshots use sample notes. The silver toolbar combines Lyra, Obsidian and community commands. Scroll for more tools on short windows.*
 
 ## Quick start
 
@@ -18,7 +18,7 @@ Search for **Lyra Atlas** by **LazyX** under **Settings → Community plugins �
 
 The graph and workspace work without additional community plugins. In **Settings → Lyra Atlas**, turn off **工作台美化** for your usual workspace or **启动时显示知识图谱** to skip the graph on startup.
 
-The workspace pauses the sky and the local graph while you type, compose text with an IME, or scroll. After a short pause, motion resumes. Turn off **工作台星网漂移** to keep a static workspace backdrop while retaining the interactive graphs. **输入时减弱星网** controls brightness separately.
+The workspace background stays still by default. The local graph wakes on hover or drag. Enable **工作台光影漂移** and **局部图谱持续运动** independently for continuous motion. Both pause during typing, IME composition and scrolling. Use the panel button beside **专注** or run **切换工作台信息栏** to show or hide the local graph, Tracker and calendar. On narrow windows the panel starts folded.
 
 ### Daily notes and privacy
 
@@ -40,7 +40,7 @@ Use `java`, `algorithm`, `words` and `workout` for daily check-ins. Add `javatim
 
 ### Optional startup animation
 
-To show a star field while Obsidian loads plugins, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) or the release asset `Lyra.Startup.css` as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. The effect starts when Obsidian applies vault styles. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
+To show the silver startup effect while Obsidian loads plugins, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) or the release asset `Lyra.Startup.css` as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. The effect starts when Obsidian applies vault styles. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
 
 ## 中文指南
 
@@ -60,16 +60,17 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 ![Lyra 工作台中的原生编辑器、局部图谱和活动面板](./images/workspace.png)
 
-*截图使用示例数据。2.2.1 修复了原生功能区延迟加载时出现的双栏。左侧蓝色工具栏包含 Lyra、Obsidian 和其他插件的入口，窗口较矮时可上下滚动。*
+*截图使用示例数据。左侧工具栏保留 Lyra、Obsidian 和第三方插件的入口，窗口较矮时可以上下滚动。*
 
 - **切换标签组**　工作台一次展示一个编辑标签组。点击左侧的 **…** 切换到其他组中的标签。可用原生功能区的拖动和右键菜单管理图标。关闭“工作台美化”即可恢复原来的分栏显示。点击 Lyra 标志返回主图谱。
 - **查看相邻笔记**　局部图谱展示当前文件和最多 36 个直接关联的文件。悬停可查看文件名，底部显示仓库内路径，便于区分同名文件。双击节点或点击底部信息栏打开文件。
-- **专心输入**　点击“专注”收起辅助面板。可在“设置 → Lyra Atlas”调整字号、强调色、面板透明度、背景亮度及动效，也可以开启“输入时减弱星网”。输入、选词和滚动时，工作台星网与局部图谱会暂停，停下后自动恢复。单独关闭“工作台星网漂移”可以保留静态背景，两个图谱仍可交互。
+- **留出写作空间**　点击顶栏“专注”旁边的面板按钮，或执行“切换工作台信息栏”命令，可单独收起和展开右侧信息栏。窄窗口默认收起。点击“专注”可同时收起辅助面板。
+- **按需开启动效**　工作台默认使用静态银灰背景，鼠标进入局部图谱或拖动节点时图谱开始运动。在“设置 → Lyra Atlas”中可分别开启“工作台光影漂移”和“局部图谱持续运动”。输入、选词和滚动期间会暂停动效。
 - **可选入口**　内置月历和热力图可独立使用。跳转到 Calendar 或 Copilot 需要对应插件已启用并有可用窗格。存在 `Calendar/Tracker.md` 时，Tracker 标题栏会提供打开原笔记的入口。
 
 ### 可选的启动动画
 
-如果希望在加载插件时就看到星网，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 或发布页附件 `Lyra.Startup.css` 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。效果从 Obsidian 读取仓库样式后开始。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
+如果希望在加载插件时就看到银色轮廓动画，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 或发布页附件 `Lyra.Startup.css` 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。效果从 Obsidian 读取仓库样式后开始。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
 
 ### 配置日历
 

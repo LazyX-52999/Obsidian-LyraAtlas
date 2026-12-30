@@ -10,7 +10,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  let year=Number(today.slice(0,4)), positionedYear=null;
  const dayCache=plugin.dayCache;
  let busy=false, switching=false, graphDirty=true, activePathName='', blurred=false;
- const editedDays=new Set();
+ const editedDays=new Set(),cellFills=[];
  let dirty=true, indexDirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
  const days=new Map(), fmt=ms=>new Date(ms).toISOString().slice(0,10);
  const utc=iso=>Date.parse(iso+'T00:00:00Z');
@@ -34,6 +34,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
   '<div class="lyc-cal" hidden><div class="lyc-jump"><button type="button" data-lyc="now" aria-label="回到本月"></button>'+action('prev','上个月','chevron-left')+action('next','下个月','chevron-right')+'</div><div class="lyc-days"></div></div></section>'+
   '<button type="button" class="lyc-card lyc-launch" data-lyc="copilot"><span>'+icon('sparkles')+'Copilot'+icon('arrow-up-right')+'</span><small></small></button></div>';
  for(const n of el.querySelectorAll('[data-lyc-icon]')) setIcon(n,n.dataset.lycIcon);
+ const byName=new Intl.Collator('zh-CN');
  const portal=$('.lyc-portal'), land=$('.lyc-land'), preview=$('.lyc-preview'), caption=$('.lyc-caption');
  const scroll=$('.lyc-scroll'), squares=$('.lyc-heat');
  const live=()=>!disposed&&!signal?.aborted;
@@ -70,7 +71,8 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  let bodies=[], edges=[], wirePath, activePath, hot=null, grab=null, blockClick=null;
  let raf=0, last=0, phase=0, settling=0;
  const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
- const moves=()=>settings.motion&&!reduced.matches;
+ let engaged=false;
+ const moves=()=>settings.motion&&!reduced.matches&&(settings.alwaysLocal||engaged);
  const bound=(n,margin=5)=>Math.max(margin,Math.min(100-margin,n));
  function paint(){
    if(!bodies.length)return;
@@ -151,6 +153,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(!live()||busy===value)return;
    busy=value;
    if(busy){
+     if(el.hidden)engaged=false;
      if(!grab?.moved)stop();
      clearTimeout(dataTimeout);clearTimeout(graphTimeout);graphTimeout=0;
    }else if(visible()){
@@ -181,6 +184,13 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(!nodeAt(e)||grab||preview.contains(e.relatedTarget))return;
    clearTimeout(previewTimeout);previewTimeout=setTimeout(closePreview,380);
  }
+ // Direct manipulation remains available even with decorative motion off.
+ const engage=()=>{engaged=true;run()};
+ const rest=()=>{engaged=false;if(!settings.alwaysLocal&&!grab&&!settling)stop()};
+ watch(portal,'pointerenter',engage);
+ watch(portal,'pointerleave',rest);
+ watch(portal,'focusin',engage);
+ watch(portal,'focusout',e=>{if(!portal.contains(e.relatedTarget))rest()});
  watch(land,'pointerover',enterNode);
  watch(land,'pointerout',leaveNode);
  watch(land,'focusin',enterNode);
@@ -210,7 +220,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    run();
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])watch(land,type,endDrag);
- watch(win,'blur',()=>{blurred=true;endDrag();closePreview();stop()});
+ watch(win,'blur',()=>{engaged=false;blurred=true;endDrag();closePreview();stop()});
  watch(win,'focus',()=>{blurred=false;run()});
  watch(doc,'visibilitychange',()=>{if(doc.hidden){endDrag();closePreview();stop()}else refresh()});
  watch(reduced,'change',run);
@@ -234,7 +244,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      Number(b.extension==='md')-Number(a.extension==='md')||
      Number(!!links[path]?.[b.path])-Number(!!links[path]?.[a.path])||
      Number(a.path.startsWith(folder))-Number(b.path.startsWith(folder))||
-     (a.path.startsWith(folder)?b.path.localeCompare(a.path):a.path.localeCompare(b.path,'zh-CN')));
+     (a.path.startsWith(folder)?b.path.localeCompare(a.path):byName.compare(a.path,b.path)));
    const next=path&&get(path)?[active,...all.slice(0,36)]:[];
    const pairs=[];
    for(let i=1;i<next.length;i++){
@@ -256,17 +266,25 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      const radius=n<9?.69+.19*sin(i*4.4):.33+.62*Math.sqrt((i-1)/(n-1));
      return [50+45*radius*cos(a),49+44*radius*sin(a)];
    });
-   land.innerHTML='<svg class="lyc-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke"/><path class="lyc-active-edge" vector-effect="non-scaling-stroke"/></svg>';
-   wirePath=$('.lyc-wires path');activePath=$('.lyc-active-edge');
+   // Each dot keeps its keyboard target when the active file changes.
+   // Resize the pool only when the number of visible neighbours changes.
+   if(!wirePath){
+     land.innerHTML='<svg class="lyc-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke"/><path class="lyc-active-edge" vector-effect="non-scaling-stroke"/></svg>';
+     wirePath=$('.lyc-wires path');activePath=$('.lyc-active-edge');
+   }
+   for(let i=nodes.length;i<bodies.length;i++)bodies[i].button.remove();
+   if(!nodes.length){wirePath.setAttribute('d','');activePath.setAttribute('d','')}
    bodies=nodes.map((f,i)=>{
-     const b=doc.createElement('button');
-     b.type='button';b.dataset.node=String(i);b.className='lyc-node'+(i?'':' lyc-core');
-     // Obsidian turns aria-label attributes into tooltips. Use a real text
-     // alternative on the dot so its own caption is the only visible tooltip.
-     const text=doc.createElement('span');text.className='lyc-sr';
-     text.textContent=(i?'关联文件 ':'当前文件 ')+f.path+'，拖动调整，双击或回车打开';
-     b.appendChild(text);
-     land.appendChild(b);
+     let b=bodies[i]?.button;
+     if(!b){
+       b=doc.createElement('button');
+       b.type='button';b.dataset.node=String(i);b.className='lyc-node'+(i?'':' lyc-core');
+       const text=doc.createElement('span');text.className='lyc-sr';
+       b.appendChild(text);land.appendChild(b);
+     }
+     // Keep a single tooltip and a real accessible name.
+     const label=(i?'关联文件 ':'当前文件 ')+f.path+'，拖动调整，双击或回车打开';
+     if(b.firstChild.textContent!==label)b.firstChild.textContent=label;
      const [x,y]=positions[i];
      return {id:i,button:b,x,y,homeX:x,homeY:y,seed:i*2.39996+.42,vx:0,vy:0,degree:0};
    });
@@ -337,7 +355,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const day=stats.dates[i],yes=!!stats.series[category][i],duration=stats.durations[category]?.[i];
    const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
    const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
-   return {yes,detail:labels[category]+' · '+detail,fill:yes?'color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':''};
+   return {yes,detail:labels[category]+' · '+detail,fill:yes?'color-mix(in srgb,'+tone+' '+strength+'%,#212123)':''};
  }
  // Preserve scroll, keyboard focus and all unaffected cells on diary saves.
  function patchDay(day,result){
@@ -353,7 +371,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const cell=squares.children[i];
    if(!cell){heat();return}
    cell.querySelector('.lyc-sr').textContent=day+' · '+detail;
-   cell.style.setProperty('--lyc-fill',fill);
+   cell.style.setProperty('--lyc-fill',fill);cellFills[i]=fill;
    if(previous.yes!==yes) $('.lyc-key b').textContent=String(stats.series[category].filter(Boolean).length);
  }
  function heat(){
@@ -365,23 +383,42 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const offset=(new Date(utc(stats.dates[0])).getUTCDay()+6)%7;
    const cols=Math.ceil((stats.dates.length+offset)/7), tone=lyraHeat(settings)[category];
    let monthLine='',count=0,grid='';
+   // A category or colour change does not change the year's geometry.
+   // Keep the same accessible buttons, scroll offset and focus.
+   const reuse=squares.childElementCount===stats.dates.length&&
+     squares.firstElementChild?.dataset.day===stats.dates[0];
    const focused=squares.contains(doc.activeElement);
    const target=squares.querySelector('[tabindex="0"]')?.dataset.day;
-   const left=scroll.scrollLeft;
+   const left=reuse?0:scroll.scrollLeft;
    for(const [i,day] of stats.dates.entries()){
      const slot=i+offset, col=Math.floor(slot/7)+1, row=(slot%7)+1;
-     if(day.endsWith('-01'))monthLine+='<span style="grid-row:1;grid-column:'+col+' / span 3">'+Number(day.slice(5,7))+'月</span>';
+     if(!reuse&&day.endsWith('-01'))monthLine+='<span style="grid-row:1;grid-column:'+col+' / span 3">'+Number(day.slice(5,7))+'月</span>';
      const {yes,detail,fill}=cellValues(i,tone);
      if(yes)count++;
+     if(reuse){
+       const b=squares.children[i],s=b.firstElementChild,label=day+' · '+detail;
+       if(s.textContent!==label)s.textContent=label;
+       if(cellFills[i]!==fill){b.style.setProperty('--lyc-fill',fill);cellFills[i]=fill}
+       if(b.classList.contains('lyc-has-note')!==days.has(day)){
+         b.classList.toggle('lyc-has-note',days.has(day));
+         if(days.has(day))b.removeAttribute('aria-disabled');else b.setAttribute('aria-disabled','true');
+       }
+       b.classList.toggle('lyc-now',day===today);
+       continue;
+     }
+     cellFills[i]=fill;
      grid+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',detail,'grid-column:'+col+';grid-row:'+row+';'+(fill?'--lyc-fill:'+fill:''),true);
    }
-   scroll.style.setProperty('--lyc-weeks',String(cols));
-   months.innerHTML=monthLine;squares.innerHTML=grid;
-   const selected=(target&&squares.querySelector('[data-day="'+target+'"]'))||squares.querySelector('.lyc-now')||squares.firstElementChild;
-   selected.tabIndex=0;
-   if(focused)selected.focus({preventScroll:true});
+   if(!reuse){
+     scroll.style.setProperty('--lyc-weeks',String(cols));
+     months.innerHTML=monthLine;squares.innerHTML=grid;
+     const selected=(target&&squares.querySelector('[data-day="'+target+'"]'))||squares.querySelector('.lyc-now')||squares.firstElementChild;
+     selected.tabIndex=0;
+     if(focused)selected.focus({preventScroll:true});
+     scroll.scrollLeft=left;
+   }
    key.innerHTML='<span>全年　<b>'+count+'</b> 天有记录</span><i></i>未记录<i style="background:'+tone+'"></i>已打卡';
-   scroll.scrollLeft=left;positionYear();
+   positionYear();
  }
  function switchYear(next) {
    if(next===year){
@@ -521,7 +558,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(lyc==='copilot')openNative('copilot-chat-view');
    else if(lyc==='expand'){if(mode==='track')open(get(trackerPath));else openNative('calendar')}
    else if(lyc==='track'||lyc==='calendar')select(lyc);
-   else if(pick!==undefined){category=Number(pick);heat()}
+   else if(pick!==undefined){if(category!==Number(pick)){category=Number(pick);heat()}}
    else if(day){
      if(b.closest('.lyc-days'))openDay(day);
      else if(days.has(day))open(get(days.get(day)));

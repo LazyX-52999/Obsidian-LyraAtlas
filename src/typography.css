@@ -5,26 +5,26 @@
     --font-text-size: var(--lyra-font, 16px);
     --font-adaptive-normal: var(--font-text-size);
     --line-height-normal: 1.83;
-    --text-normal: color-mix(in srgb, var(--lyra-text) 93%, #0d2039);
+    --text-normal: color-mix(in srgb, var(--lyra-text) 93%, #111113);
     --text-muted: var(--lyra-muted);
-    --text-faint: #809abc;
+    --text-faint: #919297;
     --text-accent: var(--lyra-accent);
     --text-accent-hover: color-mix(in srgb, var(--lyra-accent) 58%, white);
-    --bold-color: #ebfbff;
-    --italic-color: #bfd8f6;
+    --bold-color: #f6f7fc;
+    --italic-color: #d4d5da;
     --caret-color: var(--lyra-accent);
-    --text-selection: #3986c364;
-    --text-highlight-bg: #d7a54750;
-    --hr-color: #7fb7fd44;
-    --indentation-guide-color: #86b3ef2e;
-    --indentation-guide-color-active: #79c5f482;
+    --text-selection: #70717664;
+    --text-highlight-bg: #9d9ea350;
+    --hr-color: #b1b2b744;
+    --indentation-guide-color: #adaeb32e;
+    --indentation-guide-color-active: #b6b7bc82;
 
-    --h1-color: #effaff;
-    --h2-color: #a7ddff;
-    --h3-color: #d3dfff;
-    --h4-color: #bed6fd;
-    --h5-color: #c6c8ed;
-    --h6-color: #a8bcdd;
+    --h1-color: #f7f8fd;
+    --h2-color: #d2d3d8;
+    --h3-color: #dfe0e5;
+    --h4-color: #d4d5da;
+    --h5-color: #cbccd1;
+    --h6-color: #babbc0;
     --h1-size: 2.08em;
     --h2-size: 1.43em;
     --h3-size: 1.14em;
@@ -47,85 +47,85 @@
 
     --link-color: var(--lyra-accent);
     --link-color-hover: var(--text-accent-hover);
-    --link-external-color: #98d8ff;
-    --link-external-color-hover: #caf0ff;
-    --link-unresolved-color: #cabfff;
+    --link-external-color: #cccdd2;
+    --link-external-color-hover: #e7e8ed;
+    --link-unresolved-color: #cacbd0;
     --link-unresolved-opacity: .85;
-    --link-unresolved-decoration-color: #c5b1fd99;
-    --tag-color: #8ce5ff;
-    --tag-color-hover: #d5f6ff;
-    --tag-background: #1643616e;
-    --tag-background-hover: #23577896;
-    --tag-border-color: #75dbfd3b;
-    --tag-border-color-hover: #75dbfd77;
+    --link-unresolved-decoration-color: #c0c1c699;
+    --tag-color: #d0d1d6;
+    --tag-color-hover: #edeef3;
+    --tag-background: #28292c6e;
+    --tag-background-hover: #3b3c3f96;
+    --tag-border-color: #c4c5ca3b;
+    --tag-border-color-hover: #c4c5ca77;
     --tag-border-width: 1px;
     --tag-radius: 6px;
     --tag-size: .86em;
     --tag-padding-x: .53em;
     --tag-padding-y: .13em;
-    --list-marker-color: #88c7f5;
+    --list-marker-color: #bcbdc2;
     --list-marker-color-hover: var(--lyra-accent);
     --list-marker-color-collapsed: var(--lyra-accent);
     --checkbox-color: var(--lyra-accent);
     --checkbox-color-hover: var(--text-accent-hover);
-    --checkbox-marker-color: #0a1c32;
-    --checkbox-border-color: #7391b5;
+    --checkbox-marker-color: #0f0f11;
+    --checkbox-border-color: #86878c;
     --checkbox-border-color-hover: var(--lyra-accent);
     --checklist-done-color: var(--lyra-muted);
 
-    --code-normal: #d4e6fa;
-    --code-background: #061124cf;
+    --code-normal: #e3e4e9;
+    --code-background: #09090bcf;
     --code-border-width: 1px;
-    --code-border-color: #84b9f838;
+    --code-border-color: #b2b3b838;
     --code-radius: 9px;
     --code-size: .93em;
-    --code-keyword: #d7a7ff;
-    --code-comment: #80a7c7;
-    --code-string: #9ce5c6;
-    --code-value: #ffbd83;
-    --code-function: #91e7ff;
-    --code-property: #a1c5ff;
-    --code-tag: #91d2ff;
-    --code-important: #ffabbc;
-    --code-operator: #b2cbec;
-    --code-punctuation: #cad8f4;
-    --code-bracket-background: #456b9675;
+    --code-keyword: #ccc7e6;
+    --code-comment: #9698a1;
+    --code-string: #ced9c4;
+    --code-value: #e4cbae;
+    --code-function: #c4d5e9;
+    --code-property: #c3c4c9;
+    --code-tag: #c6c7cc;
+    --code-important: #c2c3c8;
+    --code-operator: #c8c9ce;
+    --code-punctuation: #d7d8dd;
+    --code-bracket-background: #58595c75;
 
     --blockquote-border-thickness: 2px;
-    --blockquote-border-color: #75d5ff;
-    --blockquote-color: #c8e5fb;
-    --blockquote-background-color: #17436a44;
+    --blockquote-border-color: #c1c2c7;
+    --blockquote-color: #dfe0e5;
+    --blockquote-background-color: #2a2b2e44;
     --callout-default: 117, 213, 255;
     --callout-info: 117, 213, 255;
     --callout-blend-mode: normal;
     --callout-radius: 9px;
     --callout-border-opacity: .25;
     --callout-title-weight: 600;
-    --table-background: #08182d55;
-    --table-border-color: #8ebafb30;
-    --table-header-border-color: #8ebafb38;
-    --table-header-background: #3d78aa33;
-    --table-header-background-hover: #3d78aa55;
-    --table-header-color: #9ce2ff;
+    --table-background: #0d0d0f55;
+    --table-border-color: #b6b7bc30;
+    --table-header-border-color: #b6b7bc38;
+    --table-header-background: #63646933;
+    --table-header-background-hover: #63646955;
+    --table-header-color: #d2d3d8;
     --table-header-weight: 600;
     --table-text-color: var(--text-normal);
     --table-text-size: calc(var(--font-text-size) * .93);
     --table-header-size: var(--table-text-size);
     --table-line-height: 1.6;
-    --table-row-background-hover: #65bbff11;
-    --table-row-alt-background-hover: #65bbff16;
-    --table-selection: #4facff38;
+    --table-row-background-hover: #acadb211;
+    --table-row-alt-background-hover: #acadb216;
+    --table-selection: #9b9ca138;
     --table-selection-border-color: var(--lyra-accent);
 
     --metadata-label-text-color: var(--lyra-muted);
-    --metadata-label-text-color-hover: #d0e6ff;
+    --metadata-label-text-color-hover: #e2e3e8;
     --metadata-input-text-color: var(--lyra-text);
-    --metadata-divider-color: #7ca4d928;
-    --metadata-divider-color-hover: #7ca4d949;
+    --metadata-divider-color: #9c9da228;
+    --metadata-divider-color-hover: #9c9da249;
     --metadata-divider-color-focus: var(--lyra-accent);
-    --metadata-property-background-hover: #4b98d315;
-    --metadata-property-background-active: #4b98d321;
-    --metadata-input-background-active: #142c48;
+    --metadata-property-background-hover: #83848915;
+    --metadata-property-background-active: #83848921;
+    --metadata-input-background-active: #19191b;
     --metadata-property-radius: 6px;
   }
 
@@ -133,7 +133,7 @@
      editable line contents intact. The decorative stripe only paints in reading mode. */
   body.lyra-on .workspace-leaf-content[data-type="markdown"]
   :is(.inline-title, .markdown-rendered h1, .HyperMD-header-1):not(.daily *) {
-    text-shadow: 0 2px 20px #89c7ff21;
+    text-shadow: 0 2px 20px #bebfc421;
   }
   body.lyra-on .workspace-leaf-content[data-type="markdown"]
   .markdown-preview-view h2:not(.daily *, .callout *, .el-embed *) {
@@ -151,21 +151,21 @@
   }
   body.lyra-on .workspace-leaf-content[data-type="markdown"]
   .markdown-rendered blockquote:not(.daily *) {
-    background-image: linear-gradient(100deg, #21608b32, transparent);
+    background-image: linear-gradient(100deg, #45464932, transparent);
   }
   body.lyra-on .workspace-leaf-content[data-type="markdown"]
   :is(.math-block, .math-inline, .cm-math):not(.daily *) {
-    color: #c2e5ff;
+    color: #dedfe4;
   }
   body.lyra-on .workspace-leaf-content[data-type="markdown"]
   .markdown-rendered pre:not(.daily *) {
     line-height: 1.66;
-    box-shadow: 0 4px 15px #02072120;
+    box-shadow: 0 4px 15px #06060620;
   }
   body.lyra-on .workspace-leaf-content[data-type="markdown"]
   :is(.markdown-rendered :not(pre) > code, .cm-s-obsidian .cm-line:not(.HyperMD-codeblock) span.cm-inline-code):not(.daily *, .obsidian-search-match-highlight) {
-    --code-background: #5d9dd729;
-    --code-normal: #aeeeff;
+    --code-background: #8e8f9429;
+    --code-normal: #dedfe4;
     --code-radius: 4px;
     --code-border-width: 0px;
     background-color: var(--code-background);
@@ -175,27 +175,27 @@
   /* Obsidian's own command palette, quick switcher, completion and search
      menus retain their handlers, item measurements and keyboard focus. */
   body.lyra-on :is(.prompt, .suggestion-container) {
-    --prompt-background: #0d1d34;
-    --prompt-border-color: #38536f;
+    --prompt-background: #101012;
+    --prompt-border-color: #3d3e41;
     --prompt-border-width: 1px;
-    --suggestion-background: #0d1d34;
+    --suggestion-background: #101012;
     --text-normal: var(--lyra-text);
     --text-muted: var(--lyra-muted);
-    --text-faint: #8ea6c8;
+    --text-faint: #9fa0a5;
     --text-accent: var(--lyra-accent);
-    --background-modifier-hover: #1b3855;
-    --background-modifier-border: #83aee929;
-    --background-secondary: #10233b;
-    --background-primary: #0d1d34;
+    --background-modifier-hover: #222224;
+    --background-modifier-border: #a7a8ad29;
+    --background-secondary: #131315;
+    --background-primary: #101012;
     --caret-color: var(--lyra-accent);
     color: var(--lyra-text);
-    border-color: #38536f;
+    border-color: #3d3e41;
     border-radius: 13px;
-    box-shadow: 0 22px 70px #02091470;
+    box-shadow: 0 22px 70px #05050570;
   }
   body.lyra-on .prompt input.prompt-input {
     color: var(--lyra-text);
-    border-color: #83aee937;
+    border-color: #a7a8ad37;
     caret-color: var(--lyra-accent);
   }
   body.lyra-on :is(.prompt, .suggestion-container) .suggestion-item {
@@ -203,14 +203,14 @@
   }
   body.lyra-on :is(.prompt, .suggestion-container:not(.combobox), .combobox.has-input-focus)
   .suggestion-item.is-selected {
-    background-color: #1b3855;
-    color: #9cecff;
+    background-color: #222224;
+    color: #d8d9de;
   }
   body.lyra-on :is(.prompt, .suggestion-container) :is(.suggestion-highlight, .suggestion-hotkey) {
     color: var(--lyra-accent);
   }
   body.lyra-on .prompt .prompt-instructions {
     color: var(--lyra-muted);
-    border-color: #83aee929;
+    border-color: #a7a8ad29;
   }
 }

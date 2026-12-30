@@ -1,7 +1,8 @@
 'use strict';
 const {Plugin,Notice,setIcon,PluginSettingTab,Setting,Modal,normalizePath,moment}=require('obsidian');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dayInShanghai=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
+const lyraCalendarDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'});
+const dayInShanghai=()=>lyraCalendarDate.format(new Date());
 
 // Link resolution can fire once per file plus a final event, including
 // on ordinary edits. Watch only while the graph is mounted, and coalesce
@@ -53,7 +54,7 @@ class NexusHome extends Plugin {
    this.session=s;this.desk?.scene(true);
    try{
      const shadow=host.attachShadow({mode:'open'});
-     host.style.cssText='position:fixed;inset:0;display:block;z-index:var(--layer-popover,30);background:#071426;isolation:isolate;-webkit-app-region:no-drag;';
+     host.style.cssText='position:fixed;inset:0;display:block;z-index:var(--layer-popover,30);background:#0b0b0d;isolation:isolate;-webkit-app-region:no-drag;';
      // Leave the window controls and native tab strip available.
      const inset=()=>{
         const bar=this.desk?.head||doc.querySelector('.workspace-split.mod-root .workspace-tab-header-container');
@@ -258,7 +259,20 @@ function lyraRecentFiles(files){
  }
  return top
 }
-const NEXUS_TEMPLATE="<div id=\"lazyx-nexus\" lang=\"zh-CN\" aria-label=\"Lyra 知识图谱\">\n<style>\n#lazyx-nexus{\n  --ice:#64e4ff;--lit:#e9f4ff;--pale:#96abc9;--violet:#a897ff;--edge:#7db7ff24;--glaze:#0b1428f5;\n  position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;color-scheme:dark;\n  font:14px/1.5 \"Segoe UI\",\"Microsoft YaHei UI\",\"PingFang SC\",sans-serif;color:var(--lit);background:#030617;\n  -webkit-font-smoothing:antialiased;text-align:left;letter-spacing:normal\n}\n#lazyx-nexus *{box-sizing:border-box}\n#lazyx-nexus [hidden]{display:none!important}\n#lazyx-nexus :is(h1,h2,h3,p){margin:0;color:inherit}\n#lazyx-nexus button,#lazyx-nexus input{font:inherit;letter-spacing:inherit;line-height:1.4;color:inherit;border:0;box-shadow:none;min-width:0;margin:0;background:transparent}\n#lazyx-nexus button{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:left;cursor:pointer;transition:background-color .18s,color .18s;user-select:none;padding:0;white-space:normal;border-radius:7px}\n#lazyx-nexus button:hover{color:var(--ice);background:#65bcff16}\n#lazyx-nexus button:focus-visible,#lazyx-nexus input:focus-visible{outline:2px solid var(--ice);outline-offset:1px}\n#lazyx-nexus svg.lucide{width:17px;height:17px;stroke-width:1.65;flex:none}\n#lazyx-nexus .ico{display:inline-grid;place-items:center;width:19px;height:19px;flex:none}\n#lazyx-nexus .ico i:before{content:attr(data-alt);font:17px/1 \"Segoe UI Symbol\",sans-serif}\n#lazyx-nexus .ico i{display:inline-grid;place-items:center}\n#lazyx-nexus .digits{font-variant-numeric:tabular-nums}\n#lazyx-nexus .mono{font-family:Consolas,\"SFMono-Regular\",monospace;letter-spacing:.06em}\n#lazyx-nexus .flex{display:flex;align-items:center;gap:8px}\n#lazyx-nexus .split{display:flex;align-items:center;justify-content:space-between;gap:8px}\n#lazyx-nexus .dim{color:var(--pale);font-size:12px}\n#lazyx-nexus .cyan{color:var(--ice)}\n#lazyx-nexus .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#lazyx-nexus .shell{position:relative;display:flex;flex-direction:column;height:clamp(665px,68cqw,1020px);background:#030613;overflow:hidden}\n#lazyx-nexus:fullscreen .shell{height:100dvh}\n#lazyx-nexus .top{position:relative;z-index:9;display:grid;align-items:center;grid-template-columns:1fr minmax(225px,34%) 1fr;gap:15px;padding:0 24px;height:72px;flex:none;background:linear-gradient(#080e21eb,#060c1fbf);border-bottom:1px solid var(--edge)}\n#lazyx-nexus .brand{justify-self:start;gap:10px;text-align:left}\n#lazyx-nexus .brand:hover{background:transparent}\n#lazyx-nexus .brand-mark{width:39px;height:39px;background:radial-gradient(circle,#54dfff25,transparent 73%);display:grid;place-items:center;color:var(--ice);filter:drop-shadow(0 0 7px #3baeff8a)}\n#lazyx-nexus .brand-mark svg.lucide{height:34px;width:34px;stroke-width:1.35}\n#lazyx-nexus .brand-mark i:before{font-size:32px}\n#lazyx-nexus .word{display:block;font:650 20px/1.2 \"Segoe UI\",Arial,sans-serif;letter-spacing:.21em;color:#f5fbff}\n#lazyx-nexus .vault{display:block;font:11px/1.55 Consolas,monospace;color:#97adcf;letter-spacing:.075em}\n#lazyx-nexus .lookup{position:relative}\n#lazyx-nexus .inputWrap{height:38px;border-radius:9px;background:#0d1830c4;display:flex;gap:10px;align-items:center;padding:0 12px;border:1px solid #8ac8ff38;color:#88a6cd}\n#lazyx-nexus .inputWrap:focus-within{border-color:#69d8f7aa;box-shadow:0 0 14px #269bf926}\n#lazyx-nexus .inputWrap input{padding:0;width:100%;height:100%;color:var(--lit);outline:none;font-size:13px}\n#lazyx-nexus .inputWrap input::placeholder{color:#91a4c0}\n#lazyx-nexus .key{padding:0 5px;min-width:18px;border-radius:4px;border:1px solid #93baff42;background:#8dbaff0d;text-align:center;color:#90abcf;font:12px/18px Consolas,monospace}\n#lazyx-nexus .topright{display:flex;align-items:center;justify-self:end;gap:19px}\n#lazyx-nexus .clock{text-align:right;display:grid;gap:1px}\n#lazyx-nexus #nxTime{font:500 20px/1.15 Consolas,monospace;letter-spacing:.06em;color:#f0f8ff}\n#lazyx-nexus #nxDate{font:11px/1.5 \"Segoe UI\",sans-serif;color:#9bb1d4;white-space:nowrap;letter-spacing:.03em}\n#lazyx-nexus .demoTag{font:11px/1.55 Consolas,monospace;display:flex;align-items:center;gap:6px;letter-spacing:.085em;color:#adbcda}\n#lazyx-nexus .demoTag:before{content:\"\";width:5px;height:5px;border-radius:50%;background:#5cf5db;box-shadow:0 0 8px #5cf5db}\n#lazyx-nexus .map{flex:1;position:relative;isolation:isolate;min-height:0;background:radial-gradient(ellipse at 45% 50%,#0a1c45,transparent 74%),#030716}\n#lazyx-nexus canvas{display:block;position:absolute;width:100%;height:100%;inset:0;touch-action:none;user-select:none}\n#lazyx-nexus #nxSpace{cursor:grab}\n#lazyx-nexus .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}\n#lazyx-nexus .world-label{position:absolute;left:0;top:0;will-change:transform;pointer-events:auto;white-space:nowrap;gap:5px;padding:3px 7px;text-shadow:0 1px 4px #030717,0 1px 10px #030717,0 0 15px var(--accent);font-size:14px;font-weight:500;letter-spacing:.025em;color:#f0f6ff;background:radial-gradient(ellipse,#040a1ecc,transparent 76%)}\n#lazyx-nexus .world-label:hover{color:var(--accent);background:#071025da}\n#lazyx-nexus .world-label .pip{width:5px;height:5px;box-shadow:0 0 7px var(--accent);background:var(--accent);transform:rotate(45deg);flex:none}\n#lazyx-nexus .world-label .num{color:var(--accent);font:11px/1.2 Consolas,monospace;letter-spacing:0}\n#lazyx-nexus .world-label.today{font-size:12px;color:#b9f5ff;background:#08304ab3;border:1px solid #48dfff55;border-radius:20px;padding:3px 9px}\n#lazyx-nexus .meta{position:absolute;left:23px;top:17px;display:flex;align-items:center;gap:14px;pointer-events:none;color:#b0c3df;font-size:12px}\n#lazyx-nexus .meta div{display:flex;align-items:center;gap:6px}\n#lazyx-nexus .meta .ico{color:#86b4e6}\n#lazyx-nexus .meta b{font:500 15px/1.4 Consolas,monospace;color:#ecf5ff}\n#lazyx-nexus .meta .sep{width:1px;height:12px;background:#759ac755}\n#lazyx-nexus .navback{position:absolute;top:12px;left:20px;background:#0b1a32ed;color:#cceaff;border:1px solid #5491c84a;padding:6px 10px;font-size:13px}\n#lazyx-nexus .rail{position:absolute;top:50%;transform:translateY(-50%);background:linear-gradient(140deg,#121f3994,#071027a8);border:1px solid #a0caff28;backdrop-filter:blur(14px);border-radius:13px;display:flex;flex-direction:column;align-items:center;padding:4px;color:#a6bedf;gap:3px}\n#lazyx-nexus .rail.left{left:17px}\n#lazyx-nexus .rail.right{right:17px}\n#lazyx-nexus .rail .divider{width:18px;height:1px;background:var(--edge);margin:2px auto}\n#lazyx-nexus .round{width:34px;height:34px;flex:none;color:#adbfde}\n#lazyx-nexus .round.active{color:var(--ice);background:#43afff24}\n#lazyx-nexus .rail .round:is(:hover,.active){color:var(--ice);background:#55cfff1f}\n#lazyx-nexus .corner{position:absolute;right:20px;top:10px;display:flex;align-items:center;gap:5px}\n#lazyx-nexus .corner button{font-size:12px;color:#a7bcdd}\n#lazyx-nexus .corner .reset-net{border:1px solid #75b4ed38;padding:5px 9px;background:#08132cbd;gap:5px}\n#lazyx-nexus .reset-net .lucide{width:14px;height:14px}\n#lazyx-nexus .labels .world-label{pointer-events:none;color:#d2deef;font-weight:400;letter-spacing:.02em;font-size:13px;\n background:none;text-shadow:0 1px 4px #021326,0 0 8px #051329,0 0 12px #041022;padding:2px 6px;gap:0}\n#lazyx-nexus .labels .world-label .pip,#lazyx-nexus .labels .world-label .num{display:none}\n#lazyx-nexus .labels .world-label.today{color:#d0ebff;border:none;background:none;font-size:12px}\n#lazyx-nexus .labels .world-label.picked{color:#fff;background:#06162ad6}\n#lazyx-nexus .corner .label-switch{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;color:#afc2d9}\n#lazyx-nexus .corner .label-switch[aria-pressed=\"false\"]{color:#879cb7}\n#lazyx-nexus .corner .label-switch .ico,#lazyx-nexus .corner .label-switch .lucide{width:15px;height:15px}\n@container (max-width:565px){\n #lazyx-nexus .corner .label-switch span:last-child{display:none}\n #lazyx-nexus .labels .world-label{font-size:12px}\n}\n#lazyx-nexus .labels .world-label.picked{color:var(--accent);background:#08142ccc}\n@container (max-width:440px){\n #lazyx-nexus .corner .reset-net{padding:5px 6px}\n #lazyx-nexus .corner .reset-net .ico{display:none}\n #lazyx-nexus .navback:not([hidden])~.corner .reset-net{display:none}\n}\n#lazyx-nexus .world-label{background:radial-gradient(ellipse,#04091de6 11%,#04091d80 58%,transparent 79%);text-shadow:0 2px 3px #030615,0 0 7px #04091d,0 0 14px var(--accent)}\n@container (max-width:520px){\n #lazyx-nexus .corner{gap:0;right:5px}\n #lazyx-nexus .meta .ico{display:none}\n}\n#lazyx-nexus .hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#8298ba;display:flex;align-items:center;gap:15px;white-space:nowrap;font-size:11px;pointer-events:none;text-shadow:0 1px 4px #030617}\n#lazyx-nexus .hint span{display:flex;align-items:center;gap:4px}\n#lazyx-nexus .hint .lucide{width:14px;height:14px}\n#lazyx-nexus .skip{position:absolute;bottom:10px;right:16px;font-size:12px;color:var(--ice);padding:6px 10px;background:#0e1e36}\n#lazyx-nexus .dock{position:relative;display:grid;grid-template-columns:.9fr 1.14fr 1fr;gap:0;background:linear-gradient(108deg,#0b1429,#091126 50%,#0d1229);border-top:1px solid #7dbbfa35;padding:16px 0 17px;flex:none;box-shadow:0 -5px 35px #03061533}\n#lazyx-nexus .dock:before{content:\"\";position:absolute;top:-1px;height:1px;background:linear-gradient(90deg,transparent,#5cccff88,#9176ff88,transparent);left:14%;right:14%}\n#lazyx-nexus .unit{padding:0 clamp(14px,2.4cqw,36px);min-width:0}\n#lazyx-nexus .unit+.unit{border-left:1px solid #91baff20}\n#lazyx-nexus .unit-title{width:100%;justify-content:space-between;font-weight:500;color:#dceaff;font-size:13px;margin-bottom:10px}\n#lazyx-nexus .unit-title .en{color:#889fc4;font:11px/1.3 Consolas,monospace;letter-spacing:.1em}\n#lazyx-nexus .unit-title .ico{color:#7897bf}\n#lazyx-nexus .unit-title svg.lucide{width:15px;height:15px}\n#lazyx-nexus .summary{display:flex;align-items:center;gap:clamp(10px,2cqw,30px);height:80px}\n#lazyx-nexus .donut{display:grid;place-items:center;position:relative;height:66px;aspect-ratio:1;flex:none}\n#lazyx-nexus .donut svg{position:absolute;inset:0;display:block;width:100%;height:100%}\n#lazyx-nexus .donut span{font:500 16px Consolas,monospace;color:#dffbff}\n#lazyx-nexus .twoStats{display:grid;grid-template-columns:auto auto;align-items:center;gap:8px clamp(8px,1.4cqw,23px);font-size:12px;color:var(--pale)}\n#lazyx-nexus .twoStats b{font:500 17px/1.4 Consolas,monospace;letter-spacing:-.04em;color:#eff6ff;white-space:nowrap}\n#lazyx-nexus .twoStats small{font:12px \"Segoe UI\",sans-serif;color:#b4cae5}\n#lazyx-nexus .micro{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;font-size:11px;color:#aabbda;cursor:pointer}\n#lazyx-nexus .strip{display:grid;gap:3px}\n#lazyx-nexus .cell{display:block;background:var(--cell);border-radius:2px;height:11px;min-width:0}\n#lazyx-nexus .recent{display:grid;gap:2px}\n#lazyx-nexus .recent button{font-size:12px;gap:7px;padding:3px 0;justify-content:flex-start;color:#c2d2ec;max-width:100%;min-width:0}\n#lazyx-nexus .recent .ico{width:15px;height:15px;color:#839ed0}\n#lazyx-nexus .recent svg.lucide{width:14px;height:14px}\n#lazyx-nexus .recent time{color:#8ea3c6;margin-left:auto;flex:none;font-size:11px}\n\n#lazyx-nexus .brand{gap:12px}\n#lazyx-nexus .lyra-symbol{display:flex;gap:8px;align-items:center}\n#lazyx-nexus .lyra-symbol svg{stroke:none;fill:#f2f7fc}\n#lazyx-nexus .lyra-icon{width:28px;height:28px;overflow:visible}\n#lazyx-nexus .lyra-type{width:59px;height:24px;transform:translateY(2px)}\n#lazyx-nexus[data-desk] .lyra-symbol,#lazyx-nexus[data-desk] .shell .topright .return{display:none}\n@media(min-width:1041px){#lazyx-nexus[data-desk] .clock #nxTime{display:none}}\n#lazyx-nexus[data-desk] .vault{font:500 13px 'Segoe UI',sans-serif;letter-spacing:.04em}\n#lazyx-nexus[data-desk] .shell .top{background:#0a172cde}\n@container(min-width:676px){#lazyx-nexus[data-desk] .shell .top{height:57px}}\n@container(max-width:860px){#lazyx-nexus:not([data-desk]) .shell .vault{display:none}}\n</style>\n<style>\n#lazyx-nexus .floater{position:absolute;box-shadow:0 16px 50px #01041091,0 0 32px #1f63f51c;background:linear-gradient(150deg,#101f3bf9,#0a1128fc);border:1px solid #77bbff4a;border-radius:14px;z-index:6;padding:16px;backdrop-filter:blur(22px);font-size:13px;overflow:auto;scrollbar-width:thin;scrollbar-color:#426399 transparent;overscroll-behavior:contain}\n#lazyx-nexus .panel{left:70px;width:min(310px,calc(100% - 85px));top:50%;transform:translateY(-50%);max-height:calc(100% - 30px)}\n#lazyx-nexus .panel.rhs{left:auto;right:18px}\n#lazyx-nexus .panel.wide{width:min(414px,calc(100% - 80px));left:50%;transform:translate(-50%,-50%)}\n#lazyx-nexus .panel.preview{top:auto;bottom:18px;transform:none;right:18px;left:auto;width:min(280px,calc(100% - 40px))}\n#lazyx-nexus .panel h2{font-size:16px;font-weight:500;overflow-wrap:anywhere}\n#lazyx-nexus .panel p{font-size:13px;line-height:1.8;color:#bfd0e9;margin:10px 0 14px;overflow-wrap:anywhere}\n#lazyx-nexus .cap{font:11px/1.5 Consolas,monospace;letter-spacing:.14em;color:var(--ice);text-transform:uppercase}\n#lazyx-nexus .panel-head{margin-bottom:10px}\n#lazyx-nexus .panel-head button{width:27px;height:27px}\n#lazyx-nexus .panel-head .dim{overflow-wrap:anywhere}\n#lazyx-nexus .rowBtn{display:flex;justify-content:flex-start;padding:9px 7px;gap:9px;width:100%;font-size:13px;min-width:0}\n#lazyx-nexus .rowBtn .ico{color:#99b2d8}\n#lazyx-nexus .rowBtn .trail{margin-left:auto;font-size:11px;flex:none;color:#91aace}\n#lazyx-nexus .rowBtn.active{background:#53aeff24;color:#a7eeff}\n#lazyx-nexus .rowBtn .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 9px var(--accent);margin-right:4px;flex:none}\n#lazyx-nexus .cta{display:flex;width:100%;background:linear-gradient(100deg,#1184ad4d,#3267c742);color:#9eeaff;padding:9px;border:1px solid #6ad1ff40}\n#lazyx-nexus .section{margin:13px 0 5px;border-top:1px solid #8cbfff23;padding-top:11px}\n#lazyx-nexus .chip{padding:5px 10px;font-size:12px;background:#709bda18;line-height:1.5}\n#lazyx-nexus .chip.sel{color:#93eeff;background:#1399ea33}\n#lazyx-nexus .chips{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}\n#lazyx-nexus .task{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}\n#lazyx-nexus .task input{appearance:auto;accent-color:var(--ice);height:15px;width:15px;flex:none}\n#lazyx-nexus .task input:checked+span{text-decoration:line-through;color:var(--pale)}\n#lazyx-nexus .results{width:max(100%,310px);top:45px;left:50%;transform:translateX(-50%);padding:7px;max-height:360px}\n#lazyx-nexus .results .empty{padding:18px}\n#lazyx-nexus .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:4px;margin:12px 0 8px}\n#lazyx-nexus .heat button{width:100%;height:17px;background:var(--cell);border-radius:3px}\n#lazyx-nexus .heat button.sel{box-shadow:0 0 0 1px #d7fcff}\n#lazyx-nexus .trend{width:100%;height:62px;display:block;margin:5px 0 2px}\n#lazyx-nexus .panel.wide{padding:12px 16px}\n#lazyx-nexus .panel.wide .panel-head{margin-bottom:6px}\n#lazyx-nexus .panel.wide .chips{margin:6px 0}\n#lazyx-nexus .panel.wide .section{margin:7px 0 4px;padding-top:7px}\n#lazyx-nexus .panel.wide .heat{margin:7px 0;gap:3px}\n#lazyx-nexus .panel.wide .heat button{height:15px}\n#lazyx-nexus .bubble{position:absolute;pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap;background:#09152eed;color:#f4faff;border:1px solid #74dcff57;border-radius:7px;padding:6px 9px;font-size:12px;z-index:4}\n#lazyx-nexus .focus .dock,#lazyx-nexus .focus .left,#lazyx-nexus .focus .hint{display:none}\n#lazyx-nexus .screenReader{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}\n@container (max-width:855px){\n  #lazyx-nexus .unit-title .en{display:none}\n  #lazyx-nexus .twoStats{display:flex;flex-direction:column;align-items:flex-start;gap:0}\n  #lazyx-nexus .twoStats b{font-size:15px}\n  #lazyx-nexus .unit{padding:0 14px}\n  #lazyx-nexus .dock{grid-template-columns:.83fr 1.14fr 1fr}\n  #lazyx-nexus .topright{gap:10px}\n  #lazyx-nexus .demoTag{font-size:10px}\n  #lazyx-nexus .rail.left{left:10px}#lazyx-nexus .rail.right{right:10px}\n  #lazyx-nexus .world-label{font-size:13px}\n}\n@container (max-width:675px){\n  #lazyx-nexus .top{height:96px;grid-template-columns:1fr auto;gap:4px 10px;padding:6px 14px 8px}\n  #lazyx-nexus .lookup{grid-column:1/-1;order:3}#lazyx-nexus .inputWrap{height:33px}\n  #lazyx-nexus .word{font-size:17px}#lazyx-nexus .brand-mark{width:28px}#lazyx-nexus .brand-mark .lucide{width:28px}\n  #lazyx-nexus #nxTime{font-size:16px}\n  #lazyx-nexus .shell{height:789px}\n  #lazyx-nexus .dock{grid-template-columns:.82fr 1.15fr;row-gap:11px;padding:13px 0 10px}\n  #lazyx-nexus .unit:last-child{grid-column:1/-1;border:0;display:flex;gap:6px;align-items:center;border-top:1px solid var(--edge);padding-top:8px}\n  #lazyx-nexus .unit:last-child .unit-title{width:auto;flex:none;gap:3px;margin:0}\n  #lazyx-nexus .recent{grid-template-columns:1fr 1fr;min-width:0;flex:1}\n  #lazyx-nexus .recent button:nth-child(3),#lazyx-nexus .recent time{display:none}\n  #lazyx-nexus .unit-title{font-size:12px;margin-bottom:6px}\n  #lazyx-nexus .micro{gap:3px 6px}\n  #lazyx-nexus .strip{gap:2px}\n  #lazyx-nexus .donut{height:53px}#lazyx-nexus .donut span{font-size:13px}\n  #lazyx-nexus .rail{transform:none;top:auto;bottom:12px;flex-direction:row;gap:0;padding:2px}\n  #lazyx-nexus .rail .divider{display:none}\n  #lazyx-nexus .hint{display:none}\n  #lazyx-nexus .meta{top:15px;left:13px;gap:9px}\n  #lazyx-nexus .corner{right:10px;top:8px}\n  #lazyx-nexus .skip{bottom:60px}\n  #lazyx-nexus .world-label{font-size:12px;padding:5px}\n  #lazyx-nexus .world-label .num{display:none}\n  #lazyx-nexus .panel,#lazyx-nexus .panel.wide,#lazyx-nexus .panel.rhs,#lazyx-nexus .panel.preview{width:calc(100% - 24px);left:12px;right:auto;bottom:62px;top:auto;transform:none;max-height:calc(100% - 82px)}\n  #lazyx-nexus .panel.preview p{margin:4px 0 10px}\n  #lazyx-nexus .files{display:none}\n  #lazyx-nexus .results{width:100%}\n}\n@container (max-width:410px){\n  #lazyx-nexus .topright .demoTag{display:none}\n  #lazyx-nexus .recent{grid-template-columns:1fr}#lazyx-nexus .recent button:nth-child(2){display:none}\n  #lazyx-nexus .unit{padding:0 9px}\n  #lazyx-nexus .summary{gap:6px}\n  #lazyx-nexus .donut{height:43px}\n  #lazyx-nexus .twoStats b{font-size:13px}\n  #lazyx-nexus .twoStats{font-size:11px}\n  #lazyx-nexus .rail .round{width:33px;height:38px}\n  #lazyx-nexus .rail.left{left:5px}#lazyx-nexus .rail.right{right:5px}\n}\n</style>\n<style>\n#lazyx-nexus .shell{\n --entry-head:0;--entry-dock:0;--entry-tools:0;--entry-stats:0;--entry-hint:0;\n --ride-x:0px;--ride-y:0px;\n}\n#lazyx-nexus .top{opacity:var(--entry-head);transform:translateY(calc((var(--entry-head) - 1)*36px));background:linear-gradient(#080e21eb,#070f20bd)}\n#lazyx-nexus .dock{opacity:var(--entry-dock);transform:translateY(calc((1 - var(--entry-dock))*46px));z-index:2;background:linear-gradient(115deg,#091328ef,#081428df,#0c142bf0)}\n#lazyx-nexus .dock .unit{opacity:var(--entry-unit,1);translate:0 calc((1 - var(--entry-unit,1))*14px)}\n#lazyx-nexus .left,#lazyx-nexus .right{opacity:var(--entry-tools)}\n#lazyx-nexus .rail.left{translate:calc((var(--entry-tools) - 1)*30px + var(--ride-x)) var(--ride-y)}\n#lazyx-nexus .rail.right{translate:calc((1 - var(--entry-tools))*30px + var(--ride-x)) var(--ride-y)}\n#lazyx-nexus .meta,#lazyx-nexus .corner{opacity:var(--entry-stats)}\n#lazyx-nexus .hint{opacity:var(--entry-hint)}\n#lazyx-nexus .shell.entering :is(.top,.dock,.rail,.corner,.meta,.hint,.labels){pointer-events:none}\n#lazyx-nexus .shell.entering .labels button{pointer-events:none}\n#lazyx-nexus .map{overflow:visible}\n#lazyx-nexus .skip{z-index:14;bottom:18px;right:22px;letter-spacing:.04em;display:flex;align-items:center;gap:9px;font-size:12px;background:#0714289c;color:#cbdff8;padding:8px 13px;border:1px solid #a9cbff3b;border-radius:24px;backdrop-filter:blur(8px)}\n#lazyx-nexus .skip svg{width:16px;height:16px;transform:rotate(-90deg)}\n#lazyx-nexus .skip circle:last-child{stroke-dasharray:44;stroke-dashoffset:var(--progress,44)}\n#lazyx-nexus .shell .top,#lazyx-nexus .shell .dock{will-change:transform,opacity}\n#lazyx-nexus .shell.opening .top{transform-origin:50% 0;transform:perspective(840px) translateY(calc((var(--entry-head) - 1)*35px)) rotateX(calc((var(--entry-head) - 1)*18deg))}\n#lazyx-nexus .shell.opening .dock{transform-origin:50% 100%;transform:perspective(840px) translateY(calc((1 - var(--entry-dock))*46px)) rotateX(calc((1 - var(--entry-dock))*21deg))}\n#lazyx-nexus .shell .map .labels .world-label{transition:none;will-change:auto;color:#e0ebff;text-shadow:0 1px 3px #021326,0 0 5px #051329,0 0 12px #041022}\n#lazyx-nexus .shell .map .labels .world-label.today{color:#c8e9ff}\n#lazyx-nexus .shell .map .labels .world-label.picked{color:#fff}\n#lazyx-nexus .shell .recent button.locating{color:#c5f2ff;background:linear-gradient(90deg,#5395f827,transparent)}\n#lazyx-nexus .shell .recent button.locating .ico{color:#88eaff}\n#lazyx-nexus .shell .navback{max-width:calc(100% - 288px);min-width:0}\n#lazyx-nexus .shell .navback .cut{white-space:nowrap}\n#lazyx-nexus .navback .destination{color:#a0eafa}\n#lazyx-nexus .map .panel.preview{pointer-events:auto}\n#lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:nx-arrival .54s cubic-bezier(.22,.58,.28,1) both}\n@keyframes nx-arrival{from{opacity:0;translate:0 13px}to{opacity:1;translate:0 0}}\n@container (max-width:565px){\n #lazyx-nexus .shell .navback{left:10px;padding:6px 7px;gap:4px;max-width:calc(100% - 175px);font-size:12px}\n}\n@container (max-width:440px){\n #lazyx-nexus .shell .navback{max-width:calc(100% - 116px)}\n}\n@media(prefers-reduced-motion:reduce){\n #lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:none}\n}\n#lazyx-nexus .shell .top::after,#lazyx-nexus .shell .dock::after{content:\"\";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 48% 135% at var(--tide,20%) 10%,#69b7ff10,transparent 86%)}\n#lazyx-nexus .shell .top::after{background:radial-gradient(ellipse 33% 135% at calc(100% - var(--tide,20%)) 95%,#7cc7ff13,transparent 80%)}\n#lazyx-nexus .shell .rail .round[data-do=\"motion\"]{color:#bceaff}\n#lazyx-nexus .shell.opening .skip{opacity:var(--skip-lit,1)}\n#lazyx-nexus .shell:not(.opening) .skip{display:none}\n#lazyx-nexus .skip:hover{color:#fff;background:#142844}\n@container (max-width:675px){\n #lazyx-nexus .rail.left,#lazyx-nexus .rail.right{translate:0 calc((1 - var(--entry-tools))*18px)}\n #lazyx-nexus .shell>.skip{right:14px;bottom:14px}\n}\n:host{color-scheme:dark;display:block;overflow:hidden;user-select:none}\n#lazyx-nexus,#lazyx-nexus .shell{height:100%;width:100%;outline:none}\n#lazyx-nexus .shell .topright{gap:18px}\n#lazyx-nexus .shell .return{color:#bcd1ed;font-size:12px;display:flex;align-items:center;padding:6px 9px;gap:6px;border:1px solid #87acd841}\n#lazyx-nexus .shell .return svg{width:15px;height:15px}\n#lazyx-nexus .excerpt{user-select:text;max-height:10em;overflow:auto}\n#lazyx-nexus .excerpt img{display:block;width:100%;height:100px;object-fit:contain;margin-top:5px}\n#lazyx-nexus .panel .task{overflow-wrap:anywhere}\n#lazyx-nexus .panel .task .ico{flex-shrink:0;color:#75dffd}\n#lazyx-nexus .panel .task span{min-width:0}\n#lazyx-nexus .results{max-height:min(52vh,410px)}\n#lazyx-nexus .map .panel.preview{bottom:36px}\n#lazyx-nexus .vault{max-width:23vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#lazyx-nexus .shell .word,#lazyx-nexus .shell .vault{display:block}\n#lazyx-nexus .ico i:has(svg)::before{display:none;content:none}\n#lazyx-nexus .return i{display:inline-flex;align-items:center}\n#lazyx-nexus .shell #nxQuery{user-select:text;outline:none}\n#lazyx-nexus .shell .rowBtn .trail{max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#lazyx-nexus .world-label{max-width:230px;overflow:hidden;text-overflow:ellipsis}\n@container(max-width:855px){#lazyx-nexus .shell .topright{gap:4px}#lazyx-nexus .shell .return span{display:none}#lazyx-nexus .shell .return{padding:6px}}\n@container(max-width:675px){#lazyx-nexus .map .panel.preview{bottom:61px;max-height:calc(100% - 103px)}}\n@media(max-height:610px){#lazyx-nexus .dock{padding:8px 0}#lazyx-nexus .dock .unit-title{margin:0}#lazyx-nexus .dock :is(.recent,.summary,.micro){display:none}#lazyx-nexus .top{height:54px}#lazyx-nexus .hint{display:none}}\n@media(max-height:610px) and (max-width:675px){#lazyx-nexus .top{height:91px}}\n\n#lazyx-nexus .dock .unit{cursor:pointer}\n#lazyx-nexus .unit-title[aria-expanded=true]{color:var(--ice)}\n#lazyx-nexus .unit-title[aria-expanded=true] .ico{transform:rotate(135deg)}\n#lazyx-nexus .unit-title .ico{transition:transform .26s}\n#lazyx-nexus .map .panel.atlas-up{width:var(--fly-width);left:var(--fly-left);max-height:calc(100% - 25px);bottom:11px;top:auto;right:auto;transform:none;transform-origin:50% 100%;padding:15px 17px;background:linear-gradient(144deg,#122644f7,#0a172efc 62%,#0e1830fa);border:1px solid #7cbaff47;box-shadow:0 12px 32px #01041066,0 1px 0 #9cdcff29 inset;z-index:8}\n#lazyx-nexus .atlas-up .cap{font-size:10px;letter-spacing:.15em}\n#lazyx-nexus .atlas-up .panel-head{margin-bottom:8px}\n#lazyx-nexus .panel .atlas-section{font-size:12px;color:#94b5d7;padding:9px 0 4px;margin:7px 0 2px;border-top:1px solid var(--edge);font-weight:500}\n#lazyx-nexus .panel.atlas-up .task{padding:6px 3px;line-height:1.45;border-radius:5px}\n#lazyx-nexus .panel.atlas-up .task:hover{background:#7abafe12}\n#lazyx-nexus .panel.atlas-up .task input{cursor:pointer}\n#lazyx-nexus .study-time{font-variant-numeric:tabular-nums;font-size:clamp(12px,1.34cqw,18px)}\n#lazyx-nexus .atlas-up.recent-panel .rowBtn{padding-block:8px}\n#lazyx-nexus .atlas-up .section{margin-top:10px;padding-top:10px}\n#lazyx-nexus .atlas-filters{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0 12px;gap:5px}\n#lazyx-nexus .atlas-filters .chips{margin:0}\n#lazyx-nexus .atlas-years{display:flex;gap:3px;align-items:center}\n#lazyx-nexus .atlas-years button{padding:1px 7px;font-size:20px;color:#abc9ee}\n#lazyx-nexus .atlas-years [data-year=\"0\"]{font:13px/2 system-ui;color:#e1efff}\n#lazyx-nexus .atlas-calendar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;margin:7px 0}\n#lazyx-nexus .atlas-weekdays{color:#90accc;font:11px/17px system-ui;padding-top:23px}\n#lazyx-nexus :is(.atlas-chart,.atlas-scroll){position:relative;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-color:#51799d #0c1832;scrollbar-width:thin}\n#lazyx-nexus .atlas-months,#lazyx-nexus .atlas-up .heat{display:grid;grid-template-columns:repeat(var(--weeks),14px);gap:3px;width:max-content;padding:2px}\n#lazyx-nexus .atlas-months{font:11px/17px system-ui;color:#96b3d8}\n#lazyx-nexus .atlas-up .heat{margin:0;padding-bottom:9px;grid-template-rows:repeat(7,14px)}\n#lazyx-nexus .atlas-up .heat button{display:block;width:14px;height:14px;padding:0}\n#lazyx-nexus .atlas-up .heat button:is(.sel,:hover,:focus-visible){outline:1px solid #dcf9ff;outline-offset:0;box-shadow:0 0 6px #71ccff88}\n#lazyx-nexus .atlas-day{font-size:12px;font-variant-numeric:tabular-nums;min-height:17px}\n#lazyx-nexus .atlas-trend{border-top:2px solid;display:inline-block;width:16px;margin-right:6px;vertical-align:middle}\n#lazyx-nexus .atlas-plot{display:flex;min-width:0}\n#lazyx-nexus .atlas-plot svg{display:block;height:140px;max-width:none;fill:#99b4d7;font:10px system-ui}\n#lazyx-nexus .atlas-scale{flex:none;width:38px}\n#lazyx-nexus .atlas-chart{flex:1;min-width:0}\n#lazyx-nexus .atlas-chart [data-sample]:hover{fill:#a0d8ff12}\n@container(max-width:675px){\n #lazyx-nexus .map .panel.atlas-up{padding:12px}\n #lazyx-nexus .atlas-filters .chip{padding:5px 7px}\n}\n</style>\n<div class=\"shell opening\">\n  <header class=\"top\">\n    <button class=\"brand\" data-do=\"home\" aria-label=\"返回知识图谱\">\n      <span class=\"lyra-symbol\"><svg class=\"lyra-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"var(--lyra-accent,#71e7ff)\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"4\" r=\"2\"/><circle cx=\"4\" cy=\"12\" r=\"2\"/><circle cx=\"20\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"20\" r=\"2\"/><path d=\"M10.58 5.42 5.42 10.58M6 12H18M18.58 13.42 13.42 18.58\"/></g></svg><svg class=\"lyra-type\" viewBox=\"0 0 54 22\" aria-hidden=\"true\"><title>Lyra</title><path fill-rule=\"evenodd\" d=\"M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z\"/></svg></span><span class=\"vault\"></span>\n    </button>\n    <div class=\"lookup\">\n      <label class=\"inputWrap\">\n        <span class=\"ico\"><i data-lucide=\"search\" data-alt=\"⌕\" aria-hidden=\"true\"></i></span>\n        <input id=\"nxQuery\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"搜索笔记或文件夹\" placeholder=\"搜索笔记、文件夹或日期…\" aria-controls=\"nxResults\" aria-expanded=\"false\">\n        <span class=\"key\">/</span>\n      </label>\n      <div id=\"nxResults\" class=\"floater results\" hidden></div>\n    </div>\n    <div class=\"topright\">\n<button class=\"return\" data-do=\"exit\" title=\"返回工作台 (Esc)\"><i data-lucide=\"panels-top-left\" data-alt=\"↩\"></i><span>工作台</span></button>\n      <div class=\"clock digits\"><time id=\"nxTime\">--:--:--</time><div id=\"nxDate\"></div></div>\n    </div>\n  </header>\n  <main class=\"map\" aria-label=\"三维图谱\">\n    <canvas id=\"nxSpace\" role=\"img\" aria-label=\"用蓝白色圆点和细线组成的三维知识图谱。可用搜索或文件夹访问所有笔记。\"></canvas>\n    <div class=\"labels\"></div>\n    <div class=\"meta\"><div><span class=\"ico\"><i data-lucide=\"files\" data-alt=\"▤\"></i></span>笔记 <b>—</b></div><span class=\"sep\"></span><div><span class=\"ico\"><i data-lucide=\"waypoints\" data-alt=\"◇\"></i></span>关联 <b>—</b></div></div>\n    <button class=\"navback\" data-do=\"back\" hidden></button>\n    <nav class=\"rail left\" aria-label=\"常用功能\"></nav>\n    <nav class=\"rail right\" aria-label=\"镜头控制\"></nav>\n    <div class=\"corner\"></div>\n    <div class=\"hint\"><span><i data-lucide=\"move\"></i> 拖动节点</span><span><i data-lucide=\"move-3d\"></i> 拖空白处旋转</span><span><i data-lucide=\"mouse\"></i> 滚轮缩放</span><span><i data-lucide=\"mouse-pointer-2\"></i> 单击文件夹展开 · 双击笔记打开</span></div>\n    <div class=\"bubble cut\" hidden></div>\n    <aside class=\"floater panel\" hidden></aside>\n  </main>\n  <footer class=\"dock\">\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"tasks\"><span class=\"flex\">今日概览 <span class=\"en\">TODAY</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <div class=\"summary\"></div>\n    </section>\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"tracker\"><span class=\"flex\">活动追踪 <span class=\"en\">TRACKER</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <button class=\"micro\" data-do=\"tracker\" aria-label=\"展开打卡记录和趋势图\"></button>\n    </section>\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"recent\"><span class=\"flex\">最近编辑 <span class=\"en\">RECENT</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <div class=\"recent\"></div>\n    </section>\n  </footer>\n  <button class=\"skip\" data-do=\"skip\"><svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"7\" stroke=\"#93b9e344\" stroke-width=\"1.4\" fill=\"none\"/><circle cx=\"9\" cy=\"9\" r=\"7\" stroke=\"#b8e1ff\" stroke-linecap=\"round\" stroke-width=\"1.5\" fill=\"none\"/></svg>跳过开场</button>\n  <div class=\"screenReader\" aria-live=\"polite\"></div>\n</div>\n</div>";
+const NEXUS_TEMPLATE="<div id=\"lazyx-nexus\" lang=\"zh-CN\" aria-label=\"Lyra 知识图谱\">\n<style>\n#lazyx-nexus{\n  --ice:#c5c6cb;--lit:#f2f3f8;--pale:#a5a6ab;--violet:#a7a8ad;--edge:#afb0b524;--glaze:#0c0c0ef5;\n  position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;color-scheme:dark;\n  font:14px/1.5 \"Segoe UI\",\"Microsoft YaHei UI\",\"PingFang SC\",sans-serif;color:var(--lit);background:#040404;\n  -webkit-font-smoothing:antialiased;text-align:left;letter-spacing:normal\n}\n#lazyx-nexus *{box-sizing:border-box}\n#lazyx-nexus [hidden]{display:none!important}\n#lazyx-nexus :is(h1,h2,h3,p){margin:0;color:inherit}\n#lazyx-nexus button,#lazyx-nexus input{font:inherit;letter-spacing:inherit;line-height:1.4;color:inherit;border:0;box-shadow:none;min-width:0;margin:0;background:transparent}\n#lazyx-nexus button{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:left;cursor:pointer;transition:background-color .18s,color .18s;user-select:none;padding:0;white-space:normal;border-radius:7px}\n#lazyx-nexus button:hover{color:var(--ice);background:#acadb216}\n#lazyx-nexus button:focus-visible,#lazyx-nexus input:focus-visible{outline:2px solid var(--ice);outline-offset:1px}\n#lazyx-nexus svg.lucide{width:17px;height:17px;stroke-width:1.65;flex:none}\n#lazyx-nexus .ico{display:inline-grid;place-items:center;width:19px;height:19px;flex:none}\n#lazyx-nexus .ico i:before{content:attr(data-alt);font:17px/1 \"Segoe UI Symbol\",sans-serif}\n#lazyx-nexus .ico i{display:inline-grid;place-items:center}\n#lazyx-nexus .digits{font-variant-numeric:tabular-nums}\n#lazyx-nexus .mono{font-family:Consolas,\"SFMono-Regular\",monospace;letter-spacing:.06em}\n#lazyx-nexus .flex{display:flex;align-items:center;gap:8px}\n#lazyx-nexus .split{display:flex;align-items:center;justify-content:space-between;gap:8px}\n#lazyx-nexus .dim{color:var(--pale);font-size:12px}\n#lazyx-nexus .cyan{color:var(--ice)}\n#lazyx-nexus .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#lazyx-nexus .shell{position:relative;display:flex;flex-direction:column;height:clamp(665px,68cqw,1020px);background:#040404;overflow:hidden}\n#lazyx-nexus:fullscreen .shell{height:100dvh}\n#lazyx-nexus .top{position:relative;z-index:9;display:grid;align-items:center;grid-template-columns:1fr minmax(225px,34%) 1fr;gap:15px;padding:0 24px;height:72px;flex:none;background:linear-gradient(#08080aeb,#070707bf);border-bottom:1px solid var(--edge)}\n#lazyx-nexus .brand{justify-self:start;gap:10px;text-align:left}\n#lazyx-nexus .brand:hover{background:transparent}\n#lazyx-nexus .brand-mark{width:39px;height:39px;background:radial-gradient(circle,#bebfc425,transparent 73%);display:grid;place-items:center;color:var(--ice);filter:drop-shadow(0 0 7px #96979c8a)}\n#lazyx-nexus .brand-mark svg.lucide{height:34px;width:34px;stroke-width:1.35}\n#lazyx-nexus .brand-mark i:before{font-size:32px}\n#lazyx-nexus .word{display:block;font:650 20px/1.2 \"Segoe UI\",Arial,sans-serif;letter-spacing:.21em;color:#f9faff}\n#lazyx-nexus .vault{display:block;font:11px/1.55 Consolas,monospace;color:#a8a9ae;letter-spacing:.075em}\n#lazyx-nexus .lookup{position:relative}\n#lazyx-nexus .inputWrap{height:38px;border-radius:9px;background:#0e0e10c4;display:flex;gap:10px;align-items:center;padding:0 12px;border:1px solid #bfc0c538;color:#9e9fa4}\n#lazyx-nexus .inputWrap:focus-within{border-color:#bebfc4aa;box-shadow:0 0 14px #82838826}\n#lazyx-nexus .inputWrap input{padding:0;width:100%;height:100%;color:var(--lit);outline:none;font-size:13px}\n#lazyx-nexus .inputWrap input::placeholder{color:#9e9fa4}\n#lazyx-nexus .key{padding:0 5px;min-width:18px;border-radius:4px;border:1px solid #b9babf42;background:#b6b7bc0d;text-align:center;color:#a5a6ab;font:12px/18px Consolas,monospace}\n#lazyx-nexus .topright{display:flex;align-items:center;justify-self:end;gap:19px}\n#lazyx-nexus .clock{text-align:right;display:grid;gap:1px}\n#lazyx-nexus #nxTime{font:500 20px/1.15 Consolas,monospace;letter-spacing:.06em;color:#f6f7fc}\n#lazyx-nexus #nxDate{font:11px/1.5 \"Segoe UI\",sans-serif;color:#adaeb3;white-space:nowrap;letter-spacing:.03em}\n#lazyx-nexus .demoTag{font:11px/1.55 Consolas,monospace;display:flex;align-items:center;gap:6px;letter-spacing:.085em;color:#bbbcc1}\n#lazyx-nexus .demoTag:before{content:\"\";width:5px;height:5px;border-radius:50%;background:#c7c8cd;box-shadow:0 0 8px #c7c8cd}\n#lazyx-nexus .map{flex:1;position:relative;isolation:isolate;min-height:0;background:radial-gradient(ellipse at 45% 50%,#111113,transparent 74%),#040404}\n#lazyx-nexus canvas{display:block;position:absolute;width:100%;height:100%;inset:0;touch-action:none;user-select:none}\n#lazyx-nexus #nxSpace{cursor:grab}\n#lazyx-nexus .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}\n#lazyx-nexus .world-label{position:absolute;left:0;top:0;will-change:transform;pointer-events:auto;white-space:nowrap;gap:5px;padding:3px 7px;text-shadow:0 1px 4px #050505,0 1px 10px #050505,0 0 15px var(--accent);font-size:14px;font-weight:500;letter-spacing:.025em;color:#f5f6fb;background:radial-gradient(ellipse,#070707cc,transparent 76%)}\n#lazyx-nexus .world-label:hover{color:var(--accent);background:#09090bda}\n#lazyx-nexus .world-label .pip{width:5px;height:5px;box-shadow:0 0 7px var(--accent);background:var(--accent);transform:rotate(45deg);flex:none}\n#lazyx-nexus .world-label .num{color:var(--accent);font:11px/1.2 Consolas,monospace;letter-spacing:0}\n#lazyx-nexus .world-label.today{font-size:12px;color:#e5e6eb;background:#19191bb3;border:1px solid #bbbcc155;border-radius:20px;padding:3px 9px}\n#lazyx-nexus .meta{position:absolute;left:23px;top:17px;display:flex;align-items:center;gap:14px;pointer-events:none;color:#c1c2c7;font-size:12px}\n#lazyx-nexus .meta div{display:flex;align-items:center;gap:6px}\n#lazyx-nexus .meta .ico{color:#acadb2}\n#lazyx-nexus .meta b{font:500 15px/1.4 Consolas,monospace;color:#f3f4f9}\n#lazyx-nexus .meta .sep{width:1px;height:12px;background:#90919655}\n#lazyx-nexus .navback{position:absolute;top:12px;left:20px;background:#0e0e10ed;color:#e4e5ea;border:1px solid #8081864a;padding:6px 10px;font-size:13px}\n#lazyx-nexus .rail{position:absolute;top:50%;transform:translateY(-50%);background:linear-gradient(140deg,#12121494,#09090ba8);border:1px solid #c6c7cc28;border-radius:13px;display:flex;flex-direction:column;align-items:center;padding:4px;color:#bbbcc1;gap:3px}\n#lazyx-nexus .rail.left{left:17px}\n#lazyx-nexus .rail.right{right:17px}\n#lazyx-nexus .rail .divider{width:18px;height:1px;background:var(--edge);margin:2px auto}\n#lazyx-nexus .round{width:34px;height:34px;flex:none;color:#bdbec3}\n#lazyx-nexus .round.active{color:var(--ice);background:#999a9f24}\n#lazyx-nexus .rail .round:is(:hover,.active){color:var(--ice);background:#b4b5ba1f}\n#lazyx-nexus .corner{position:absolute;right:20px;top:10px;display:flex;align-items:center;gap:5px}\n#lazyx-nexus .corner button{font-size:12px;color:#babbc0}\n#lazyx-nexus .corner .reset-net{border:1px solid #a8a9ae38;padding:5px 9px;background:#0b0b0dbd;gap:5px}\n#lazyx-nexus .reset-net .lucide{width:14px;height:14px}\n#lazyx-nexus .labels .world-label{pointer-events:none;color:#dcdde2;font-weight:400;letter-spacing:.02em;font-size:13px;\n background:none;text-shadow:0 1px 4px #0a0a0c,0 0 8px #0a0a0c,0 0 12px #09090b;padding:2px 6px;gap:0}\n#lazyx-nexus .labels .world-label .pip,#lazyx-nexus .labels .world-label .num{display:none}\n#lazyx-nexus .labels .world-label.today{color:#e5e6eb;border:none;background:none;font-size:12px}\n#lazyx-nexus .labels .world-label.picked{color:#fff;background:#0c0c0ed6}\n#lazyx-nexus .corner .label-switch{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;color:#bfc0c5}\n#lazyx-nexus .corner .label-switch[aria-pressed=\"false\"]{color:#94959a}\n#lazyx-nexus .corner .label-switch .ico,#lazyx-nexus .corner .label-switch .lucide{width:15px;height:15px}\n@container (max-width:565px){\n #lazyx-nexus .corner .label-switch span:last-child{display:none}\n #lazyx-nexus .labels .world-label{font-size:12px}\n}\n#lazyx-nexus .labels .world-label.picked{color:var(--accent);background:#0c0c0ecc}\n@container (max-width:440px){\n #lazyx-nexus .corner .reset-net{padding:5px 6px}\n #lazyx-nexus .corner .reset-net .ico{display:none}\n #lazyx-nexus .navback:not([hidden])~.corner .reset-net{display:none}\n}\n#lazyx-nexus .world-label{background:radial-gradient(ellipse,#060606e6 11%,#06060680 58%,transparent 79%);text-shadow:0 2px 3px #040404,0 0 7px #060606,0 0 14px var(--accent)}\n@container (max-width:520px){\n #lazyx-nexus .corner{gap:0;right:5px}\n #lazyx-nexus .meta .ico{display:none}\n}\n#lazyx-nexus .hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#909196;display:flex;align-items:center;gap:15px;white-space:nowrap;font-size:11px;pointer-events:none;text-shadow:0 1px 4px #040404}\n#lazyx-nexus .hint span{display:flex;align-items:center;gap:4px}\n#lazyx-nexus .hint .lucide{width:14px;height:14px}\n#lazyx-nexus .skip{position:absolute;bottom:10px;right:16px;font-size:12px;color:var(--ice);padding:6px 10px;background:#111113}\n#lazyx-nexus .dock{position:relative;display:grid;grid-template-columns:.9fr 1.14fr 1fr;gap:0;background:linear-gradient(108deg,#0c0c0e,#0a0a0c 50%,#0b0b0d);border-top:1px solid #b2b3b835;padding:16px 0 17px;flex:none;box-shadow:0 -5px 35px #04040433}\n#lazyx-nexus .dock:before{content:\"\";position:absolute;top:-1px;height:1px;background:linear-gradient(90deg,transparent,#b4b5ba88,#8a8b9088,transparent);left:14%;right:14%}\n#lazyx-nexus .unit{padding:0 clamp(14px,2.4cqw,36px);min-width:0}\n#lazyx-nexus .unit+.unit{border-left:1px solid #b8b9be20}\n#lazyx-nexus .unit-title{width:100%;justify-content:space-between;font-weight:500;color:#e8e9ee;font-size:13px;margin-bottom:10px}\n#lazyx-nexus .unit-title .en{color:#98999e;font:11px/1.3 Consolas,monospace;letter-spacing:.1em}\n#lazyx-nexus .unit-title .ico{color:#8d8e93}\n#lazyx-nexus .unit-title svg.lucide{width:15px;height:15px}\n#lazyx-nexus .summary{display:flex;align-items:center;gap:clamp(10px,2cqw,30px);height:80px}\n#lazyx-nexus .donut{display:grid;place-items:center;position:relative;height:66px;aspect-ratio:1;flex:none}\n#lazyx-nexus .donut svg{position:absolute;inset:0;display:block;width:100%;height:100%}\n#lazyx-nexus .donut span{font:500 16px Consolas,monospace;color:#f3f4f9}\n#lazyx-nexus .twoStats{display:grid;grid-template-columns:auto auto;align-items:center;gap:8px clamp(8px,1.4cqw,23px);font-size:12px;color:var(--pale)}\n#lazyx-nexus .twoStats b{font:500 17px/1.4 Consolas,monospace;letter-spacing:-.04em;color:#f5f6fb;white-space:nowrap}\n#lazyx-nexus .twoStats small{font:12px \"Segoe UI\",sans-serif;color:#c7c8cd}\n#lazyx-nexus .micro{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;font-size:11px;color:#babbc0;cursor:pointer}\n#lazyx-nexus .strip{display:grid;gap:3px}\n#lazyx-nexus .cell{display:block;background:var(--cell);border-radius:2px;height:11px;min-width:0}\n#lazyx-nexus .recent{display:grid;gap:2px}\n#lazyx-nexus .recent button{font-size:12px;gap:7px;padding:3px 0;justify-content:flex-start;color:#d0d1d6;max-width:100%;min-width:0}\n#lazyx-nexus .recent .ico{width:15px;height:15px;color:#98999e}\n#lazyx-nexus .recent svg.lucide{width:14px;height:14px}\n#lazyx-nexus .recent time{color:#9d9ea3;margin-left:auto;flex:none;font-size:11px}\n\n#lazyx-nexus .brand{gap:12px}\n#lazyx-nexus .lyra-symbol{display:flex;gap:8px;align-items:center}\n#lazyx-nexus .lyra-symbol svg{stroke:none;fill:#f6f7fc}\n#lazyx-nexus .lyra-icon{width:28px;height:28px;overflow:visible}\n#lazyx-nexus .lyra-type{width:59px;height:24px;transform:translateY(2px)}\n#lazyx-nexus[data-desk] .lyra-symbol,#lazyx-nexus[data-desk] .shell .topright .return{display:none}\n@media(min-width:1041px){#lazyx-nexus[data-desk] .clock #nxTime{display:none}}\n#lazyx-nexus[data-desk] .vault{font:500 13px 'Segoe UI',sans-serif;letter-spacing:.04em}\n#lazyx-nexus[data-desk] .shell .top{background:#0d0d0fde}\n@container(min-width:676px){#lazyx-nexus[data-desk] .shell .top{height:57px}}\n@container(max-width:860px){#lazyx-nexus:not([data-desk]) .shell .vault{display:none}}\n</style>\n<style>\n#lazyx-nexus .floater{position:absolute;box-shadow:0 16px 50px #03030391,0 0 32px #5a5b5e1c;background:linear-gradient(150deg,#121214f9,#0a0a0cfc);border:1px solid #b1b2b74a;border-radius:14px;z-index:6;padding:16px;font-size:13px;overflow:auto;scrollbar-width:thin;scrollbar-color:#535457 transparent;overscroll-behavior:contain}\n#lazyx-nexus .panel{left:70px;width:min(310px,calc(100% - 85px));top:50%;transform:translateY(-50%);max-height:calc(100% - 30px)}\n#lazyx-nexus .panel.rhs{left:auto;right:18px}\n#lazyx-nexus .panel.wide{width:min(414px,calc(100% - 80px));left:50%;transform:translate(-50%,-50%)}\n#lazyx-nexus .panel.preview{top:auto;bottom:18px;transform:none;right:18px;left:auto;width:min(280px,calc(100% - 40px))}\n#lazyx-nexus .panel h2{font-size:16px;font-weight:500;overflow-wrap:anywhere}\n#lazyx-nexus .panel p{font-size:13px;line-height:1.8;color:#cecfd4;margin:10px 0 14px;overflow-wrap:anywhere}\n#lazyx-nexus .cap{font:11px/1.5 Consolas,monospace;letter-spacing:.14em;color:var(--ice);text-transform:uppercase}\n#lazyx-nexus .panel-head{margin-bottom:10px}\n#lazyx-nexus .panel-head button{width:27px;height:27px}\n#lazyx-nexus .panel-head .dim{overflow-wrap:anywhere}\n#lazyx-nexus .rowBtn{display:flex;justify-content:flex-start;padding:9px 7px;gap:9px;width:100%;font-size:13px;min-width:0}\n#lazyx-nexus .rowBtn .ico{color:#aeafb4}\n#lazyx-nexus .rowBtn .trail{margin-left:auto;font-size:11px;flex:none;color:#a4a5aa}\n#lazyx-nexus .rowBtn.active{background:#9d9ea324;color:#dcdde2}\n#lazyx-nexus .rowBtn .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 9px var(--accent);margin-right:4px;flex:none}\n#lazyx-nexus .cta{display:flex;width:100%;background:linear-gradient(100deg,#5e5f624d,#5a5b5e42);color:#d8d9de;padding:9px;border:1px solid #bcbdc240}\n#lazyx-nexus .section{margin:13px 0 5px;border-top:1px solid #babbc023;padding-top:11px}\n#lazyx-nexus .chip{padding:5px 10px;font-size:12px;background:#92939818;line-height:1.5}\n#lazyx-nexus .chip.sel{color:#d7d8dd;background:#78797e33}\n#lazyx-nexus .chips{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}\n#lazyx-nexus .task{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}\n#lazyx-nexus .task input{appearance:auto;accent-color:var(--ice);height:15px;width:15px;flex:none}\n#lazyx-nexus .task input:checked+span{text-decoration:line-through;color:var(--pale)}\n#lazyx-nexus .results{width:max(100%,310px);top:45px;left:50%;transform:translateX(-50%);padding:7px;max-height:360px}\n#lazyx-nexus .results .empty{padding:18px}\n#lazyx-nexus .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:4px;margin:12px 0 8px}\n#lazyx-nexus .heat button{width:100%;height:17px;background:var(--cell);border-radius:3px}\n#lazyx-nexus .heat button.sel{box-shadow:0 0 0 1px #f2f3f8}\n#lazyx-nexus .trend{width:100%;height:62px;display:block;margin:5px 0 2px}\n#lazyx-nexus .panel.wide{padding:12px 16px}\n#lazyx-nexus .panel.wide .panel-head{margin-bottom:6px}\n#lazyx-nexus .panel.wide .chips{margin:6px 0}\n#lazyx-nexus .panel.wide .section{margin:7px 0 4px;padding-top:7px}\n#lazyx-nexus .panel.wide .heat{margin:7px 0;gap:3px}\n#lazyx-nexus .panel.wide .heat button{height:15px}\n#lazyx-nexus .bubble{position:absolute;pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap;background:#0c0c0eed;color:#f8f9fe;border:1px solid #c5c6cb57;border-radius:7px;padding:6px 9px;font-size:12px;z-index:4}\n#lazyx-nexus .focus .dock,#lazyx-nexus .focus .left,#lazyx-nexus .focus .hint{display:none}\n#lazyx-nexus .screenReader{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}\n@container (max-width:855px){\n  #lazyx-nexus .unit-title .en{display:none}\n  #lazyx-nexus .twoStats{display:flex;flex-direction:column;align-items:flex-start;gap:0}\n  #lazyx-nexus .twoStats b{font-size:15px}\n  #lazyx-nexus .unit{padding:0 14px}\n  #lazyx-nexus .dock{grid-template-columns:.83fr 1.14fr 1fr}\n  #lazyx-nexus .topright{gap:10px}\n  #lazyx-nexus .demoTag{font-size:10px}\n  #lazyx-nexus .rail.left{left:10px}#lazyx-nexus .rail.right{right:10px}\n  #lazyx-nexus .world-label{font-size:13px}\n}\n@container (max-width:675px){\n  #lazyx-nexus .top{height:96px;grid-template-columns:1fr auto;gap:4px 10px;padding:6px 14px 8px}\n  #lazyx-nexus .lookup{grid-column:1/-1;order:3}#lazyx-nexus .inputWrap{height:33px}\n  #lazyx-nexus .word{font-size:17px}#lazyx-nexus .brand-mark{width:28px}#lazyx-nexus .brand-mark .lucide{width:28px}\n  #lazyx-nexus #nxTime{font-size:16px}\n  #lazyx-nexus .shell{height:789px}\n  #lazyx-nexus .dock{grid-template-columns:.82fr 1.15fr;row-gap:11px;padding:13px 0 10px}\n  #lazyx-nexus .unit:last-child{grid-column:1/-1;border:0;display:flex;gap:6px;align-items:center;border-top:1px solid var(--edge);padding-top:8px}\n  #lazyx-nexus .unit:last-child .unit-title{width:auto;flex:none;gap:3px;margin:0}\n  #lazyx-nexus .recent{grid-template-columns:1fr 1fr;min-width:0;flex:1}\n  #lazyx-nexus .recent button:nth-child(3),#lazyx-nexus .recent time{display:none}\n  #lazyx-nexus .unit-title{font-size:12px;margin-bottom:6px}\n  #lazyx-nexus .micro{gap:3px 6px}\n  #lazyx-nexus .strip{gap:2px}\n  #lazyx-nexus .donut{height:53px}#lazyx-nexus .donut span{font-size:13px}\n  #lazyx-nexus .rail{transform:none;top:auto;bottom:12px;flex-direction:row;gap:0;padding:2px}\n  #lazyx-nexus .rail .divider{display:none}\n  #lazyx-nexus .hint{display:none}\n  #lazyx-nexus .meta{top:15px;left:13px;gap:9px}\n  #lazyx-nexus .corner{right:10px;top:8px}\n  #lazyx-nexus .skip{bottom:60px}\n  #lazyx-nexus .world-label{font-size:12px;padding:5px}\n  #lazyx-nexus .world-label .num{display:none}\n  #lazyx-nexus .panel,#lazyx-nexus .panel.wide,#lazyx-nexus .panel.rhs,#lazyx-nexus .panel.preview{width:calc(100% - 24px);left:12px;right:auto;bottom:62px;top:auto;transform:none;max-height:calc(100% - 82px)}\n  #lazyx-nexus .panel.preview p{margin:4px 0 10px}\n  #lazyx-nexus .files{display:none}\n  #lazyx-nexus .results{width:100%}\n}\n@container (max-width:410px){\n  #lazyx-nexus .topright .demoTag{display:none}\n  #lazyx-nexus .recent{grid-template-columns:1fr}#lazyx-nexus .recent button:nth-child(2){display:none}\n  #lazyx-nexus .unit{padding:0 9px}\n  #lazyx-nexus .summary{gap:6px}\n  #lazyx-nexus .donut{height:43px}\n  #lazyx-nexus .twoStats b{font-size:13px}\n  #lazyx-nexus .twoStats{font-size:11px}\n  #lazyx-nexus .rail .round{width:33px;height:38px}\n  #lazyx-nexus .rail.left{left:5px}#lazyx-nexus .rail.right{right:5px}\n}\n</style>\n<style>\n#lazyx-nexus .shell{\n --entry-head:0;--entry-dock:0;--entry-tools:0;--entry-stats:0;--entry-hint:0;\n --ride-x:0px;--ride-y:0px;\n}\n#lazyx-nexus .top{opacity:var(--entry-head);transform:translateY(calc((var(--entry-head) - 1)*36px));background:linear-gradient(#08080aeb,#09090bbd)}\n#lazyx-nexus .dock{opacity:var(--entry-dock);transform:translateY(calc((1 - var(--entry-dock))*46px));z-index:2;background:linear-gradient(115deg,#0b0b0def,#0b0b0ddf,#0c0c0ef0)}\n#lazyx-nexus .dock .unit{opacity:var(--entry-unit,1);translate:0 calc((1 - var(--entry-unit,1))*14px)}\n#lazyx-nexus .left,#lazyx-nexus .right{opacity:var(--entry-tools)}\n#lazyx-nexus .rail.left{translate:calc((var(--entry-tools) - 1)*30px + var(--ride-x)) var(--ride-y)}\n#lazyx-nexus .rail.right{translate:calc((1 - var(--entry-tools))*30px + var(--ride-x)) var(--ride-y)}\n#lazyx-nexus .meta,#lazyx-nexus .corner{opacity:var(--entry-stats)}\n#lazyx-nexus .hint{opacity:var(--entry-hint)}\n#lazyx-nexus .shell.entering :is(.top,.dock,.rail,.corner,.meta,.hint,.labels){pointer-events:none}\n#lazyx-nexus .shell.entering .labels button{pointer-events:none}\n#lazyx-nexus .map{overflow:visible}\n#lazyx-nexus .skip{z-index:14;bottom:18px;right:22px;letter-spacing:.04em;display:flex;align-items:center;gap:9px;font-size:12px;background:#0b0b0d9c;color:#dcdde2;padding:8px 13px;border:1px solid #c8c9ce3b;border-radius:24px;}\n#lazyx-nexus .skip svg{width:16px;height:16px;transform:rotate(-90deg)}\n#lazyx-nexus .skip circle:last-child{stroke-dasharray:44;stroke-dashoffset:var(--progress,44)}\n#lazyx-nexus .shell .top,#lazyx-nexus .shell .dock{will-change:transform,opacity}\n#lazyx-nexus .shell.opening .top{transform-origin:50% 0;transform:perspective(840px) translateY(calc((var(--entry-head) - 1)*35px)) rotateX(calc((var(--entry-head) - 1)*18deg))}\n#lazyx-nexus .shell.opening .dock{transform-origin:50% 100%;transform:perspective(840px) translateY(calc((1 - var(--entry-dock))*46px)) rotateX(calc((1 - var(--entry-dock))*21deg))}\n#lazyx-nexus .shell .map .labels .world-label{transition:none;will-change:auto;color:#e9eaef;text-shadow:0 1px 3px #0a0a0c,0 0 5px #0a0a0c,0 0 12px #09090b}\n#lazyx-nexus .shell .map .labels .world-label.today{color:#e2e3e8}\n#lazyx-nexus .shell .map .labels .world-label.picked{color:#fff}\n#lazyx-nexus .shell .recent button.locating{color:#e6e7ec;background:linear-gradient(90deg,#8b8c9127,transparent)}\n#lazyx-nexus .shell .recent button.locating .ico{color:#d2d3d8}\n#lazyx-nexus .shell .navback{max-width:calc(100% - 288px);min-width:0}\n#lazyx-nexus .shell .navback .cut{white-space:nowrap}\n#lazyx-nexus .navback .destination{color:#d7d8dd}\n#lazyx-nexus .map .panel.preview{pointer-events:auto}\n#lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:nx-arrival .54s cubic-bezier(.22,.58,.28,1) both}\n@keyframes nx-arrival{from{opacity:0;translate:0 13px}to{opacity:1;translate:0 0}}\n@container (max-width:565px){\n #lazyx-nexus .shell .navback{left:10px;padding:6px 7px;gap:4px;max-width:calc(100% - 175px);font-size:12px}\n}\n@container (max-width:440px){\n #lazyx-nexus .shell .navback{max-width:calc(100% - 116px)}\n}\n@media(prefers-reduced-motion:reduce){\n #lazyx-nexus .map .panel.preview,#lazyx-nexus .lazyx-landing{animation:none}\n}\n#lazyx-nexus .shell .top::after,#lazyx-nexus .shell .dock::after{content:\"\";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 48% 135% at var(--tide,20%) 10%,#aaabb010,transparent 86%)}\n#lazyx-nexus .shell .top::after{background:radial-gradient(ellipse 33% 135% at calc(100% - var(--tide,20%)) 95%,#babbc013,transparent 80%)}\n#lazyx-nexus .shell .rail .round[data-do=\"motion\"]{color:#dfe0e5}\n#lazyx-nexus .shell.opening .skip{opacity:var(--skip-lit,1)}\n#lazyx-nexus .shell:not(.opening) .skip{display:none}\n#lazyx-nexus .skip:hover{color:#fff;background:#161618}\n@container (max-width:675px){\n #lazyx-nexus .rail.left,#lazyx-nexus .rail.right{translate:0 calc((1 - var(--entry-tools))*18px)}\n #lazyx-nexus .shell>.skip{right:14px;bottom:14px}\n}\n:host{color-scheme:dark;display:block;overflow:hidden;user-select:none}\n#lazyx-nexus,#lazyx-nexus .shell{height:100%;width:100%;outline:none}\n#lazyx-nexus .shell .topright{gap:18px}\n#lazyx-nexus .shell .return{color:#cecfd4;font-size:12px;display:flex;align-items:center;padding:6px 9px;gap:6px;border:1px solid #a4a5aa41}\n#lazyx-nexus .shell .return svg{width:15px;height:15px}\n#lazyx-nexus .excerpt{user-select:text;max-height:10em;overflow:auto}\n#lazyx-nexus .excerpt img{display:block;width:100%;height:100px;object-fit:contain;margin-top:5px}\n#lazyx-nexus .panel .task{overflow-wrap:anywhere}\n#lazyx-nexus .panel .task .ico{flex-shrink:0;color:#c6c7cc}\n#lazyx-nexus .panel .task span{min-width:0}\n#lazyx-nexus .results{max-height:min(52vh,410px)}\n#lazyx-nexus .map .panel.preview{bottom:36px}\n#lazyx-nexus .vault{max-width:23vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#lazyx-nexus .shell .word,#lazyx-nexus .shell .vault{display:block}\n#lazyx-nexus .ico i:has(svg)::before{display:none;content:none}\n#lazyx-nexus .return i{display:inline-flex;align-items:center}\n#lazyx-nexus .shell #nxQuery{user-select:text;outline:none}\n#lazyx-nexus .shell .rowBtn .trail{max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#lazyx-nexus .world-label{max-width:230px;overflow:hidden;text-overflow:ellipsis}\n@container(max-width:855px){#lazyx-nexus .shell .topright{gap:4px}#lazyx-nexus .shell .return span{display:none}#lazyx-nexus .shell .return{padding:6px}}\n@container(max-width:675px){#lazyx-nexus .map .panel.preview{bottom:61px;max-height:calc(100% - 103px)}}\n@media(max-height:610px){#lazyx-nexus .dock{padding:8px 0}#lazyx-nexus .dock .unit-title{margin:0}#lazyx-nexus .dock :is(.recent,.summary,.micro){display:none}#lazyx-nexus .top{height:54px}#lazyx-nexus .hint{display:none}}\n@media(max-height:610px) and (max-width:675px){#lazyx-nexus .top{height:91px}}\n\n#lazyx-nexus .dock .unit{cursor:pointer}\n#lazyx-nexus .unit-title[aria-expanded=true]{color:var(--ice)}\n#lazyx-nexus .unit-title[aria-expanded=true] .ico{transform:rotate(135deg)}\n#lazyx-nexus .unit-title .ico{transition:transform .26s}\n#lazyx-nexus .map .panel.atlas-up{width:var(--fly-width);left:var(--fly-left);max-height:calc(100% - 25px);bottom:11px;top:auto;right:auto;transform:none;transform-origin:50% 100%;padding:15px 17px;background:linear-gradient(144deg,#161618f7,#0d0d0ffc 62%,#0e0e10fa);border:1px solid #b2b3b847;box-shadow:0 12px 32px #03030366,0 1px 0 #cfd0d529 inset;z-index:8}\n#lazyx-nexus .atlas-up .cap{font-size:10px;letter-spacing:.15em}\n#lazyx-nexus .atlas-up .panel-head{margin-bottom:8px}\n#lazyx-nexus .panel .atlas-section{font-size:12px;color:#aeafb4;padding:9px 0 4px;margin:7px 0 2px;border-top:1px solid var(--edge);font-weight:500}\n#lazyx-nexus .panel.atlas-up .task{padding:6px 3px;line-height:1.45;border-radius:5px}\n#lazyx-nexus .panel.atlas-up .task:hover{background:#b1b2b712}\n#lazyx-nexus .panel.atlas-up .task input{cursor:pointer}\n#lazyx-nexus .study-time{font-variant-numeric:tabular-nums;font-size:clamp(12px,1.34cqw,18px)}\n#lazyx-nexus .atlas-up.recent-panel .rowBtn{padding-block:8px}\n#lazyx-nexus .atlas-up .section{margin-top:10px;padding-top:10px}\n#lazyx-nexus .atlas-filters{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0 12px;gap:5px}\n#lazyx-nexus .atlas-filters .chips{margin:0}\n#lazyx-nexus .atlas-years{display:flex;gap:3px;align-items:center}\n#lazyx-nexus .atlas-years button{padding:1px 7px;font-size:20px;color:#c5c6cb}\n#lazyx-nexus .atlas-years [data-year=\"0\"]{font:13px/2 system-ui;color:#ecedf2}\n#lazyx-nexus .atlas-calendar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;margin:7px 0}\n#lazyx-nexus .atlas-weekdays{color:#a5a6ab;font:11px/17px system-ui;padding-top:23px}\n#lazyx-nexus :is(.atlas-chart,.atlas-scroll){position:relative;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-color:#66676c #0e0e10;scrollbar-width:thin}\n#lazyx-nexus .atlas-months,#lazyx-nexus .atlas-up .heat{display:grid;grid-template-columns:repeat(var(--weeks),14px);gap:3px;width:max-content;padding:2px}\n#lazyx-nexus .atlas-months{font:11px/17px system-ui;color:#adaeb3}\n#lazyx-nexus .atlas-up .heat{margin:0;padding-bottom:9px;grid-template-rows:repeat(7,14px)}\n#lazyx-nexus .atlas-up .heat button{display:block;width:14px;height:14px;padding:0}\n#lazyx-nexus .atlas-up .heat button:is(.sel,:hover,:focus-visible){outline:1px solid #f1f2f7;outline-offset:0;box-shadow:0 0 6px #bbbcc188}\n#lazyx-nexus .atlas-day{font-size:12px;font-variant-numeric:tabular-nums;min-height:17px}\n#lazyx-nexus .atlas-trend{border-top:2px solid;display:inline-block;width:16px;margin-right:6px;vertical-align:middle}\n#lazyx-nexus .atlas-plot{display:flex;min-width:0}\n#lazyx-nexus .atlas-plot svg{display:block;height:140px;max-width:none;fill:#afb0b5;font:10px system-ui}\n#lazyx-nexus .atlas-scale{flex:none;width:38px}\n#lazyx-nexus .atlas-chart{flex:1;min-width:0}\n#lazyx-nexus .atlas-chart [data-sample]:hover{fill:#cecfd412}\n@container(max-width:675px){\n #lazyx-nexus .map .panel.atlas-up{padding:12px}\n #lazyx-nexus .atlas-filters .chip{padding:5px 7px}\n}\n/* Silver-on-carbon surfaces. Keep the graph visible between the controls. */\n#lazyx-nexus .shell .top{\n background:linear-gradient(180deg,#09090afc,#0c0c0ee6);\n border-bottom:1px solid #efefff17;\n}\n#lazyx-nexus .shell .inputWrap{\n background:linear-gradient(165deg,#161618,#101012);\n border-color:#d2d3dd33;border-radius:20px;\n box-shadow:inset 0 1px #fff1,0 2px 7px #0003;\n color:#c2c4cc;\n}\n#lazyx-nexus .shell .inputWrap:focus-within{\n border-color:#c4c7d394;box-shadow:0 0 0 3px #d1d4e70d\n}\n#lazyx-nexus .shell .rail{\n border-radius:26px;border:1px solid #d4d5dd42;\n background:linear-gradient(158deg,#34353aeb 0%,#121214ee 23%,#09090af2 72%,#26272aec);\n box-shadow:inset 0 1px #fafaff38,0 7px 22px #0007;\n}\n#lazyx-nexus .shell .round{border-radius:50%;color:#c8c9cf}\n#lazyx-nexus .shell .round:is(:hover,.active){color:#fff;background:#e7ebff1a}\n#lazyx-nexus .shell .floater{background:linear-gradient(145deg,#1e1e21fc,#101012fc);border-color:#bfc3ce47;box-shadow:inset 0 1px #fff1,0 14px 40px #0008}\n#lazyx-nexus .shell .dock{\n background:linear-gradient(162deg,#202125ed 0%,#0e0e10f2 27%,#0a0a0cf7 76%,#1d1d21f5);\n box-shadow:inset 0 1px #fff1,0 -7px 36px #0005;\n border:1px solid #dedfeb33;border-bottom:0;\n border-radius:24px 24px 0 0;\n}\n#lazyx-nexus .shell .dock:before{left:3%;right:3%;background:linear-gradient(90deg,transparent,#d8dce670,transparent 45%,#bfc3cf42,transparent)}\n#lazyx-nexus .shell .dock .unit-title{font-weight:550;color:#f5f5f7}\n#lazyx-nexus .shell .en{font-size:10px;letter-spacing:.15em;color:#9a9ca6}\n#lazyx-nexus .shell .cell{border-radius:3px}\n#lazyx-nexus .shell .meta{color:#c6c6cb}\n#lazyx-nexus .shell .map .labels .world-label{font-weight:500;color:#ebebee;text-shadow:0 1px 4px #000,0 0 10px #030304}\n#lazyx-nexus .shell .hint{color:#b3b3bb}\n@container(min-width:861px){\n #lazyx-nexus .shell .dock{margin:0 clamp(14px,1.4cqw,28px)}\n #lazyx-nexus .shell .top{grid-template-columns:1fr minmax(315px,35%) 1fr}\n}\n</style>\n<div class=\"shell opening\">\n  <header class=\"top\">\n    <button class=\"brand\" data-do=\"home\" aria-label=\"返回知识图谱\">\n      <span class=\"lyra-symbol\"><svg class=\"lyra-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"var(--lyra-accent,#cacbd0)\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"4\" r=\"2\"/><circle cx=\"4\" cy=\"12\" r=\"2\"/><circle cx=\"20\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"20\" r=\"2\"/><path d=\"M10.58 5.42 5.42 10.58M6 12H18M18.58 13.42 13.42 18.58\"/></g></svg><svg class=\"lyra-type\" viewBox=\"0 0 54 22\" aria-hidden=\"true\"><title>Lyra</title><path fill-rule=\"evenodd\" d=\"M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z\"/></svg></span><span class=\"vault\"></span>\n    </button>\n    <div class=\"lookup\">\n      <label class=\"inputWrap\">\n        <span class=\"ico\"><i data-lucide=\"search\" data-alt=\"⌕\" aria-hidden=\"true\"></i></span>\n        <input id=\"nxQuery\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"搜索笔记或文件夹\" placeholder=\"搜索笔记、文件夹或日期…\" aria-controls=\"nxResults\" aria-expanded=\"false\">\n        <span class=\"key\">/</span>\n      </label>\n      <div id=\"nxResults\" class=\"floater results\" hidden></div>\n    </div>\n    <div class=\"topright\">\n<button class=\"return\" data-do=\"exit\" title=\"返回工作台 (Esc)\"><i data-lucide=\"panels-top-left\" data-alt=\"↩\"></i><span>工作台</span></button>\n      <div class=\"clock digits\"><time id=\"nxTime\">--:--:--</time><div id=\"nxDate\"></div></div>\n    </div>\n  </header>\n  <main class=\"map\" aria-label=\"三维图谱\">\n    <canvas id=\"nxSpace\" role=\"img\" aria-label=\"用银白色圆点和细线组成的三维知识图谱。可用搜索或文件夹访问所有笔记。\"></canvas>\n    <div class=\"labels\"></div>\n    <div class=\"meta\"><div><span class=\"ico\"><i data-lucide=\"files\" data-alt=\"▤\"></i></span>笔记 <b>—</b></div><span class=\"sep\"></span><div><span class=\"ico\"><i data-lucide=\"waypoints\" data-alt=\"◇\"></i></span>关联 <b>—</b></div></div>\n    <button class=\"navback\" data-do=\"back\" hidden></button>\n    <nav class=\"rail left\" aria-label=\"常用功能\"></nav>\n    <nav class=\"rail right\" aria-label=\"镜头控制\"></nav>\n    <div class=\"corner\"></div>\n    <div class=\"hint\"><span><i data-lucide=\"move\"></i> 拖动节点</span><span><i data-lucide=\"move-3d\"></i> 拖空白处旋转</span><span><i data-lucide=\"mouse\"></i> 滚轮缩放</span><span><i data-lucide=\"mouse-pointer-2\"></i> 单击文件夹展开 · 双击笔记打开</span></div>\n    <div class=\"bubble cut\" hidden></div>\n    <aside class=\"floater panel\" hidden></aside>\n  </main>\n  <footer class=\"dock\">\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"tasks\"><span class=\"flex\">今日概览 <span class=\"en\">TODAY</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <div class=\"summary\"></div>\n    </section>\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"tracker\"><span class=\"flex\">活动追踪 <span class=\"en\">TRACKER</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <button class=\"micro\" data-do=\"tracker\" aria-label=\"展开打卡记录和趋势图\"></button>\n    </section>\n    <section class=\"unit\">\n      <button class=\"unit-title\" data-do=\"recent\"><span class=\"flex\">最近编辑 <span class=\"en\">RECENT</span></span><span class=\"ico\"><i data-lucide=\"arrow-up-right\" data-alt=\"↗\"></i></span></button>\n      <div class=\"recent\"></div>\n    </section>\n  </footer>\n  <button class=\"skip\" data-do=\"skip\"><svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"7\" stroke=\"#b3b4b944\" stroke-width=\"1.4\" fill=\"none\"/><circle cx=\"9\" cy=\"9\" r=\"7\" stroke=\"#d9dadf\" stroke-linecap=\"round\" stroke-width=\"1.5\" fill=\"none\"/></svg>跳过开场</button>\n  <div class=\"screenReader\" aria-live=\"polite\"></div>\n</div>\n</div>";
+// Match in original order within each rank. Keep at most one page per
+// rank instead of sorting every hit and normalizing paths on each comparison.
+function lyraSearchPage(sources,term,limit=100){
+ const ranks=[[],[],[],[]];
+ for(const source of sources)for(const n of source){
+   const name=n.name.toLowerCase();
+   const rank=name===term?0:name.startsWith(term)?1:name.includes(term)?2:
+     (n.path||n.dir||'').toLowerCase().includes(term)?3:-1;
+   if(rank>=0&&ranks[rank].length<limit)ranks[rank].push(n);
+   if(ranks[0].length===limit)return ranks[0]
+ }
+ return ranks.flat().slice(0,limit)
+}
 function mountNexus(plugin,session,root,stats,animate,today){
 const app=plugin.app,document=root.ownerDocument,window=document.defaultView,$=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
 const listeners=new window.AbortController();session.dispose(()=>listeners.abort());
@@ -273,7 +287,12 @@ const dateTime=()=>fmt.format(new Date()).replace(',','').split(' ');
 const dayAt=i=>new Date(Date.parse(today+'T00:00:00Z')+i*86400000).toISOString().slice(0,10);
 function clock(){
  let [date,time]=dateTime();
- $('#nxTime').textContent=time;$('#nxDate').textContent=date.replaceAll('-','.')+'  星期'+'日一二三四五六'[new Date(date).getUTCDay()];
+ if(!plugin.desk||window.innerWidth<1041)$('#nxTime').textContent=time;
+ const dateNode=$('#nxDate');
+ if(dateNode.dataset.day!==date){
+   dateNode.dataset.day=date;
+   dateNode.textContent=date.replaceAll('-','.')+'  星期'+'日一二三四五六'[new Date(date).getUTCDay()];
+ }
 }
 clock();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(document.hidden)return;clock();if(stats.diary?.running)updateStudy();if(dayInShanghai()!==today&&!writing)plugin.show(false)},1000);
 session.dispose(()=>clearInterval(timer));
@@ -300,7 +319,7 @@ for(const file of indexed){
           day:isNote&&file.path.startsWith(journal)&&/^\d{4}-\d{2}-\d{2}$/.test(file.basename)?file.basename:null};
  byPath.set(file.path,n);byId.set(id,n);
  if(isNote){g.notes.push(n);notes.push(n)}
- else{g.files.push(n);files.push(n);n.parent=g;n.color='#b2d6fa'}
+ else{g.files.push(n);files.push(n);n.parent=g;n.color='#d0d1d6'}
 }
 groups.sort((a,b)=>order.compare(a.name,b.name));
 const tracker=byPath.get(stats.trackerPath),nowNote=byPath.get(stats.dailyPath)||byPath.get(journal+today+'.md')||notes.find(n=>n.day===today);
@@ -402,7 +421,7 @@ function updateStudy(){
 }
 function updateSummary(){
  const tasks=stats.tasks,count=tasks.filter(t=>t.done).length,p=tasks.length?count/tasks.length:0;
- $('.summary').innerHTML='<button class="donut" data-do="tasks" aria-label="今日任务已完成 '+count+' 项"><svg viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="nx-meter"><stop stop-color="#9376ff"/><stop offset="1" stop-color="#45ddff"/></linearGradient></defs><circle cx="36" cy="36" r="30" stroke="#1d2d4e" fill="none" stroke-width="5"/><circle cx="36" cy="36" r="30" stroke="url(#nx-meter)" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+(60*pi*p)+' 200" transform="rotate(-90 36 36)"/></svg><span>'+(tasks.length?Math.round(100*p)+'%':'—')+'</span></button><div class="twoStats"><span>学习时长</span><b class="study-time"></b><span>任务完成</span><b>'+count+'<small> / '+tasks.length+'</small></b></div>';
+ $('.summary').innerHTML='<button class="donut" data-do="tasks" aria-label="今日任务已完成 '+count+' 项"><svg viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="nx-meter"><stop stop-color="#8a8b90"/><stop offset="1" stop-color="#b9babf"/></linearGradient></defs><circle cx="36" cy="36" r="30" stroke="#1c1c1e" fill="none" stroke-width="5"/><circle cx="36" cy="36" r="30" stroke="url(#nx-meter)" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+(60*pi*p)+' 200" transform="rotate(-90 36 36)"/></svg><span>'+(tasks.length?Math.round(100*p)+'%':'—')+'</span></button><div class="twoStats"><span>学习时长</span><b class="study-time"></b><span>任务完成</span><b>'+count+'<small> / '+tasks.length+'</small></b></div>';
 }
 function dock(){
  const {series,dates}=stats;
@@ -444,7 +463,7 @@ const ease=(a,b,t)=>.5-.5*cos(pi*clamp((t-a)/(b-a),0,1));
 let labelsOn=true;
 const shade=(color,a)=>color+Math.round(255*clamp(a,0,1)).toString(16).padStart(2,'0');
 const coreObj={x:0,y:0,z:.105};
-const systems=[coreObj,...groups],colors=['#a8ceff','#b1c5ff','#d0ceff','#b6d0ff','#bed6ff','#c0e5ff','#caccff'];
+const systems=[coreObj,...groups],colors=['#cacbd0','#c7c8cd','#d4d5da','#cfd0d5','#d4d5da','#dedfe4','#d2d3d8'];
 // Distribute names around the same filaments with an inner spiral for crowded vaults.
 for(const g of groups){
  const count=groups.length,outer=count>14?Math.ceil(count*.6):count;
@@ -484,7 +503,7 @@ function fillMesh(){
      }
      const w=Number.isFinite(next)?sqrt(next)/(sqrt(low)+sqrt(next)||1):1;
      const n={x,y,z,i:mesh.length,k,t,owner:first,second,w,
-       type:'mesh',color:'#b1caff',adj:[],size:.42+pow(rnd(),3)*.97,seed:rnd(),phase:rnd()*tau};
+       type:'mesh',color:'#cacbd0',adj:[],size:.42+pow(rnd(),3)*.97,seed:rnd(),phase:rnd()*tau};
      mesh.push(n);group.push(n)
    }
    ribbons.push(group)
@@ -553,26 +572,45 @@ function stroke(ax,ay,bx,by,col,width=1){ctx.strokeStyle=col;ctx.lineWidth=width
 function ellipse(x,y,rx,ry,rot,col,w=1,a=0,b=tau){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.ellipse(x,y,rx,ry,rot,a,b);ctx.stroke()}
 const backdrop=Array.from({length:241},(_,i)=>({x:rnd(),y:rnd(),p:rnd()*tau,layer:rnd(),glint:i<32}));
 function background(){
- bg=surface(Math.round(W*dpr),Math.round(H*dpr));const b=bg.getContext('2d');
- b.scale(dpr,dpr);b.fillStyle='#061c2d';b.fillRect(0,0,W,H);
- const haze=(x,y,w,h,c)=>{
-   b.save();b.translate(W*x,H*y);b.scale(w*W,h*H);
-   const grad=b.createRadialGradient(0,0,0,0,0,1);
-   grad.addColorStop(0,c);grad.addColorStop(.53,shade(c.slice(0,7),parseInt(c.slice(-2),16)/740));
-   grad.addColorStop(1,c.slice(0,7)+'00');b.fillStyle=grad;b.fillRect(-1,-1,2,2);b.restore()
- };
- haze(.5,.49,.72,.93,'#253347f7');
- haze(.41,.4,.49,.54,'#141b30c9');
- haze(.66,.59,.44,.64,'#31364459');
- haze(.2,.47,.27,.72,'#07182d8a');
- haze(.56,.51,.2,.34,'#54607a22');
- const edge=b.createLinearGradient(0,0,0,H);
- edge.addColorStop(0,'#030c1d53');edge.addColorStop(.24,'#030c1d00');edge.addColorStop(.68,'#030c1d00');edge.addColorStop(1,'#030c1d69');
- b.fillStyle=edge;b.fillRect(0,0,W,H)
+ // The broad gradients need far fewer pixels than the foreground text.
+ const k=Math.min(dpr,sqrt(420000/Math.max(1,W*H)));
+ if(bg)bg.width=bg.height=0;
+ bg=surface(Math.max(1,Math.ceil(W*k)),Math.max(1,Math.ceil(H*k)));const b=bg.getContext('2d');
+ b.scale(bg.width/W,bg.height/H);
+ b.fillStyle='#020203';b.fillRect(0,0,W,H);
+ // The reflecting edges live in the cached camera backdrop. No masks,
+ // pixel reads, shadow filters or additional drawing per animation frame.
+ const radius=Math.min(W*.12,H*.29);
+ function lip(x,y,direction,power){
+   b.save();b.translate(x,y);b.scale(direction,direction);
+   // One continuous gradient across the straight and rounded part of
+   // each rim, painted once at reduced resolution.
+   const margin=.58*radius,outer=radius+margin;
+   const stops=[[0,0],[.46,.014],[.68,.048],[.84,.113],[.95,.19],[.994,.26],[1,.59],
+                [1.009,.245],[1.055,.174],[1.13,.10],[1.24,.052],[1.42,.016],[1.58,0]];
+   const round=b.createRadialGradient(0,0,0,0,0,outer);
+   const linear=b.createLinearGradient(0,0,0,outer);
+   for(const [r,a] of stops){
+     const color=shade('#c3c6d2',a*power);
+     round.addColorStop(r/1.58,color);linear.addColorStop(r/1.58,color);
+   }
+   b.fillStyle=round;b.fillRect(0,-outer,outer,outer*2);
+   b.fillStyle=linear;b.fillRect(-W,0,W,outer);
+   b.scale(1,-1);b.fillRect(-W,0,W,outer);
+   b.restore();
+ }
+ lip(W*.286,H*.055,1,.84);
+ lip(W*.81,H*.938,-1,.84);
+ const light=b.createRadialGradient(W*.54,H*.5,0,W*.54,H*.5,W*.55);
+ light.addColorStop(0,'#1f2025a1');light.addColorStop(.52,'#10101351');light.addColorStop(1,'#04040500');
+ b.fillStyle=light;b.fillRect(0,0,W,H);
 }
 function resize(){
  const r=map.getBoundingClientRect();if(!r.width||!r.height)return;
- W=r.width;H=r.height;mobile=W<=675;dpr=Math.min(window.devicePixelRatio||1,2,Math.max(1,Math.sqrt(2600000/(W*shell.clientHeight))));
+ if(still)still.width=still.height=0;
+ still=stillView=null;
+ W=r.width;H=r.height;mobile=W<=675;
+ dpr=Math.min(window.devicePixelRatio||1,2,Math.sqrt(3200000/Math.max(1,W*shell.clientHeight)));
  padTop=map.offsetTop;padBottom=Math.max(0,shell.clientHeight-padTop-H);
  const full=H+padTop+padBottom;
  canvas.style.top=-padTop+'px';canvas.style.height=full+'px';canvas.style.bottom='auto';
@@ -580,11 +618,11 @@ function resize(){
  ctx.setTransform(dpr,0,0,dpr,0,dpr*padTop);base={x:W/2,y:H*.49,sx:mobile?W*.527:(W-110)*.476,sy:mobile?(H-55)*.525:H*.484};
  if(mobile){base.y=H*.46;base.sx=W*.466}
  topShade=ctx.createLinearGradient(0,0,0,61);
- topShade.addColorStop(0,'#091629ee');topShade.addColorStop(.56,mobile?'#0b1b30de':'#0b1b30a0');topShade.addColorStop(1,'#0b1b3000');
+ topShade.addColorStop(0,'#0c0c0eee');topShade.addColorStop(.56,mobile?'#0e0e10de':'#0e0e10a0');topShade.addColorStop(1,'#0e0e1000');
  bottomShade=ctx.createLinearGradient(0,H,0,H-(mobile?85:49));
- bottomShade.addColorStop(0,'#08162ad6');bottomShade.addColorStop(.49,'#08162a95');bottomShade.addColorStop(1,'#08162a00');
+ bottomShade.addColorStop(0,'#0c0c0ed6');bottomShade.addColorStop(.49,'#0c0c0e95');bottomShade.addColorStop(1,'#0c0c0e00');
  for(const g of anchors)g.measure=null;
- background();dock();alignPanel();dirty=true;
+ background();dock();alignPanel();invalidate();
 }
 // Folder nodes are navigation targets. A file's exact basename remains
 // available on hover and in the local view, even for duplicate basenames.
@@ -596,7 +634,7 @@ function labelAnchors(){
    if(!n.el){
      const el=document.createElement('button');
      el.className='world-label'+(n===nowNote?' today':'');
-     el.style.setProperty('--accent',n===nowNote?'#8ff8ff':n.color);
+     el.style.setProperty('--accent',n===nowNote?'#dcdde2':n.color);
      if(n.type==='group')el.dataset.group=n.i;else el.dataset.note=n.id;
      el.hidden=true;labels.appendChild(el);n.el=el
    }
@@ -665,7 +703,7 @@ function restoreLayout(){
  }
  drag=null;pointers.clear();previousTap=null;resetView();pauseUntil=performance.now()+900;notify('已还原图谱布局')
 }
-function layout(){
+function layout(skipThreads=false){
  if(anchorsDirty)labelAnchors();
  shot=flight(intro,travel);
  const a=cam.yaw+shot.yaw,b=cam.pitch+shot.pitch,r=cam.roll+shot.roll;
@@ -718,6 +756,7 @@ function layout(){
      for(let j=0;j<count;j++)place(g.files[j])
    }else if(view.note?.type==='file'&&view.note.g===g)place(view.note)
  }
+ if(skipThreads)return;
  const drift=phase*.55;
  for(const n of mesh){
    const {owner:o,second:b,w}=n,u=1-w,v=n.t*11+n.k*2.43+drift;
@@ -734,8 +773,8 @@ function writeLabels(){
    const start=g===nowNote?.845:.699+.018*((g.i+4)%7);
    const strength=1-ease(.015,.72,detail);
    const el=g.el,p=g.p,vis=labelsOn&&intro>start&&p.reveal>.65&&p.x>=0&&p.x<=W&&p.y>=0&&p.y<=H&&strength>.005;
-   if(!vis){el.hidden=true;continue}
-   el.hidden=false;
+   if(!vis){if(!el.hidden)el.hidden=true;continue}
+   if(el.hidden&&!g.measure)el.hidden=false;
    const [w,h]=g.measure||(g.measure=[el.offsetWidth,el.offsetHeight]);
    const upper=g!==nowNote&&(g.y<0||g===cal);
    const rise=g===nowNote?11:mix(mobile?19:23,14,detail);
@@ -750,7 +789,8 @@ function writeLabels(){
       !boxes.some(b=>x+w>b.x&&x<b.x+b.w&&y+h>b.y&&y<b.y+b.h)&&
       !anchors.some(a=>(!isNear||g===a)&&a.p.x>x-6&&a.p.x<x+w+6&&a.p.y>y-6&&a.p.y<y+h+6);
    const spot=places.find(ok);
-   if(!spot){el.hidden=true;continue}
+   if(!spot){if(!el.hidden)el.hidden=true;continue}
+   if(el.hidden)el.hidden=false;
    const [x,y]=spot;
    const fade=ramp(start,start+.145,intro)*ramp(0,23,Math.min(p.x,W-p.x,p.y,H-p.y));
    el.style.transform='translate('+x.toFixed(2)+'px,'+(y+9*(1-fade)).toFixed(2)+'px)';el.style.opacity=String(fade*strength);
@@ -780,7 +820,7 @@ function writeLabels(){
    const w=n.labelWidth,h=20,x=pt.x-w/2,y=pt.y+(selected===n?21:9);
    if(x<edge||x+w>W-edge||y<38||y>H-(mobile?78:45)||boxes.some(b=>x+w>b.x&&x<b.x+b.w&&y+h>b.y&&y<b.y+b.h))continue;
    ctx.globalAlpha=strength;
-   boxes.push({x,y,w,h});textHits.push({x,y,w,h,n});ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='#040a1f';ctx.strokeText(text,pt.x,y+9);ctx.fillStyle=n===hover||n===selected?'#9eefff':'#deefff';ctx.fillText(text,pt.x,y+9);ctx.globalAlpha=1
+   boxes.push({x,y,w,h});textHits.push({x,y,w,h,n});ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='#070707';ctx.strokeText(text,pt.x,y+9);ctx.fillStyle=n===hover||n===selected?'#dbdce1':'#ebecf1';ctx.fillText(text,pt.x,y+9);ctx.globalAlpha=1
  }
 }
 function onStage(p,m=28){return p.x>-m&&p.x<W+m&&p.y>-padTop-m&&p.y<H+padBottom+m}
@@ -792,12 +832,12 @@ function lightPoint(p,r,light,color,amount){
  if(!onStage(p,60)||amount<.005)return;
  const {x,y}=p;
  if(light>.025){
-   glow(x,y,Math.max(7,7*r+15*light),'#738acf',.47*amount*light);
-   glow(x,y,Math.max(4,4.1*r+6*light),'#a9c4ff',.56*amount*light)
+   glow(x,y,Math.max(7,7*r+15*light),'#86878c',.47*amount*light);
+   glow(x,y,Math.max(4,4.1*r+6*light),'#c4c5ca',.56*amount*light)
  }
  ctx.globalAlpha=clamp(amount,0,1);point(x,y,r,color);ctx.globalAlpha=1
 }
-function linkPath(a,b,opacity,lit,color='#7392d2',trimA=0,trimB=0){
+function linkPath(a,b,opacity,lit,color='#8b8c91',trimA=0,trimB=0){
  opacity*=Math.min(a.reveal,b.reveal);
  if(opacity<.008||(!onStage(a,110)&&!onStage(b,110)))return;
  const len=dist(a,b),curve=.034*clamp(len/170,0,1);
@@ -808,7 +848,7 @@ function linkPath(a,b,opacity,lit,color='#7392d2',trimA=0,trimB=0){
    b={x:mix(b.x,ax,trimB/len),y:mix(b.y,ay,trimB/len)}
  }
  const x=(a.x+b.x)*.5+(a.y-b.y)*curve,y=(a.y+b.y)*.5+(b.x-a.x)*curve;
- ctx.strokeStyle=lit?'#b7d4ff':color;ctx.lineWidth=lit?1.03:.57;
+ ctx.strokeStyle=lit?'#d1d2d7':color;ctx.lineWidth=lit?1.03:.57;
  ctx.globalAlpha=clamp(opacity,0,1);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(x,y,b.x,b.y);ctx.stroke();ctx.globalAlpha=1
 }
 const rails=[$('.rail.left'),$('.rail.right')];
@@ -822,10 +862,10 @@ function environment(fade){
  ctx.drawImage(bg,(-.125+clamp(ux,-.12,.12))*W,-padTop+(-.125+clamp(uy,-.12,.12))*full,1.25*W,1.25*full);
  ctx.globalCompositeOperation='lighter';
  const cx=centre.x,cy=centre.y;
- glow(cx,cy,.41*W,'#436aad',.11+shot.close*.19);
+ glow(cx,cy,.41*W,'#5c5d60',.11+shot.close*.19);
  for(const g of haloAnchors){
    const q=g.p;
-   glow(q.x,q.y,W*.275,'#5979cc',.092*q.reveal)
+   glow(q.x,q.y,W*.275,'#727378',.092*q.reveal)
  }
  const cr=cos(roll),sr=sin(roll);
  for(const s of backdrop){
@@ -837,9 +877,9 @@ function environment(fade){
    const lum=(.76+.24*cos(s.p+phase*.67))*fade;
    if(s.glint){
       const blur=1+shot.close*3.6*l*l;
-      glow(x,y,(25*k+9)*blur,'#96aada',lum*k*.50);glow(x,y,7*k*blur,'#bcd1ff',lum*k*.39);
-      point(x,y,.51+l*.54,shade('#bfd5ff',.73*lum/blur))
-   }else point(x,y,.25+.42*l,shade('#97b5e1',lum*(.32+.34*l)))
+      glow(x,y,(25*k+9)*blur,'#a7a8ad',lum*k*.50);glow(x,y,7*k*blur,'#d1d2d7',lum*k*.39);
+      point(x,y,.51+l*.54,shade('#d4d5da',.73*lum/blur))
+   }else point(x,y,.25+.42*l,shade('#b1b2b7',lum*(.32+.34*l)))
  }
  // Keep inherited animation variables on their consumers, out of the
  // search results, notes, node labels and other unrelated descendants.
@@ -867,11 +907,11 @@ function illuminate(strand,base){
    const a=strand[j].p,w=Math.exp(-.052*(cursor-j)**2);
    sum+=w;x+=a.x*w;y+=a.y*w
  }
- glow(x/sum,y/sum,76+46*shot.close,'#72afff',.45*power);
+ glow(x/sum,y/sum,76+46*shot.close,'#a7a8ad',.45*power);
  for(let j=Math.max(i-12,1);j<Math.min(strand.length,i+14);j++){
     const a=strand[j-1].p,b=strand[j].p;
     const light=power*Math.exp(-.027*(cursor-j)**2)*Math.min(a.reveal,b.reveal);
-    softLine(a,b,'#c1e2ff',.77,light*.74)
+    softLine(a,b,'#dcdde2',.77,light*.74)
  }
  ctx.globalAlpha=1
 }
@@ -896,7 +936,7 @@ function fabric(exposure,focus){
    const level=Math.min(23,Math.round(sqrt(t.alpha*base*f)*23));
    if(level)bundles[level].push(a,b)
  }
- ctx.strokeStyle='#658ee3';ctx.lineWidth=.51+.19*shot.close;
+ ctx.strokeStyle='#88898e';ctx.lineWidth=.51+.19*shot.close;
  for(let index=1;index<bundles.length;index++){
    const group=bundles[index];if(!group.length)continue;
    ctx.globalAlpha=(index/23)**2;ctx.beginPath();
@@ -918,7 +958,7 @@ function fabric(exposure,focus){
        if(first){ctx.moveTo(x,y);first=false}
        else ctx.quadraticCurveTo(x,y,.5*x+.5*v.x,.5*y+.5*v.y)
      }
-     ctx.lineWidth=.37;ctx.strokeStyle=shade('#628de2',base*.09*ramp(.21,.74,intro));ctx.stroke()
+     ctx.lineWidth=.37;ctx.strokeStyle=shade('#86878c',base*.09*ramp(.21,.74,intro));ctx.stroke()
    }
  }
  for(const m of mesh){
@@ -927,7 +967,7 @@ function fabric(exposure,focus){
    
    const light=(m.seed>.888?.37+(m.seed-.888)*4.7:.015)+p.luminance*(m.seed>.64?.57:.061);
    const size=clamp(m.size*sqrt(p.sz)*near+(m.seed>.935?.54:0),.46,1.79+1.8*shot.close);
-   lightPoint(p,Math.min(1.15,size),light*.45,'#93b4ff',base*amp*near*(.38+.22*m.seed+.22*p.luminance)*p.reveal)
+   lightPoint(p,Math.min(1.15,size),light*.45,'#b4b5ba',base*amp*near*(.38+.22*m.seed+.22*p.luminance)*p.reveal)
  }
 }
 // Follow the same quadratic arcs used for the links. The moving highlight
@@ -939,10 +979,10 @@ function tracePath(a,b,t,opacity){
  const qx=mix(a.x,x,t),qy=mix(a.y,y,t);
  const xx=mix(qx,mix(x,b.x,t),t),yy=mix(qy,mix(y,b.y,t),t);
  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(qx,qy,xx,yy);
- ctx.strokeStyle='#76caff';ctx.lineWidth=3.4;ctx.globalAlpha=.106*opacity;ctx.stroke();
+ ctx.strokeStyle='#bbbcc1';ctx.lineWidth=3.4;ctx.globalAlpha=.106*opacity;ctx.stroke();
  ctx.lineWidth=.92;ctx.globalAlpha=.89*opacity;ctx.stroke();ctx.globalAlpha=1;
- glow(xx,yy,23,'#73c8ff',opacity*.8);
- ctx.globalAlpha=opacity;point(xx,yy,1.85,'#e3fbff');ctx.globalAlpha=1
+ glow(xx,yy,23,'#b9babf',opacity*.8);
+ ctx.globalAlpha=opacity;point(xx,yy,1.85,'#f4f5fa');ctx.globalAlpha=1
 }
 function drawTrace(){
  const j=journey;if(!j?.zone)return;
@@ -951,8 +991,8 @@ function drawTrace(){
  const find=ease(.17,.43,u)*(1-ease(.48,.74,u));
  if(!local)tracePath(centre,g,ease(.015,.315,u),light*.87);
  if(find>.001){
-   glow(g.x,g.y,52,'#79caff',find*.7);
-   ellipse(g.x,g.y,9.5,9.5,0,shade('#a2ddff',find*.87),1.1)
+   glow(g.x,g.y,52,'#bbbcc1',find*.7);
+   ellipse(g.x,g.y,9.5,9.5,0,shade('#d1d2d7',find*.87),1.1)
  }
  if(!note||!note.p)return;
  const q=note.p,land=ease(.36,.59,u)*(1-ease(.66,.98,u));
@@ -964,23 +1004,33 @@ function drawTrace(){
  }else tracePath(g,q,ease(.25,.535,u),route);
  const radius=10.5+9.5*(1-ease(.52,.95,u));
  if(land>.002){
-    glow(q.x,q.y,47,'#6ad1ff',.65*land);
-    ellipse(q.x,q.y,radius,radius,0,shade('#a8eeff',land*.74),1.06)
+    glow(q.x,q.y,47,'#bcbdc2',.65*land);
+    ellipse(q.x,q.y,radius,radius,0,shade('#dddee3',land*.74),1.06)
  }
 }
 const activePoints=new Set(),visibleLinks=[];
+// Once a folder flight finishes, the camera and filaments are still but
+// individual files keep moving. Cache only the background, never the notes.
+let nearby,adjacent,neighbours,still,stillView;
 function paint(){
  if(!bg||!W)return;
- layout();
+ const stable=view.zone&&view.detail===1&&intro===1&&!journey&&!settling&&!impulse&&!restoring&&!drag&&!hover&&keys.every(key=>cam[key]===goal[key]);
+ const cached=stable&&stillView?.view===view&&keys.every(key=>cam[key]===stillView[key]);
+ if(!stable)stillView=null;
+ layout(cached);
  ctx=mainContext;ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
  const {zone:sector,note:selected,detail,focus:weight}=view;
  const fade=.7+.30*ramp(.04,.5,intro),exposure=1,zoom=clamp((cam.scale-1)/1.12,0,1);
  const focus=(drag?.moved&&drag.target)||hover,local=focus||selected;
  const emphasis=focus&&local?1:weight;
-  const adjacent=local?new Set(local.adj):null;
+  if(nearby!==local||!indexedLinks){
+    nearby=local;
+    adjacent=local?new Set(local.adj):null;
+    neighbours=adjacent?.size>26?new Set(local.adj.slice(0,6)):null;
+  }
   const dense=adjacent?.size>26&&view.spread>.03;
   const denseWeight=dense?view.spread*emphasis:0;
-  const neighbours=dense?new Set(local.adj.slice(0,6)):null;
+
   // Camera movement changes projected positions but rarely membership.
   // Refilter on transitions, attachment toggles and metadata changes only.
   if(!indexedLinks||points.length!==activePoints.size||points.some(n=>!activePoints.has(n))){
@@ -990,8 +1040,18 @@ function paint(){
     for(const link of links)if(activePoints.has(link.a)&&activePoints.has(link.b))visibleLinks.push(link);
     indexedLinks=true
   }
- environment(fade*mix(1,.51,detail));
- fabric(exposure*mix(1-.53*zoom,.19,detail)*mix(1,.34,weight),focus);
+ if(cached){
+   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(still,0,0);ctx.restore();
+   ctx.globalCompositeOperation='lighter';
+ }else{
+   environment(fade*mix(1,.51,detail));
+   fabric(exposure*mix(1-.53*zoom,.19,detail)*mix(1,.34,weight),focus);
+   if(stable&&play&&!panelMode){
+     if(!still)still=surface(canvas.width,canvas.height);
+     still.getContext('2d').drawImage(canvas,0,0);
+     stillView={...cam,view};
+   }
+ }
 
  for(const {a,b} of visibleLinks){
    const lit=local===a||local===b,same=a.g===b.g;
@@ -999,7 +1059,7 @@ function paint(){
    const near=sector!==a.g?mix(start,.04,detail):start;
    const quiet=dense&&lit&&!neighbours.has(local===a?b:a);
    const alpha=mix(near,lit?.8:.035,emphasis)*(lit?1:mix(1,.54,view.spread))*mix(1,quiet?.109:.62,lit?denseWeight:0);
-   linkPath(a.p,b.p,alpha*exposure,lit&&emphasis>.57&&!quiet,'#779ed3',a===local?denseWeight*13:0,b===local?denseWeight*13:0)
+   linkPath(a.p,b.p,alpha*exposure,lit&&emphasis>.57&&!quiet,'#95969b',a===local?denseWeight*13:0,b===local?denseWeight*13:0)
  }
 
  for(const n of points){
@@ -1012,13 +1072,13 @@ function paint(){
    const light=mix(baseLight,lit?1:related?(quiet?.36:.94):baseLight,emphasis);
    const normal=clamp(.77+p.z*.36,.43,.98),near=mix(normal,n.g===sector?normal:.27,detail);
    const alpha=exposure*p.reveal*mix(near,lit?1:related?(quiet?.45:.93):.29,emphasis);
-   const tone=n===nowNote?'#bbeaff':n.size>2.17?'#f3f7ff':'#a5c1f5';
+   const tone=n===nowNote?'#dfe0e5':n.size>2.17?'#f6f7fc':'#c0c1c6';
    lightPoint(p,r*(lit?1+.42*emphasis:1),points.length>500&&!lit&&!prominent&&!related&&n.size<2.1?.02:light,lit&&emphasis>.6?'#ffffff':tone,alpha);
-   if(lit)ellipse(p.x,p.y,10.5,10.5,0,shade('#badcff',.78*emphasis),.93)
+   if(lit)ellipse(p.x,p.y,10.5,10.5,0,shade('#d7d8dd',.78*emphasis),.93)
  }
 
  drawTrace();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=ramp(.76,.946,intro);
- ctx.fillStyle='#071326ec';ctx.fillRect(0,-padTop,W,padTop);ctx.fillRect(0,H,W,padBottom);
+ ctx.fillStyle='#0a0a0cec';ctx.fillRect(0,-padTop,W,padTop);ctx.fillRect(0,H,W,padBottom);
  ctx.fillStyle=topShade;ctx.fillRect(0,0,W,61);
  if(mobile||!shell.classList.contains('focus')){
    ctx.fillStyle=bottomShade;ctx.fillRect(0,H-85,W,85)
@@ -1045,6 +1105,7 @@ function markDock(){
  for(const [i,b] of dockUnits.entries())b.querySelector('.unit-title').setAttribute('aria-expanded',String(dockModes[i]===panelMode));
 }
 function hidePanel(){
+ if(panelMode)invalidate();
  panel.hidden=true;panelMode='';markDock();all('.rail .active').forEach(b=>b.classList.remove('active'))
 }
 function showPanel(mode,content,style=''){
@@ -1199,7 +1260,7 @@ function preview(n){
    target.textContent=text?text.slice(0,135)+(text.length>135?'…':''):n===tracker?'日记打卡与学习记录，打开原笔记查看完整图表。':'暂无正文摘要，打开原笔记查看。'
  }).catch(()=>{target.textContent='暂时无法读取此文件。'})
 }
-function leave(){hidePanel();dirty=true}
+function leave(){hidePanel();invalidate()}
 function openNote(n){
  if(!n)return;
  interruptTrip();finishIntro();closeSearch();hidePanel();
@@ -1213,12 +1274,10 @@ function searchView(){
 }
 function search(){
  queryTerm=input.value.trim().toLowerCase();cursor=0;
- const candidates=notes.concat(files,groups);
- function rank(n){let s=n.name.toLowerCase();return s===queryTerm?0:s.startsWith(queryTerm)?1:s.includes(queryTerm)?2:n.path?.toLowerCase().includes(queryTerm)||n.dir?.toLowerCase().includes(queryTerm)?3:4}
- searchHits=queryTerm?candidates.filter(n=>rank(n)<4).sort((a,b)=>rank(a)-rank(b)).slice(0,100):recent;
+ searchHits=queryTerm?lyraSearchPage([notes,files,groups],queryTerm):recent;
  searchView()
 }
-function closeSearch(){results.hidden=true;input.setAttribute('aria-expanded','false');input.value='';if(root.getRootNode().activeElement===input){input.blur();root.focus({preventScroll:true})}queryTerm=''}
+function closeSearch(){if(!results.hidden)invalidate();results.hidden=true;input.setAttribute('aria-expanded','false');input.value='';if(root.getRootNode().activeElement===input){input.blur();root.focus({preventScroll:true})}queryTerm=''}
 function pickResult(n,open=false){
  if(!n)return;closeSearch();
  if(n.type==='group')chooseGroup(n);else chooseNote(n,open)
@@ -1229,13 +1288,17 @@ input.addEventListener('keydown',e=>{
  if(e.isComposing)return;
  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSearch();return}
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-   e.preventDefault();cursor=(cursor+(e.key==='ArrowDown'?1:-1)+searchHits.length)%Math.max(1,searchHits.length);searchView();results.querySelector(".active")?.scrollIntoView({block:"nearest"})
+   e.preventDefault();
+   results.children[cursor]?.classList.remove('active');
+   cursor=(cursor+(e.key==='ArrowDown'?1:-1)+searchHits.length)%Math.max(1,searchHits.length);
+   const row=results.children[cursor];
+   row?.classList.add('active');row?.scrollIntoView({block:'nearest'})
  }
  if(e.key==='Enter'){e.preventDefault();e.stopPropagation();pickResult(searchHits[cursor],true)}
 });
 function finishIntro(){
  if(intro===1)return;
- intro=1;elapsed=INTRO_SECONDS;travel=0;velocity=0;chromeAt(1);dirty=true;
+ intro=1;elapsed=INTRO_SECONDS;travel=0;velocity=0;chromeAt(1);invalidate();
  shot=flight(1,0)
 }
 // Keep the current orbit and manual angles. Interpolate the focus point
@@ -1295,7 +1358,7 @@ function interruptTrip(){
  journey=null;goal={...cam};velocity=0;pauseUntil=performance.now()+1300;
  sector=view.detail>.45?view.zone:null;selected=sector&&view.focus>.54?view.note:null;
  settling={from:{...view},to:{zone:sector,note:selected,detail:sector?1:0,focus:selected?1:0,spread:sector===cal?1:0},elapsed:0};
- noteIndicator(null);controls();dirty=true
+ noteIndicator(null);controls();invalidate()
 }
 function settleStyle(dt){
  const s=settling;if(!s||drag)return;
@@ -1303,13 +1366,13 @@ function settleStyle(dt){
  const k=ease(0,390,s.elapsed);
  if(k===1){view=s.to;settling=null}
  else for(const key of ['detail','focus','spread'])view[key]=mix(s.from[key],s.to[key],k);
- dirty=true
+ invalidate()
 }
 function arrive(j){
  if(j!==journey)return;
  journey=null;sector=j.zone;selected=j.note;
  view={zone:sector,note:selected,detail:sector?1:0,focus:selected?1:0,spread:sector===cal?1:0};
- goal={...cam};pauseUntil=performance.now()+480;noteIndicator(null);controls();dirty=true;
+ goal={...cam};pauseUntil=performance.now()+480;noteIndicator(null);controls();invalidate();
  if(selected){
    if(j.open)openNote(selected);
    else{preview(selected);notify('已定位 '+selected.name)}
@@ -1321,7 +1384,7 @@ function moveTrip(dt){
  j.t=j.skip?1:Math.min(1,j.elapsed/j.duration);
  j.u=clamp((j.t-j.bridge)/(1-j.bridge),0,1);
  if(j.coast&&j.elapsed<470)travel+=j.coast*dt*.001*(1-ease(0,.47,j.elapsed*.001));
- cam=tripCamera(j);view=tripStyle(j);dirty=true;
+ cam=tripCamera(j);view=tripStyle(j);invalidate();
  if(j.t===1)arrive(j)
 }
 function navigate(zone,note=null,open=false,realign=false){
@@ -1340,11 +1403,11 @@ function navigate(zone,note=null,open=false,realign=false){
  if(realign)from.yaw=Math.atan2(sin(from.yaw),cos(from.yaw));
  journey={zone,note,open,initial:{...view},from,local,realign,duration,bridge,t:0,u:0,elapsed:0,skip:reduce&&!play,
           coast:play&&!sector?velocity*tuning.motion:0};
- velocity=0;goal={...cam};noteIndicator(note);controls();dirty=true;
+ velocity=0;goal={...cam};noteIndicator(note);controls();invalidate();
  if(zone)notify('正在定位 '+zone.name+(note?'，'+note.name:''));
  if(journey.skip)moveTrip(0)
 }
-function clearTip(){bubble.hidden=true;hover=null;canvas.style.cursor='grab';dirty=true}
+function clearTip(){bubble.hidden=true;hover=null;canvas.style.cursor='grab';invalidate()}
 function controls(){
  const zone=journey?journey.zone:sector,note=journey?journey.note:selected;
  $('.meta').hidden=!!zone;$('.navback').hidden=!zone;
@@ -1385,7 +1448,7 @@ function zoom(amount,x=base.x,y=base.y){
  interruptTrip();
  finishIntro();const prev=goal.scale;goal.scale=clamp(prev*amount,.52,5.6);let m=goal.scale/prev;
  goal.panX=(goal.panX+base.x+shot.dx-x)*m+x-base.x-shot.dx;
- goal.panY=(goal.panY+base.y+shot.dy-y)*m+y-base.y-shot.dy;dirty=true;pauseUntil=performance.now()+1800;clearTip()
+ goal.panY=(goal.panY+base.y+shot.dy-y)*m+y-base.y-shot.dy;invalidate();pauseUntil=performance.now()+1800;clearTip()
 }
 function action(id){
  if(journey&&['files','recent','tracker','tasks','copilot'].includes(id))interruptTrip();
@@ -1394,8 +1457,8 @@ function action(id){
  switch(id){
   case 'skip':finishIntro();break;
   case 'restore':restoreLayout();break;
-  case 'labels':labelsOn=!labelsOn;controls();dirty=true;break;
-  case 'attachments':attachments=!attachments;clearTip();controls();dirty=true;break;
+  case 'labels':labelsOn=!labelsOn;controls();invalidate();break;
+  case 'attachments':attachments=!attachments;clearTip();controls();invalidate();break;
   case 'replay':resetView(true);break;
   case 'focus':hidePanel();shell.classList.toggle('focus');controls();break;
   case 'motion':play=!play;pauseUntil=0;clearTip();controls();break;
@@ -1483,7 +1546,7 @@ function inspect(p){
  const n=hit(p);if(!n){if(hover)clearTip();return}
 
  if(hover!==n){
-   hover=n;dirty=true;canvas.style.cursor='grab';
+   hover=n;invalidate();canvas.style.cursor='grab';
    bubble.hidden=false;bubble.textContent=n.name;
    tipWidth=bubble.offsetWidth
  }
@@ -1564,7 +1627,7 @@ function relax(dt){
      o.bend[k]=b;o.velocity[k]=v;changed=true
    }
  }
- if(changed)dirty=true;
+ if(changed)invalidate();
  else if(!held){
    for(const o of affected)o.force=0;
    affected.clear();impulse=null;restoring=false
@@ -1586,7 +1649,7 @@ function pull(op,p){
    const next=op.before[k]+delta[k],speed=clamp((next-n.bend[k])/dt,-.8,.8);
    op.direction[k]=mix(op.direction[k],speed,1-Math.exp(-dt/.041));n.bend[k]=next
  }
- op.time=now;dirty=true
+ op.time=now;invalidate()
 }
 function endPull(abort=false){
  if(!drag?.moved||!drag.target||!drag.before)return;
@@ -1607,7 +1670,7 @@ function endPull(abort=false){
    }
    notify(n.name+' 已移动')
  }
- previousTap=null;dirty=true;pauseUntil=performance.now()+1250
+ previousTap=null;invalidate();pauseUntil=performance.now()+1250
 }
 function stopGesture(){
  endPull(true);pointers.clear();drag=null;previousTap=null;clearTip()
@@ -1642,14 +1705,14 @@ function moveGesture(e){
  if(drag.target)pull(drag,p);
  else if(drag.pan){goal.panX+=dx;goal.panY+=dy}
  else{goal.yaw+=dx*.007;goal.pitch=clamp(goal.pitch-dy*.007,-1.5,1.5)}
- pauseUntil=performance.now()+1400;dirty=true
+ pauseUntil=performance.now()+1400;invalidate()
 }
 canvas.addEventListener('pointermove',moveGesture);
 function release(e){
  if(!pointers.has(e.pointerId))return;
  if(e.type==='pointerup'&&!drag?.pinch)moveGesture(e);
  const was=drag;
- endPull(e.type!=='pointerup');pointers.delete(e.pointerId);if(pointers.size===0)drag=null;
+ endPull(e.type!=='pointerup');pointers.delete(e.pointerId);if(pointers.size===0){drag=null;invalidate()}
  canvas.style.cursor='grab';
  if(e.type==='pointerup'&&was&&!was.moved&&!was.pan)tap(was.target,local(e))
 }
@@ -1659,12 +1722,35 @@ canvas.addEventListener('pointerleave',()=>{if(!drag)clearTip()});
 window.addEventListener('blur',()=>{if(drag)stopGesture()},{signal:listeners.signal});
 canvas.addEventListener('wheel',e=>{if(drag?.target){e.preventDefault();e.stopImmediatePropagation()}},{passive:false,capture:true});
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=local(e);zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?16:1),-140,140)*.0019),p.x,p.y)},{passive:false});
-let lastTime=0,frame=0;
+// Wake on a visual change. A stationary graph, a search or a dock panel
+// has no frame loop. Input preempts the decorative motion timer.
+let lastTime=0,frame=0,delay=0,painting=false;
+const keys=Object.keys(cam);
+const ready=()=>root.isConnected&&session.alive()&&visible&&!document.hidden;
+const drifting=()=>play&&!drag&&!hover&&!panelMode&&results.hidden;
+function invalidate(){
+ dirty=true;
+ if(painting||frame||!ready())return;
+ if(delay){clearTimeout(delay);delay=0}
+ frame=requestAnimationFrame(step)
+}
 function step(now){
  frame=0;
- if(!root.isConnected||!session.alive()||!visible||document.hidden)return;
- frame=requestAnimationFrame(step);
- if(lastTime&&!drag&&now-lastTime<(journey||intro<1||impulse||restoring||settling?13:31))return;
+ if(!ready())return;
+ painting=true;
+ try{advance(now)}finally{painting=false}
+ if(!ready())return;
+ if(dirty||journey||intro<1||impulse||restoring||settling||keys.some(key=>cam[key]!==goal[key])){
+   frame=requestAnimationFrame(step)
+ }else if(drifting()){
+   // Target ~30 fps at rest, including on high refresh displays. Real
+   // gestures and flights immediately return to display cadence.
+   const wait=Math.max(0,24-(performance.now()-now));
+   delay=setTimeout(()=>{delay=0;if(ready())frame=requestAnimationFrame(step)},wait)
+ }else lastTime=0
+}
+function advance(now){
+ if(lastTime&&!drag&&now-lastTime<12)return;
  const elapsedMs=lastTime?Math.min(600,now-lastTime):0,dt=Math.min(86,elapsedMs);lastTime=now;
  relax(dt);
  settleStyle(dt);
@@ -1675,46 +1761,49 @@ function step(now){
  // File motion has its own clock even while the global camera is
  // stationary in a cluster. Freeze it during targeting and point drags.
  if(play&&!drag&&!hover&&!panelMode&&results.hidden){
-   flow+=dt*.001*tuning.motion;dirty=true
+   flow+=dt*.001*tuning.motion;invalidate()
  }
  if(intro<1){
-    elapsed+=elapsedMs*.001;intro=clamp(elapsed/INTRO_SECONDS,0,1);dirty=true;
+    elapsed+=elapsedMs*.001;intro=clamp(elapsed/INTRO_SECONDS,0,1);invalidate();
     chromeAt(intro);
     phase+=dt*.001;
     if(play){velocity=ramp(.86,1,intro);travel+=dt*.001*tuning.motion*velocity}
  }else if(play&&!drag&&!sector&&now>pauseUntil&&!hover&&!panelMode&&results.hidden){
     velocity+=(1-velocity)*(1-Math.exp(-dt/470));
     const tick=dt*.001*tuning.motion*velocity;
-    travel+=tick;phase+=tick;dirty=true
+    travel+=tick;phase+=tick;invalidate()
  }else{
     velocity=0
  }
  const speed=reduce?1:1-Math.exp(-dt/(drag?42:115));
- for(const key of Object.keys(goal)){
+ for(const key of keys){
    const diff=goal[key]-cam[key];
-   if(abs(diff)<.00009)cam[key]=goal[key];else {cam[key]+=diff*speed;dirty=true}
+   if(abs(diff)<.00009)cam[key]=goal[key];else {cam[key]+=diff*speed;invalidate()}
  }
  if(dirty){paint();dirty=false}
 }
 function syncVisibility(){
+ clearTimeout(delay);delay=0;
  if(frame)cancelAnimationFrame(frame);
  frame=0;lastTime=0;
  if(visible&&!document.hidden&&session.alive()){frame=requestAnimationFrame(step)}
 }
 document.addEventListener("visibilitychange",syncVisibility,{signal:listeners.signal});
-session.updateLinks=()=>{if(session.alive()){reindex();dirty=true}};
+session.updateLinks=()=>{if(session.alive()){reindex();invalidate()}};
 session.dispose(()=>{
- cancelAnimationFrame(frame);
+ clearTimeout(delay);cancelAnimationFrame(frame);
  canvas.width=canvas.height=0;
  if(bg)bg.width=bg.height=0;
+ if(still)still.width=still.height=0;
+ still=stillView=null;
  sprites.clear()
 });
 const ro=new ResizeObserver(()=>{if(abs(map.clientWidth-W)>.6||abs(map.clientHeight-H)>.6)resize()});ro.observe(map);session.dispose(()=>ro.disconnect());
-const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;dirty=true;syncVisibility()});io.observe(root);session.dispose(()=>io.disconnect());
+const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;invalidate();syncVisibility()});io.observe(root);session.dispose(()=>io.disconnect());
 session.home=()=>{closeSearch();hidePanel();resetView()};
 session.locate=file=>{const n=byPath.get(file?.path);if(n)chooseNote(n)};
 refreshRecent();resize();controls();chromeAt(intro);paint();watchDaily();
-frame=requestAnimationFrame(step);
+if(!frame)frame=requestAnimationFrame(step);
 }
 // Enhance just the two known learning charts in a rendered Tracker note.
 // The original canvas stays owned by Charts. Source mode, unrelated charts
@@ -1874,8 +1963,8 @@ function lyraTrackerNote(plugin){
    style.remove();requests.clear();watchers.clear()
  }}
 }
-const LYRA_MARK="<svg class=\"lyra-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"var(--lyra-accent,#71e7ff)\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"4\" r=\"2\"/><circle cx=\"4\" cy=\"12\" r=\"2\"/><circle cx=\"20\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"20\" r=\"2\"/><path d=\"M10.58 5.42 5.42 10.58M6 12H18M18.58 13.42 13.42 18.58\"/></g></svg><svg class=\"lyra-type\" viewBox=\"0 0 54 22\" aria-hidden=\"true\"><title>Lyra</title><path fill-rule=\"evenodd\" d=\"M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z\"/></svg>";
-const LYRA_CSS="/* All workspace paint is reversible. Keep the native titlebar buttons, editor,\n   tab drag zones, plugin containers, resizers and status bar in their own DOM. */\n@media screen {\nbody.lyra-on {\n --lyra-gap:clamp(10px,1.2vw,20px);--lyra-rail-width:48px;--lyra-line:#82b9fa45;--lyra-text:#e1ebff;--lyra-muted:#9aaecc;\n --lyra-panel:linear-gradient(125deg,#3873ab1a,transparent 43%,#7776ff09),rgba(8,19,43,var(--lyra-glass));\n --lyra-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 15px 38px #02071536;\n --titlebar-background:#09172b;--titlebar-background-focused:#0c1a31;\n --status-bar-background:#09152c;--status-bar-border-color:#5885b22e;--status-bar-text-color:#a8bedc;\n --status-bar-position:relative;--status-bar-radius:0;\n}\nbody.lyra-on .app-container{background:radial-gradient(ellipse at 68% 15%,#203765,transparent 60%),radial-gradient(ellipse at 85% 91%,#211f55,transparent 49%),radial-gradient(ellipse at 0% 75%,#064764,transparent 40%),#060f22}\nbody.lyra-on .horizontal-main-container{\n position:relative;isolation:isolate;min-height:0;min-width:0;box-sizing:border-box;align-items:stretch;\n padding:var(--lyra-gap) var(--lyra-gap) 8px;gap:var(--lyra-gap);background:transparent;\n}\nbody.lyra-on .lyra-sky{position:absolute;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%;opacity:var(--lyra-opacity);overflow:hidden;contain:strict;transition:opacity .9s ease}\nbody.lyra-on .lyra-sky canvas{position:absolute;top:-4%;left:-4%;width:108%;height:108%;pointer-events:none}\nbody.lyra-on.lyra-writing .lyra-sky{opacity:calc(var(--lyra-opacity) * .14);transition-duration:.56s}\nbody.lyra-on.lyra-graph .lyra-sky{opacity:0}\nbody.lyra-on .lyra-head {\n flex:0 0 56px;display:flex;align-items:center;position:relative;user-select:none;gap:10px;\n background:linear-gradient(110deg,#09182bea,#0d1935de 55%,#09152cef);border-bottom:1px solid #80c9ff33;\n box-shadow:0 5px 22px #010c1b40;padding:0 18px;-webkit-app-region:none;color:var(--lyra-text);\n}\nbody.lyra-on.is-hidden-frameless:not(.is-fullscreen) .lyra-head{padding-right:calc(16px + var(--frame-right-space,140px));padding-left:calc(18px + var(--frame-left-space,0px))}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container{padding-inline:6px}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container:is(:before,:after){display:none}\nbody.lyra-on.is-hidden-frameless .titlebar{background:transparent!important;pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container{pointer-events:auto;background:transparent!important}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button{\n --icon-size:16px;-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:34px;flex:none;\n background:transparent;border:none;box-shadow:none;border-radius:8px;padding:0 9px;margin:0;cursor:pointer;\n color:#b3c9e7;font:500 13px/1.25 var(--font-interface);text-transform:none;letter-spacing:normal;white-space:nowrap\n}\nbody.lyra-on .lyra-glyph{display:inline-flex;align-items:center;justify-content:center}\nbody.lyra-on .lyra-head [data-lyra=brand]{gap:8px;padding:0 9px 0 0;margin-right:8px;color:#f2f7fc}\nbody.lyra-on .lyra-head [data-lyra=brand] svg{stroke:none;stroke-width:0;fill:currentColor;flex:none}\nbody.lyra-on .lyra-head .lyra-icon{width:28px;height:28px;overflow:visible}\nbody.lyra-on .lyra-head .lyra-type{height:24px;width:59px;transform:translateY(2px)}\nbody.lyra-on .lyra-head [data-lyra=desk]{height:100%;border-radius:0;padding:0 12px}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button:hover{background-color:#62bcff16;color:#e3f9ff}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#48b1f71c,transparent 90%)}\nbody.lyra-on .lyra-head [data-lyra=brand][aria-pressed=true]{background:none;color:#effaff}\nbody.lyra-on .lyra-head [data-lyra=desk][aria-pressed=true]:after{content:'';position:absolute;height:2px;bottom:0;left:10px;right:10px;background:var(--lyra-accent);box-shadow:0 0 10px #38bfee85}\nbody.lyra-on .lyra-head .lyra-space{flex:1;min-width:6px;align-self:stretch;-webkit-app-region:drag}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right,\nbody.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right .titlebar-button{pointer-events:auto!important;-webkit-app-region:no-drag!important}\nbody.lyra-on.is-hidden-frameless .titlebar-button svg{pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar{-webkit-app-region:no-drag!important;z-index:calc(var(--layer-popover,30) + 1)}\nbody.lyra-on .lyra-head [data-lyra=command]{width:clamp(178px,21vw,300px);justify-content:flex-start;background:#20335361;border:1px solid #7094c84d;color:#c4d8f4}\nbody.lyra-on .lyra-head kbd{margin-left:auto;border-radius:4px;padding:0 5px;background:#95c4ff0a;border:1px solid #789fce54;font:11px/19px var(--font-monospace)}\nbody.lyra-on .lyra-head time{font:15px/1.2 var(--font-monospace);color:#d3eaff;padding-left:16px;margin-right:4px;border-left:1px solid #31435e;letter-spacing:1px}\n/* Keep the native ribbon in its layout slot. Minimal can attach a floating\n   ribbon, a frame cap and a hover margin to the left dock. Normalize all\n   three without changing Obsidian's saved order or hidden actions. */\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{\n --ribbon-width:var(--lyra-rail-width);--ribbon-background:transparent;--ribbon-background-collapsed:transparent;\n --background-primary:#0a1c36;--background-secondary:#0b203e;--hider-ribbon-display:flex;\n --icon-color:#aec5e4;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#e1faff;--background-modifier-hover:#62bcff16;\n position:relative;inset:auto;z-index:auto;display:flex!important;flex:0 0 var(--lyra-rail-width);flex-direction:column;\n box-sizing:border-box;width:var(--lyra-rail-width);height:auto;max-height:100%;min-height:0;align-self:flex-start;\n align-items:center;justify-content:flex-start;gap:4px;padding:7px 0;margin:0;\n background:linear-gradient(165deg,#0e2344ed,#0d1e3aba);border:1px solid var(--lyra-line);border-radius:14px;\n overflow:auto;overscroll-behavior:contain;scrollbar-width:none;box-shadow:var(--lyra-shadow);\n opacity:1;visibility:visible;pointer-events:auto;transition:none;transform:none;filter:none;-webkit-app-region:no-drag\n}\nbody.lyra-on .app-container .horizontal-main-container .workspace>.workspace-ribbon.mod-left.lyra-rail{margin-inline-end:var(--lyra-gap)}\nbody.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .sidebar-toggle-button.mod-left{display:none}\nbody.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .workspace-ribbon-collapse-btn{position:static;flex:0 0 32px}\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::before,\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::after{content:none;display:none}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left :is(.side-dock-actions,.side-dock-settings){\n display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:2px;padding:0;margin:0;\n width:100%;height:auto;overflow:visible;opacity:1;position:static;transition:none;background:transparent\n}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left .workspace-ribbon-collapse-btn{\n position:relative;inset:auto;height:32px;min-height:32px;padding:0;margin:0;\n background:transparent;border:0;opacity:1;-webkit-app-region:no-drag\n}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail .side-dock-ribbon-action{\n --icon-size:18px;flex:none;width:35px;height:clamp(26px,calc((100vh - 150px) / var(--lyra-action-count,1) - 2px),35px);\n min-height:26px;margin:0;padding:0;border-radius:8px;\n align-items:center;justify-content:center;-webkit-app-region:no-drag\n}\nbody.lyra-on .horizontal-main-container .lyra-rail [data-lyra][aria-pressed=true]{\n color:var(--lyra-accent);box-shadow:inset 0 0 0 1px #80deff36,0 0 14px #34cced11;background-color:#289edf10\n}\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail[hidden],\nbody.lyra-on.lyra-focus .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{display:none!important}\nbody.lyra-on .lyra-context{flex:0 0 clamp(250px,27vw,375px);align-self:stretch;position:relative}\nbody.lyra-on.lyra-overlay .lyra-context{position:absolute;right:var(--lyra-gap);top:var(--lyra-gap);bottom:10px;width:min(330px,100% - 90px);z-index:var(--layer-sidedock,10);border-radius:15px;background:#0c1931}\nbody.lyra-on .workspace {\n position:relative;background:transparent!important;min-width:0;min-height:0;\n --bg1:#0b1c35;--bg2:#0a182f;--bg3:#142a47;--tx1:var(--lyra-text);--tx2:var(--lyra-muted);--tx3:#8aa6c9;\n --ui1:#81b9fc2b;--ui2:#84c8ff50;--ui3:#88dbff9c;--background-modifier-form-field:#08172d;\n --interactive-normal:#152b49;--interactive-hover:#1b3858;--text-on-accent:#ebfaff;\n --background-primary:#0a1830;--background-primary-alt:#0c1a32;--background-secondary:#0b1931;--background-secondary-alt:#0c1d39;\n --background-modifier-border:#80b6f42a;--background-modifier-border-hover:#96caff55;--divider-color:#83bbff35;\n --text-normal:var(--lyra-text);--text-muted:var(--lyra-muted);--text-faint:#819abe;--text-accent:var(--lyra-accent);\n --icon-color:#9db8dc;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#cff9ff;\n --tab-container-background:transparent;--tab-background-active:transparent;--tab-outline-color:transparent;\n --tab-text-color:#a2bbda;--tab-text-color-active:#e0f4ff;--tab-text-color-focused-active:#e0f4ff;--tab-text-color-focused-active-current:#e0f4ff;\n --tab-divider-color:#a9d6ff20;--tab-radius-active:0px;--tab-curve:0px;\n --nav-item-color:#b7cce5;--nav-item-color-active:#d7f8ff;--nav-item-background-active:#2976a84d;--nav-item-background-hover:#569bea22;\n --interactive-accent:#24678d;--interactive-accent-hover:#267ca7;--background-modifier-hover:#72beff16;\n}\nbody.lyra-on .workspace :is(.workspace-split,.workspace-tabs,.workspace-tab-container,.workspace-leaf,.workspace-leaf-content){background:transparent}\nbody.lyra-on .workspace .mod-root.workspace-split {\n min-width:0;overflow:hidden;border:1px solid var(--lyra-line);border-top-color:#abdbff59;border-radius:15px;\n background:linear-gradient(110deg,rgba(8,19,42,.92),rgba(9,20,44,var(--lyra-glass)) 56%,rgba(16,29,58,.3) 98%),linear-gradient(0deg,rgba(14,26,60,.22),transparent 60%);box-shadow:var(--lyra-shadow)\n}\nbody.lyra-on .workspace :is(.mod-left-split,.mod-right-split){background:linear-gradient(145deg,#102745ed,#081329ed);border-radius:14px;box-shadow:inset 0 0 0 1px var(--lyra-line);overflow:hidden}\nbody.lyra-on .workspace .mod-left-split{margin-right:var(--lyra-gap)}\nbody.lyra-on .workspace .mod-right-split{margin-left:var(--lyra-gap)}\nbody.lyra-on .workspace .workspace-leaf-content[data-type=markdown] :is(.view-content,.markdown-reading-view,.markdown-preview-view,.markdown-source-view,.cm-editor,.cm-scroller,.cm-gutters):not(.daily,.daily *,.markdown-embed *){background-color:transparent}\nbody.lyra-on .workspace .workspace-leaf-content :is(.view-header,.view-header-title-container:after){background:transparent;border-color:#9fbfff17}\nbody.lyra-on .workspace .workspace-tab-header-container{background:#0b1a32a6;border-bottom:1px solid #9fbfff26}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container-inner{padding:0 5px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container{height:42px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header{border:0;border-radius:0;margin:0}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active{\n background:linear-gradient(90deg,#48a7ff,var(--lyra-accent)) top/100% 2px no-repeat,linear-gradient(180deg,#204463aa,#19335750);\n box-shadow:0 2px 12px #1cb2ff13;color:#e0f4ff\n}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active .workspace-tab-header-inner-icon{color:var(--lyra-accent)}\nbody.lyra-on .workspace :is(.nav-file-title,.nav-folder-title).is-active{color:#dcf6ff;background-color:#3379a745;box-shadow:inset 2px 0 var(--lyra-accent)}\nbody.lyra-on:not(.lyra-right) .workspace .mod-root .sidebar-toggle-button{display:none}\nbody.lyra-on .workspace .mod-root :is(.workspace-tab-header-inner-title,.view-header-title){font-weight:500}\nbody.lyra-on .workspace .mod-root .cm-scroller::-webkit-scrollbar-thumb,body.lyra-on .workspace .markdown-preview-view::-webkit-scrollbar-thumb{background:#92bbeb3b}\nbody.lyra-on .workspace-leaf-content:is([data-type=calendar],[data-type=copilot-chat-view]){--background-primary:#0a1930;--background-secondary:#10223f;--interactive-accent:#24678d;--text-normal:#d2e5fc;--text-muted:#a6bfdf;--color-accent:var(--lyra-accent);color:var(--text-normal)}\nbody.lyra-on .status-bar{position:relative;flex:none;align-self:stretch;display:flex;min-height:24px;max-height:34px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;color:#9db8da;background:#09162dc9;border:0;border-top:1px solid #7cabdf25;border-radius:0}\nbody.lyra-on .workspace .mod-root .lyra-shelf{display:none!important}\nbody.lyra-on .workspace .mod-root:is(.workspace-split),body.lyra-on .workspace .mod-root .workspace-split{min-height:0;min-width:0}\nbody.lyra-on .workspace .workspace-split.lyra-single>:is(.workspace-split,.workspace-tabs):not(.lyra-shelf){flex:1 1 0!important}\nbody.lyra-on .workspace .workspace-split.lyra-single>:is(.workspace-split,.workspace-tabs)>.workspace-leaf-resize-handle{display:none}\nbody.lyra-on:not(.lyra-left) .workspace .mod-left-split,\nbody.lyra-on:not(.lyra-right) .workspace .mod-right-split{\n position:absolute!important;left:-200vw!important;right:auto!important;top:0!important;pointer-events:none;opacity:0;\n /* Skip layout and paint outside the viewport. Search and keyboard focus can still reveal the panel. */\n content-visibility:auto\n}\nbody.lyra-on.lyra-left .workspace .mod-left-split{\n position:absolute;z-index:var(--layer-sidedock,10);left:0;top:0;height:100%;\n max-width:calc(100% - 92px);background:#0c1c35fa;box-shadow:inset 0 0 0 1px #6ec9ff4d,0 14px 45px #03091591;\n}\nbody.lyra-on.lyra-left .workspace>.lyra-rail~.workspace-split.mod-left-split{left:calc(var(--lyra-rail-width) + var(--lyra-gap))}\nbody.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-container{padding-left:0;transition:none}\nbody.lyra-on.ribbon-vertical-expand.labeled-nav:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-header-container{margin-left:0;transition:none}\nbody.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-sidedock-vault-profile{padding-left:8px;transition:none}\nbody.lyra-on.lyra-right .workspace .mod-right-split{max-width:min(465px,45vw)}\nbody.lyra-on .modal.lyra-settings{background:linear-gradient(145deg,#10233e,#09162c);color:var(--lyra-text);border:1px solid var(--lyra-line);border-radius:16px;--text-normal:#e0eeff;--text-muted:#99b4d5;--background-modifier-border:#85b1e830;--interactive-accent:#23789b;--background-modifier-form-field:#0a1529}\n@media(max-width:1040px){\n body.lyra-on .lyra-head{gap:5px}\n body.lyra-on .lyra-head time{display:none}\n body.lyra-on .lyra-context{flex-basis:236px}\n}\n@media(max-width:815px){\n body.lyra-on .lyra-head [data-lyra=command]{width:34px;background:transparent;border:0}\n body.lyra-on .lyra-head :is([data-lyra=command],[data-lyra=focus]) :is(.lyra-label,kbd){display:none}\n body.lyra-on .lyra-head [data-lyra=desk]{padding-inline:7px}\n body.lyra-on .lyra-head [data-lyra=brand]{margin-right:0;padding:0}\n}\n@media(max-width:630px){\n body.lyra-on .lyra-head :is(.lyra-type,.lyra-label){display:none}\n body.lyra-on .lyra-head{gap:1px}\n body.lyra-on .lyra-head button{padding-inline:5px}\n body.lyra-on.lyra-right .workspace .mod-right-split{position:absolute;right:10px;top:10px;bottom:10px;height:auto;max-width:calc(100% - 85px);z-index:var(--layer-sidedock,10)}\n}\n}\n/* Lyra 2.0 · native notes. Retain the user's daily-note palette and print styles. */\n@media screen {\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-source-view.mod-cm6, .markdown-preview-view):not(.daily, .daily *, .markdown-embed *) {\n    --font-text-size: var(--lyra-font, 16px);\n    --font-adaptive-normal: var(--font-text-size);\n    --line-height-normal: 1.83;\n    --text-normal: color-mix(in srgb, var(--lyra-text) 93%, #0d2039);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #809abc;\n    --text-accent: var(--lyra-accent);\n    --text-accent-hover: color-mix(in srgb, var(--lyra-accent) 58%, white);\n    --bold-color: #ebfbff;\n    --italic-color: #bfd8f6;\n    --caret-color: var(--lyra-accent);\n    --text-selection: #3986c364;\n    --text-highlight-bg: #d7a54750;\n    --hr-color: #7fb7fd44;\n    --indentation-guide-color: #86b3ef2e;\n    --indentation-guide-color-active: #79c5f482;\n\n    --h1-color: #effaff;\n    --h2-color: #a7ddff;\n    --h3-color: #d3dfff;\n    --h4-color: #bed6fd;\n    --h5-color: #c6c8ed;\n    --h6-color: #a8bcdd;\n    --h1-size: 2.08em;\n    --h2-size: 1.43em;\n    --h3-size: 1.14em;\n    --h4-size: 1.08em;\n    --h5-size: 1em;\n    --h6-size: .97em;\n    --h1-weight: 600;\n    --h2-weight: 600;\n    --h3-weight: 600;\n    --h1-letter-spacing: .01em;\n    --h2-letter-spacing: .02em;\n    --h1-line-height: 1.36;\n    --h2-line-height: 1.55;\n    --h3-line-height: 1.55;\n    --inline-title-size: var(--h1-size);\n    --inline-title-line-height: var(--h1-line-height);\n    --inline-title-weight: var(--h1-weight);\n    --inline-title-color: var(--h1-color);\n    --inline-title-margin-bottom: .45em;\n\n    --link-color: var(--lyra-accent);\n    --link-color-hover: var(--text-accent-hover);\n    --link-external-color: #98d8ff;\n    --link-external-color-hover: #caf0ff;\n    --link-unresolved-color: #cabfff;\n    --link-unresolved-opacity: .85;\n    --link-unresolved-decoration-color: #c5b1fd99;\n    --tag-color: #8ce5ff;\n    --tag-color-hover: #d5f6ff;\n    --tag-background: #1643616e;\n    --tag-background-hover: #23577896;\n    --tag-border-color: #75dbfd3b;\n    --tag-border-color-hover: #75dbfd77;\n    --tag-border-width: 1px;\n    --tag-radius: 6px;\n    --tag-size: .86em;\n    --tag-padding-x: .53em;\n    --tag-padding-y: .13em;\n    --list-marker-color: #88c7f5;\n    --list-marker-color-hover: var(--lyra-accent);\n    --list-marker-color-collapsed: var(--lyra-accent);\n    --checkbox-color: var(--lyra-accent);\n    --checkbox-color-hover: var(--text-accent-hover);\n    --checkbox-marker-color: #0a1c32;\n    --checkbox-border-color: #7391b5;\n    --checkbox-border-color-hover: var(--lyra-accent);\n    --checklist-done-color: var(--lyra-muted);\n\n    --code-normal: #d4e6fa;\n    --code-background: #061124cf;\n    --code-border-width: 1px;\n    --code-border-color: #84b9f838;\n    --code-radius: 9px;\n    --code-size: .93em;\n    --code-keyword: #d7a7ff;\n    --code-comment: #80a7c7;\n    --code-string: #9ce5c6;\n    --code-value: #ffbd83;\n    --code-function: #91e7ff;\n    --code-property: #a1c5ff;\n    --code-tag: #91d2ff;\n    --code-important: #ffabbc;\n    --code-operator: #b2cbec;\n    --code-punctuation: #cad8f4;\n    --code-bracket-background: #456b9675;\n\n    --blockquote-border-thickness: 2px;\n    --blockquote-border-color: #75d5ff;\n    --blockquote-color: #c8e5fb;\n    --blockquote-background-color: #17436a44;\n    --callout-default: 117, 213, 255;\n    --callout-info: 117, 213, 255;\n    --callout-blend-mode: normal;\n    --callout-radius: 9px;\n    --callout-border-opacity: .25;\n    --callout-title-weight: 600;\n    --table-background: #08182d55;\n    --table-border-color: #8ebafb30;\n    --table-header-border-color: #8ebafb38;\n    --table-header-background: #3d78aa33;\n    --table-header-background-hover: #3d78aa55;\n    --table-header-color: #9ce2ff;\n    --table-header-weight: 600;\n    --table-text-color: var(--text-normal);\n    --table-text-size: calc(var(--font-text-size) * .93);\n    --table-header-size: var(--table-text-size);\n    --table-line-height: 1.6;\n    --table-row-background-hover: #65bbff11;\n    --table-row-alt-background-hover: #65bbff16;\n    --table-selection: #4facff38;\n    --table-selection-border-color: var(--lyra-accent);\n\n    --metadata-label-text-color: var(--lyra-muted);\n    --metadata-label-text-color-hover: #d0e6ff;\n    --metadata-input-text-color: var(--lyra-text);\n    --metadata-divider-color: #7ca4d928;\n    --metadata-divider-color-hover: #7ca4d949;\n    --metadata-divider-color-focus: var(--lyra-accent);\n    --metadata-property-background-hover: #4b98d315;\n    --metadata-property-background-active: #4b98d321;\n    --metadata-input-background-active: #142c48;\n    --metadata-property-radius: 6px;\n  }\n\n  /* Keep folding affordances, native selections, mixed-language titles and\n     editable line contents intact. The decorative stripe only paints in reading mode. */\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.inline-title, .markdown-rendered h1, .HyperMD-header-1):not(.daily *) {\n    text-shadow: 0 2px 20px #89c7ff21;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:not(.daily *, .callout *, .el-embed *) {\n    padding-inline-start: .62em;\n    background-image: linear-gradient(var(--lyra-accent),var(--lyra-accent));\n    background-position: left center;\n    background-repeat: no-repeat;\n    background-size: 3px .88em;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:dir(rtl) { background-position: right center; }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered blockquote, .cm-blockquote-border):not(.daily *) {\n    border-radius: 2px 8px 8px 2px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered blockquote:not(.daily *) {\n    background-image: linear-gradient(100deg, #21608b32, transparent);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.math-block, .math-inline, .cm-math):not(.daily *) {\n    color: #c2e5ff;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered pre:not(.daily *) {\n    line-height: 1.66;\n    box-shadow: 0 4px 15px #02072120;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered :not(pre) > code, .cm-s-obsidian .cm-line:not(.HyperMD-codeblock) span.cm-inline-code):not(.daily *, .obsidian-search-match-highlight) {\n    --code-background: #5d9dd729;\n    --code-normal: #aeeeff;\n    --code-radius: 4px;\n    --code-border-width: 0px;\n    background-color: var(--code-background);\n    color: var(--code-normal);\n  }\n\n  /* Obsidian's own command palette, quick switcher, completion and search\n     menus retain their handlers, item measurements and keyboard focus. */\n  body.lyra-on :is(.prompt, .suggestion-container) {\n    --prompt-background: #0d1d34;\n    --prompt-border-color: #38536f;\n    --prompt-border-width: 1px;\n    --suggestion-background: #0d1d34;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #8ea6c8;\n    --text-accent: var(--lyra-accent);\n    --background-modifier-hover: #1b3855;\n    --background-modifier-border: #83aee929;\n    --background-secondary: #10233b;\n    --background-primary: #0d1d34;\n    --caret-color: var(--lyra-accent);\n    color: var(--lyra-text);\n    border-color: #38536f;\n    border-radius: 13px;\n    box-shadow: 0 22px 70px #02091470;\n  }\n  body.lyra-on .prompt input.prompt-input {\n    color: var(--lyra-text);\n    border-color: #83aee937;\n    caret-color: var(--lyra-accent);\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) .suggestion-item {\n    border-radius: 7px;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container:not(.combobox), .combobox.has-input-focus)\n  .suggestion-item.is-selected {\n    background-color: #1b3855;\n    color: #9cecff;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) :is(.suggestion-highlight, .suggestion-hotkey) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .prompt .prompt-instructions {\n    color: var(--lyra-muted);\n    border-color: #83aee929;\n  }\n}\n.lyra-context{min-height:0;min-width:0;container-type:size;contain:layout style paint}\n.lyra-context[hidden],.lyra-context [hidden]{display:none!important}\n.lyra-context .lyc-grid{\n height:100%;min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);\n grid-template-rows:minmax(136px,1.1fr) minmax(223px,1fr) auto;\n color:var(--lyra-text);font:13px/1.45 var(--font-interface);overflow:auto;scrollbar-width:thin\n}\n.lyra-context .lyc-grid *{box-sizing:border-box}\n.lyra-context .lyc-grid button{\n background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;\n font:inherit;min-width:0;border:0;border-radius:6px;gap:6px;padding:0;margin:0;box-shadow:none;\n cursor:var(--cursor-link,pointer);height:auto;letter-spacing:normal;text-transform:none\n}\n.lyra-context .lyc-grid button:enabled:hover{background-color:#6fbff41a;color:var(--lyra-accent)}\n.lyra-context .lyc-grid button:focus-visible{outline:2px solid var(--lyra-accent);outline-offset:-1px}\n.lyra-context .lyc-grid button:disabled{pointer-events:auto;opacity:1;cursor:default}\n.lyra-context .lyc-grid .lyc-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}\n.lyra-context .lyc-grid .lyc-icon svg{height:16px;width:16px;stroke-width:1.8}\n.lyra-context .lyc-grid .lyc-card{\n position:relative;display:flex;flex-flow:column;min-width:0;overflow:hidden;\n border-radius:15px;border:1px solid var(--lyra-line);border-top-color:#abdbff59;\n background:var(--lyra-panel);box-shadow:inset 0 1px #b5e7ff08,inset 0 0 22px #469eff08,0 12px 26px #02071526\n}\n.lyra-context .lyc-card::before{content:\"\";position:absolute;top:0;height:1px;width:62%;left:8%;background:linear-gradient(90deg,transparent,#7aeaff8a,transparent);pointer-events:none}\n.lyra-context .lyc-grid .lyc-local{contain:layout paint;background:radial-gradient(ellipse at 52% 60%,#1a41785e,#06122b91 80%),var(--lyra-panel)}\n.lyra-context .lyc-head,.lyra-context .lyc-tabs,.lyra-context .lyc-jump{display:flex;align-items:center;gap:8px;padding:0 12px 0 15px;flex:none;height:42px;font-weight:500}\n.lyra-context .lyc-head>.lyc-icon{color:#88deff}\n.lyra-context .lyc-head small{margin-left:auto;font:10px var(--font-monospace);letter-spacing:.09em;color:#90afd6}\n.lyra-context .lyc-head button,.lyra-context .lyc-jump button,.lyra-context .lyc-tabs button[data-lyc=expand]{width:25px;height:25px;color:#a4bde1}\n.lyra-context .lyc-portal{position:relative;min-height:0;flex:1;container-type:size}\n.lyra-context .lyc-plot{position:absolute;inset:0 0 min(50px,35cqh)}\n.lyra-context .lyc-caption{\n position:absolute;z-index:3;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\n max-width:calc(100% - 8px);font:500 12px/1.45 var(--font-interface);color:#e5f7ff;\n background:#0a1d39f5;border:1px solid #75c9ff57;border-radius:6px;padding:3px 7px;box-shadow:0 3px 12px #04132680\n}\n.lyra-context .lyc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}\n.lyra-context .lyc-land,.lyra-context .lyc-wires{position:absolute;inset:0;width:100%;height:100%}\n.lyra-context .lyc-land{isolation:isolate;container-type:size;user-select:none}\n.lyra-context .lyc-wires{pointer-events:none}\n.lyra-context .lyc-wires path{fill:none;stroke:#87baff6b;stroke-width:.9px}\n.lyra-context .lyc-wires path.lyc-active-edge{stroke:#91e3ffbf;stroke-width:1.2px}\n.lyra-context .lyc-land .lyc-node{\n position:absolute;top:0;left:0;width:21px;height:21px;border-radius:50%;\n cursor:grab;touch-action:none;transition:none;\n background:radial-gradient(circle,#93c4ff2b,transparent 72%)\n}\n.lyra-context .lyc-land .lyc-node.is-dragging{cursor:grabbing;z-index:3}\n.lyra-context .lyc-land .lyc-node.is-selected{z-index:2}\n.lyra-context .lyc-node::after{content:\"\";width:5px;height:5px;border-radius:50%;background:#e7f8ff;box-shadow:0 0 5px #82dfff,0 0 11px #569aff}\n.lyra-context .lyc-node:nth-child(3n)::after{background:#b5dbff;width:4px;height:4px}\n.lyra-context .lyc-node.lyc-core::after,.lyra-context .lyc-node.is-selected::after,.lyra-context .lyc-node.is-dragging::after,.lyra-context .lyc-node:hover::after{\n width:9px;height:9px;box-shadow:0 0 6px #75e3ff,0 0 15px 3px #588dff,0 0 39px 6px #67abff65;background:white\n}\n.lyra-context .lyc-land .lyc-node.is-selected::after{background:var(--lyra-accent)}\n.lyra-context .lyc-state{position:absolute;bottom:5px;left:0;right:0;color:var(--lyra-muted);text-align:center;font-size:11px;pointer-events:none}\n.lyra-context .lyc-grid .lyc-preview{\n position:absolute;bottom:5px;left:5%;width:90%;display:block;text-align:left;z-index:2;\n background:#0d1f3ced;border:1px solid var(--lyra-line);padding:6px 9px;color:var(--lyra-text);font-size:12px\n}\n.lyra-context .lyc-grid .lyc-preview:hover{background:#142f53}\n.lyra-context .lyc-preview strong,.lyra-context .lyc-launch small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.lyra-context .lyc-grid .lyc-preview strong{color:#c9f0ff;font-weight:600}\n.lyra-context .lyc-grid .lyc-preview strong::after{content:\" ↗\"}\n.lyra-context .lyc-grid .lyc-preview{line-height:1.4;max-height:max(45px,35%);overflow-y:auto;scrollbar-width:thin}\n.lyra-context .lyc-preview span{display:block;white-space:normal;overflow-wrap:anywhere;color:var(--lyra-muted);font-size:11px}\n.lyra-context .lyc-grid .lyc-tray{background:linear-gradient(130deg,#0d254176,#11183980),var(--lyra-panel)}\n.lyra-context .lyc-tabs{font-size:12px;gap:4px;padding-left:9px;border-bottom:1px solid #83b7ff1c}\n.lyra-context .lyc-tabs button{position:relative;height:100%;color:#a2bad9;padding:0 9px}\n.lyra-context .lyc-tabs [data-lyc=expand]{margin-left:auto;padding:0}\n.lyra-context .lyc-years{display:flex;align-items:center;gap:1px;margin-left:auto}\n.lyra-context .lyc-years button{width:21px;height:23px;padding:0;font-variant-numeric:tabular-nums}\n.lyra-context .lyc-years [data-lyc=year]{width:39px;color:#c8e5ff}\n.lyra-context .lyc-years:not([hidden]) + [data-lyc=expand]{margin-left:5px}\n.lyra-context .lyc-tabs button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#53d4ff16,transparent 80%);border-radius:0}\n.lyra-context .lyc-tabs button[aria-pressed=true]::after{content:\"\";position:absolute;bottom:0;left:8px;right:8px;height:1px;background:var(--lyra-accent);box-shadow:0 0 7px #36dbff77}\n.lyra-context .lyc-track,.lyra-context .lyc-cal{display:flex;min-height:0;flex:1;flex-flow:column;padding:0 14px 13px}\n.lyra-context .lyc-pick{display:flex;background:#040e2382;border-radius:7px;padding:3px;margin:10px 0}\n.lyra-context .lyc-pick button{flex:1;font-size:11.5px;color:var(--lyra-muted);height:23px}\n.lyra-context .lyc-pick button[aria-pressed=true]{background:#2850739c;color:#97edff}\n.lyra-context .lyc-map{\n display:grid;grid-template-columns:26px minmax(0,1fr);flex:1;min-height:0;container-type:size;\n color:#adc6e8;font-size:10.5px;line-height:1;white-space:nowrap;--lyc-bar:10px\n}\n.lyra-context .lyc-axis{display:grid;grid-template-rows:15px repeat(7,minmax(0,1fr));gap:3px;align-items:center;padding-bottom:var(--lyc-bar)}\n.lyra-context .lyc-scroll{\n --lyc-col:clamp(13px,min(6.5cqw,calc((100cqh - 46px)/7)),24px);\n display:grid;position:relative;grid-template-rows:15px minmax(0,1fr);grid-template-columns:max-content;gap:3px;\n overflow-x:scroll;overflow-y:hidden;scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior-x:contain\n}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar{height:var(--lyc-bar);display:block;background:transparent}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-track{background:#183253;border-radius:7px;border-top:3px solid transparent;background-clip:padding-box}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-thumb{border-radius:7px;background:#5589ba;border:0;border-top:3px solid transparent;background-clip:padding-box}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-thumb:hover{background-color:#8cd9fa}\n.lyra-context .lyc-months,.lyra-context .lyc-heat{\n display:grid;grid-template-columns:repeat(var(--lyc-weeks,53),var(--lyc-col));gap:3px;align-items:center\n}\n.lyra-context .lyc-heat{grid-template-rows:repeat(7,minmax(0,1fr))}\n.lyra-context .lyc-heat button.lyc-cell{display:block;background:var(--lyc-fill,#1d3455);border-radius:2.5px;width:100%;height:100%}\n.lyra-context .lyc-heat button.lyc-cell[aria-disabled=true]{cursor:default}\n.lyra-context .lyc-heat button.lyc-now{box-shadow:inset 0 0 0 1px #a0d4ffad}\n.lyra-context .lyc-heat button.lyc-cell:enabled:hover{background:var(--lyc-fill,#1d3455);filter:brightness(1.45)}\n.lyra-context .lyc-key{display:flex;margin-top:5px;align-items:center;font-size:11px;gap:4px;white-space:nowrap;color:#9eb7db}\n.lyra-context .lyc-key span{margin-right:auto}\n.lyra-context .lyc-key b{font-weight:500;color:var(--lyra-accent)}\n.lyra-context .lyc-key i{height:9px;width:9px;background:#1d3455;border-radius:2px}\n.lyra-context .lyc-jump{height:36px;gap:4px;padding:0;font-size:12px}\n.lyra-context .lyc-jump button[data-lyc=now]{width:auto;margin-right:auto;color:var(--lyra-text)}\n.lyra-context .lyc-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:1fr;flex:1;min-height:0;align-items:center;justify-items:center;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;color:#b8d7fc}\n.lyra-context .lyc-portal.lyc-inspecting .lyc-state{visibility:hidden}\n.lyra-context .lyc-hint{position:absolute;pointer-events:none;max-width:calc(100% - 12px);font-size:12px;font-weight:500;z-index:5;color:#dbf6ff;background:#091935;border:1px solid #4682a5;border-radius:7px;box-shadow:0 4px 12px #030e2170;padding:6px 9px;line-height:1.4;font-variant-numeric:tabular-nums}\n.lyra-context .lyc-days button>span{pointer-events:none}\n.lyra-context .lyc-days>span{font-size:10px;color:#809abe}\n.lyra-context .lyc-days button{width:100%;height:100%;position:relative}\n.lyra-context .lyc-days button.lyc-has-note::after{content:\"\";position:absolute;width:3px;height:3px;border-radius:50%;background:var(--lyra-accent);bottom:0}\n.lyra-context .lyc-days button:not(.lyc-has-note):not(:hover){color:#8499b7}\n.lyra-context .lyc-grid .lyc-days button.lyc-today{background:#194564;color:#8be8ff;box-shadow:inset 0 0 0 1px #367692}\n.lyra-context .lyc-grid .lyc-launch{\n display:flex;align-items:stretch;text-align:left;gap:8px;padding:14px 16px;font-size:13px;\n background:linear-gradient(120deg,#13284ad9,#252550cb)\n}\n.lyra-context .lyc-launch span:first-child{display:flex;align-items:center;gap:7px}\n.lyra-context .lyc-launch .lyc-icon:first-child{color:#baaaff;filter:drop-shadow(0 0 6px #9072e7)}\n.lyra-context .lyc-launch .lyc-icon:last-child{margin-left:auto}\n.lyra-context .lyc-launch small{font-size:12px;color:#a8bfe0;line-height:1.6}\n.lyra-context .lyc-launch:hover{border-color:#9ecdf9a8}\n@container(max-width:306px){\n .lyra-context .lyc-tabs{gap:2px;padding:0 6px}\n .lyra-context .lyc-tabs button{padding:0 5px}\n .lyra-context .lyc-tabs button[data-lyc=track] .lyc-icon,.lyra-context .lyc-tabs button[data-lyc=calendar] .lyc-icon{display:none}\n .lyra-context .lyc-years:not([hidden]) + [data-lyc=expand]{margin-left:1px}\n}\n@container(max-height:540px){\n .lyra-context .lyc-grid{gap:8px}\n .lyra-context .lyc-head,.lyra-context .lyc-tabs{height:34px}\n .lyra-context .lyc-grid .lyc-launch{padding:10px 14px}\n .lyra-context .lyc-launch small{display:none}\n .lyra-context .lyc-pick{margin:7px 0}\n}\n/* Native navigation and Bases, including Minimal's labelled navigation.\n   Set the resolved tokens on the actual controls. Minimal also derives\n   several of them at body level, above the workbench's colour scope. */\n@media screen {\n  body.lyra-on .horizontal-main-container :is(.workspace-split.mod-left-split,.workspace-split.mod-right-split),\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=search],[data-type=backlink],[data-type=outgoing-link],[data-type=file-explorer],[data-type=bookmarks],[data-type=outline],[data-type=tag],[data-type=git-view],[data-type=bases]) {\n    --bg1: #0b1c35;\n    --bg2: #0a182f;\n    --bg3: #62bcff18;\n    --ui1: #81b9fc2b;\n    --ui2: #84c8ff50;\n    --ui3: #88dbff9c;\n    --tx1: var(--lyra-text);\n    --tx2: #adc4e1;\n    --tx3: #8aa6c9;\n    --background-primary: var(--bg1);\n    --background-secondary: var(--bg2);\n    --background-primary-alt: #112642;\n    --background-secondary-alt: #0c203b;\n    --background-modifier-border: var(--ui1);\n    --background-modifier-border-hover: var(--ui2);\n    --background-modifier-border-focus: var(--ui3);\n    --background-modifier-form-field: #08172ded;\n    --background-modifier-form-field-highlighted: #102744;\n    --background-modifier-hover: var(--bg3);\n    --background-modifier-active-hover: #62bcff2b;\n    --interactive-normal: #152b49;\n    --interactive-hover: #1b3858;\n    --interactive-accent: #206184;\n    --interactive-accent-hover: #26789e;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--tx2);\n    --text-faint: var(--tx3);\n    --text-accent: var(--lyra-accent);\n    --text-on-accent: #f1fbff;\n    --text-selection: #378eda66;\n    --icon-color: #a9c3e6;\n    --icon-color-hover: #def6ff;\n    --icon-color-active: var(--lyra-accent);\n    --icon-color-focused: var(--lyra-accent);\n    --search-icon-color: #88abcf;\n    --scrollbar-bg: transparent;\n    --scrollbar-thumb-bg: #9cc9ff30;\n    --scrollbar-active-thumb-bg: #9cc9ff57;\n    --divider-color: #8ebcf033;\n    --divider-color-hover: var(--lyra-accent);\n    --nav-item-color: #b9cee8;\n    --nav-item-color-hover: #e8f8ff;\n    --nav-item-color-active: #d7f6ff;\n    --nav-item-color-selected: #c4f1ff;\n    --nav-item-background-hover: #5099d821;\n    --nav-item-background-active: #286b9554;\n    --nav-item-background-selected: #2452825e;\n    --nav-collapse-icon-color: #9cbbdc;\n    --nav-collapse-icon-color-collapsed: #809dbf;\n    --nav-indentation-guide-color: #72a6dd33;\n    --vault-profile-color: #c5dcf9;\n    --vault-profile-color-hover: #edf9ff;\n    --dropdown-background: #102744;\n    --search-result-background: #08172dc9;\n    --text-highlight-bg: #3badcf55;\n    --input-shadow: inset 0 0 0 1px var(--ui1);\n    --input-shadow-hover: inset 0 0 0 1px var(--ui2);\n    color: var(--text-normal);\n  }\n\n  body.lyra-on .menu {\n    --menu-background: #0c1e38f7;\n    --menu-border-color: var(--lyra-line);\n    --text-normal: var(--lyra-text);\n    --text-muted: #a7bfdf;\n    --background-modifier-hover: #549bde28;\n    --background-modifier-border: #81b9fc2b;\n    color: var(--lyra-text);\n  }\n\n  /* Bases has a separate sticky table header beneath its query toolbar.\n     Rebind both sets of colors in the native view. Keep all sizing, sorting,\n     virtualized rows, property editors and colored tags under native control. */\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] {\n    --link-color: var(--lyra-accent);\n    --link-color-hover: #bcf5ff;\n    --table-border-color: #89b7ee2e;\n    --bases-table-border-color: var(--table-border-color);\n    --bases-table-group-background: #0c1d36;\n    --bases-table-row-background-hover: #397ab72e;\n    --bases-table-summary-background: #0d213d;\n    --bases-table-summary-background-hover: #193658;\n    --bases-table-cell-background-disabled: #15274166;\n    --bases-table-cell-background-active: #142b49;\n    --bases-table-cell-background-selected: #319de82b;\n    --bases-table-cell-shadow-focus: inset 0 0 0 2px var(--lyra-accent);\n    --bases-table-cell-shadow-active: inset 0 0 0 1px var(--lyra-accent);\n    --bases-group-heading-value-color: #c3e3ff;\n    --bases-table-header-background: #102746;\n    --bases-table-header-background-hover: #1b3b60;\n    --bases-table-header-color: #c2dcfa;\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-header {\n    background-color: #0c1d36;\n    border-color: var(--bases-table-border-color);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-thead {\n    background-color: var(--bases-table-header-background);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-tbody {\n    background-color: var(--background-primary);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .clickable-icon.is-active {\n    color: var(--lyra-accent);\n    background-color: #349ddd22;\n    box-shadow: inset 0 0 0 1px #82deff39;\n  }\n\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header-container {\n    --tab-container-background: #0c1a33a1;\n    background: var(--tab-container-background);\n    border-color: var(--lyra-line);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header-container-inner,\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) :is(.nav-header,.nav-buttons-container) {\n    background: transparent;\n    border-color: var(--ui1);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header {\n    --tab-text-color: var(--tx2);\n    --tab-text-color-focused: #bfd7f3;\n    --tab-text-color-active: var(--lyra-accent);\n    --tab-text-color-focused-active: var(--lyra-accent);\n    --tab-text-color-focused-active-current: var(--lyra-accent);\n    --tab-background-active: transparent;\n    border-radius: 7px;\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header.is-active .workspace-tab-header-inner {\n    background: linear-gradient(100deg,#3175a742,#327fa615);\n    color: var(--lyra-accent);\n    box-shadow: inset 0 0 0 1px #80d4ff33;\n    border-radius: 7px;\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header.is-active :is(.workspace-tab-header-inner-icon,.workspace-tab-header-inner-title) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .workspace .workspace-split.mod-left-split .workspace-sidedock-vault-profile {\n    background: #0a1931a1;\n    border-color: var(--ui1);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=file-explorer] .nav-files-container {\n    --nav-item-background-active: #286b9554;\n    --nav-item-color-active: #ddf8ff;\n    --nav-item-color-selected: #c7f4ff;\n    --nav-item-background-selected: #2452825e;\n  }\n\n  /* Search, backlinks and outgoing links share a renderer. Leave Obsidian's\n     own search adornments, virtualised list metrics and match handlers intact. */\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search],\n  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text] {\n    color: var(--lyra-text);\n    caret-color: var(--lyra-accent);\n    background: #08172de0;\n    border-color: #7ea9db47;\n    border-radius: 8px;\n    box-shadow: inset 0 0 0 1px #639cd729;\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]::placeholder {\n    color: #94b0d1;\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container:focus-within {\n    --search-icon-color: var(--lyra-accent);\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]:focus,\n  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text]:focus {\n    background: #0b203e;\n    border-color: color-mix(in srgb,var(--lyra-accent) 60%,#22456e);\n    box-shadow: 0 0 0 2px #4fc6ff24,inset 0 0 0 1px #81d9ff47;\n  }\n  body.lyra-on .workspace .search-results-info :is(.dropdown,.search-results-result-count) {\n    color: #a6c4e5;\n    background-color: transparent;\n  }\n  body.lyra-on .workspace .search-results-info .dropdown option {\n    color: var(--lyra-text);\n    background: #102541;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-title {\n    color: #cbe8ff;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-matches {\n    background: #08172dc9;\n    border-radius: 8px;\n    color: #bfd4ed;\n    box-shadow: 0 0 0 1px #7fb3f233;\n  }\n  body.lyra-on .workspace .search-result-file-matches .search-result-file-match {\n    border-color: #729cd02d;\n  }\n  body.lyra-on .workspace .search-result-file-matches .search-result-file-match:is(:hover,.is-selected,.is-active) {\n    color: #e5f6ff;\n    background-color: #2357856e;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-matched-text {\n    color: #e1fbff;\n    background: #287c9b8a;\n    box-shadow: inset 0 -1px 0 #6ae9ff96;\n    border-radius: 3px;\n  }\n\n  /* Local variables preserve the existing plugins' own rendering and controls. */\n  body.lyra-on .workspace .workspace-leaf-content[data-type=calendar] :is(#calendar-container,.container) {\n    --color-text-title: #e0edff;\n    --color-text-heading: #97b7d9;\n    --color-text-day: #c5d8f0;\n    --color-text-weeknum: #819ec2;\n    --color-text-today: var(--lyra-accent);\n    --color-button: #acc4e3;\n    --color-arrow: #a2bcde;\n    --color-dot: #79d8f5;\n    --color-background-heading: transparent;\n    --color-background-weeknum: transparent;\n    --color-background-day: transparent;\n    --color-background-weekend: #4288bf09;\n    --interactive-accent: #215b80;\n    --interactive-accent-hover: #246f9a;\n    --text-on-accent: #e4fbff;\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=copilot-chat-view] {\n    --background-primary: #0a1a33;\n    --background-primary-alt: #0c2241;\n    --background-secondary: #102440;\n    --background-secondary-alt: #142945;\n    --background-modifier-form-field: #08172d;\n    --background-modifier-border: #80baff3b;\n    --background-modifier-border-hover: #80baff73;\n    --background-modifier-hover: #569bea22;\n    --dropdown-background: #132948;\n    --text-muted: #acc7e8;\n    --text-faint: #8da9cd;\n    --text-accent: var(--lyra-accent);\n    --code-background: #061124;\n    --interactive-normal: #163452;\n    --interactive-hover: #204461;\n    --interactive-accent: #24678d;\n    --interactive-accent-hover: #267ca7;\n  }\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) {\n    --graph-line: #527da9;\n    --graph-node: #b2deff;\n    --graph-node-focused: var(--lyra-accent);\n    --graph-node-tag: #b8adff;\n    --graph-node-attachment: #74d9ca;\n    --graph-node-unresolved: #91aace;\n    --graph-text: #d7ebff;\n    --menu-background: #0c1e38f7;\n    --menu-border-color: var(--lyra-line);\n  }\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) .graph-controls.is-close {\n    background-color: #0c1e38c7;\n    border-color: var(--lyra-line);\n  }\n  /* Third-party tracker controls inherit the workbench surface. Keep colored\n     data points, chart legends, thresholds and SVG fills owned by each plugin. */\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker,.block-language-tracker,.block-language-heatmap-calendar,.heatmap-calendar) {\n    --background-primary: #0a1b33;\n    --background-secondary: #112844;\n    --background-primary-alt: #0c213d;\n    --background-secondary-alt: #173357;\n    --background-modifier-form-field: #0a1c35;\n    --background-modifier-border: #76b7e83b;\n    --background-modifier-hover: #568bd226;\n    --interactive-normal: #173451;\n    --interactive-hover: #214a6c;\n    --text-normal: var(--lyra-text);\n    --text-muted: #adc4e1;\n    --text-faint: #8aa6c9;\n    --icon-color: #b5ccef;\n    --table-header-background: #163255;\n    --table-border-color: #7ebaf536;\n    --table-row-background-hover: #569bea22;\n    --heatmap-calendar-default-bg-color: #1b3353;\n    color: var(--text-normal);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker)\n  :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=datetime-local],textarea) {\n    color-scheme: dark;\n    color: var(--lyra-text);\n    caret-color: var(--lyra-accent);\n    background-color: var(--background-modifier-form-field);\n    border-color: var(--background-modifier-border);\n    box-shadow: inset 0 0 0 1px #90c7f51a;\n    border-radius: 6px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker) :is(input,textarea):focus-visible {\n    border-color: var(--lyra-accent);\n    box-shadow: 0 0 0 2px #4fc6ff24;\n  }\n  body.lyra-on .app-container .status-bar {\n    --status-bar-background: #09162dc9;\n    --status-bar-text-color: #a3bfe1;\n    --background-modifier-hover: #69baff1a;\n    --text-muted: #a3bfe1;\n    --icon-color: #a3bfe1;\n    background: var(--status-bar-background);\n    color: var(--status-bar-text-color);\n    border-color: #7cabdf25;\n  }\n}";
+const LYRA_MARK="<svg class=\"lyra-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"var(--lyra-accent,#cacbd0)\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"4\" r=\"2\"/><circle cx=\"4\" cy=\"12\" r=\"2\"/><circle cx=\"20\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"20\" r=\"2\"/><path d=\"M10.58 5.42 5.42 10.58M6 12H18M18.58 13.42 13.42 18.58\"/></g></svg><svg class=\"lyra-type\" viewBox=\"0 0 54 22\" aria-hidden=\"true\"><title>Lyra</title><path fill-rule=\"evenodd\" d=\"M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z\"/></svg>";
+const LYRA_CSS="/* All workspace paint is reversible. Keep the native titlebar buttons, editor,\n   tab drag zones, plugin containers, resizers and status bar in their own DOM. */\n@media screen {\nbody.lyra-on {\n --lyra-gap:clamp(10px,1vw,19px);--lyra-rail-width:46px;\n --lyra-line:#d6d9e127;--lyra-text:#e9e9ec;--lyra-muted:#a7a7af;\n --lyra-panel:linear-gradient(155deg,#cdd5f00b,transparent 35%,#9198b105),rgba(12,12,14,var(--lyra-glass));\n --lyra-shadow:inset 0 1px #ffffff0b,0 8px 25px #0004;\n --titlebar-background:#080809;--titlebar-background-focused:#080809;\n --status-bar-background:#09090a;--status-bar-border-color:#eff2ff1c;--status-bar-text-color:#a7a7af;\n --status-bar-position:relative;--status-bar-radius:0;\n}\nbody.lyra-on .app-container{background:#040405}\nbody.lyra-on .horizontal-main-container{\n position:relative;isolation:isolate;min-height:0;min-width:0;box-sizing:border-box;align-items:stretch;\n padding:var(--lyra-gap) var(--lyra-gap) 8px;gap:var(--lyra-gap);background:transparent;\n}\nbody.lyra-on .lyra-sky{position:absolute;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%;opacity:var(--lyra-opacity);overflow:hidden;contain:strict;transition:opacity .9s ease}\n/* Two off-centre, bevelled returns. Original art without bitmap or blur filters. */\nbody.lyra-on .lyra-sky::before,body.lyra-on .lyra-sky::after{\n content:\"\";position:absolute;pointer-events:none;border:1px solid #c0c4d288;\n left:-18%;width:65%;height:38%;top:5%;border-radius:0 50vh 50vh 0;\n background:linear-gradient(174deg,#25262a,#030304 48%,#08080a 73%,#53545c);\n box-shadow:inset -1px -1px 6px #c3c6d03d,inset -16px -17px 45px #abb0bc23,0 0 32px #c6c9db4a,0 0 76px #8388996b;\n}\nbody.lyra-on .lyra-sky::after{\n left:56%;top:58%;height:62%;width:68%;border-radius:17vw 0 0 0;\n background:linear-gradient(123deg,#62646b,#060608 27%,#030304 75%);\n}\n@keyframes lyra-reflection{from{transform:translate(-1%,1%)}to{transform:translate(2.5%,6%)}}\nbody.lyra-on .lyra-sky.lyra-drift::before{\n animation:lyra-reflection var(--lyra-drift-time,30s) ease-in-out infinite alternate paused\n}\nbody.lyra-on .lyra-sky.lyra-drift.lyra-playing::before{animation-play-state:running}\nbody.lyra-on .lyra-sky.lyra-writing{opacity:calc(var(--lyra-opacity) * .36);transition-duration:.4s}\nbody.lyra-on.lyra-graph .lyra-sky{opacity:0}\nbody.lyra-on .lyra-head {\n flex:0 0 56px;display:flex;align-items:center;position:relative;user-select:none;gap:10px;\n background:linear-gradient(174deg,#161618 0%,#09090a 48%,#0f0f10);\n border-bottom:1px solid #ffffff1a;\n padding:0 18px;-webkit-app-region:none;color:var(--lyra-text);\n}\nbody.lyra-on.is-hidden-frameless:not(.is-fullscreen) .lyra-head{padding-right:calc(16px + var(--frame-right-space,140px));padding-left:calc(18px + var(--frame-left-space,0px))}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container{padding-inline:6px}\nbody.lyra-on.is-hidden-frameless .workspace .workspace-tabs:is(.mod-top-left-space,.mod-top-right-space) .workspace-tab-header-container:is(:before,:after){display:none}\nbody.lyra-on.is-hidden-frameless .titlebar{background:transparent!important;pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container{pointer-events:auto;background:transparent!important}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button{\n --icon-size:16px;-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:34px;flex:none;\n background:transparent;border:none;box-shadow:none;border-radius:8px;padding:0 9px;margin:0;cursor:pointer;\n color:#c6c7cc;font:500 13px/1.25 var(--font-interface);text-transform:none;letter-spacing:normal;white-space:nowrap\n}\nbody.lyra-on .lyra-glyph{display:inline-flex;align-items:center;justify-content:center}\nbody.lyra-on .lyra-head [data-lyra=brand]{gap:8px;padding:0 9px 0 0;margin-right:8px;color:#f6f7fc}\nbody.lyra-on .lyra-head [data-lyra=brand] svg{stroke:none;stroke-width:0;fill:currentColor;flex:none}\nbody.lyra-on .lyra-head .lyra-icon{width:28px;height:28px;overflow:visible}\nbody.lyra-on .lyra-head .lyra-type{height:24px;width:59px;transform:translateY(2px)}\nbody.lyra-on .lyra-head [data-lyra=desk]{height:32px;border-radius:20px;padding:0 14px}\nbody.lyra-on :is(.lyra-head,.lyra-rail) button:hover{background-color:#ffffff12;color:white}\nbody.lyra-on .lyra-head button[aria-pressed=true]:not([data-lyra=brand]){\n color:var(--lyra-accent);background:linear-gradient(170deg,#333439,#19191c);\n box-shadow:inset 0 0 0 1px #dce2ff29,inset 0 1px #eceefd2e,0 2px 5px #0003\n}\nbody.lyra-on .lyra-head [data-lyra=inspector]{display:flex}\nbody.lyra-on .lyra-head time{font-variant-numeric:tabular-nums}\nbody.lyra-on.lyra-graph .lyra-head [data-lyra=inspector]{display:none}\nbody.lyra-on .lyra-head [data-lyra=brand][aria-pressed=true]{background:none;color:#fafafa}\nbody.lyra-on .lyra-head .lyra-space{flex:1;min-width:6px;align-self:stretch;-webkit-app-region:drag}\nbody.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right,\nbody.lyra-on.is-hidden-frameless .titlebar-button-container.mod-right .titlebar-button{pointer-events:auto!important;-webkit-app-region:no-drag!important}\nbody.lyra-on.is-hidden-frameless .titlebar-button svg{pointer-events:none}\nbody.lyra-on.is-hidden-frameless .titlebar{-webkit-app-region:no-drag!important;z-index:calc(var(--layer-popover,30) + 1)}\nbody.lyra-on .lyra-head [data-lyra=command]{width:clamp(178px,21vw,300px);justify-content:flex-start;background:#21212361;border:1px solid #8a8b904d;color:#d5d6db}\nbody.lyra-on .lyra-head kbd{margin-left:auto;border-radius:4px;padding:0 5px;background:#bfc0c50a;border:1px solid #95969b54;font:11px/19px var(--font-monospace)}\nbody.lyra-on .lyra-head time{font:15px/1.2 var(--font-monospace);color:#e5e6eb;padding-left:16px;margin-right:4px;border-left:1px solid #2e2f32;letter-spacing:1px}\n/* Keep the native ribbon in its layout slot. Minimal can attach a floating\n   ribbon, a frame cap and a hover margin to the left dock. Normalize all\n   three without changing Obsidian's saved order or hidden actions. */\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{\n --ribbon-width:var(--lyra-rail-width);--ribbon-background:transparent;--ribbon-background-collapsed:transparent;\n --background-primary:#0f0f11;--background-secondary:#111113;--hider-ribbon-display:flex;\n --icon-color:#c2c3c8;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#f3f4f9;--background-modifier-hover:#abacb116;\n position:relative;inset:auto;z-index:auto;display:flex!important;flex:0 0 var(--lyra-rail-width);flex-direction:column;\n box-sizing:border-box;width:var(--lyra-rail-width);height:auto;max-height:100%;min-height:0;align-self:flex-start;\n align-items:center;justify-content:flex-start;gap:4px;padding:7px 0;margin:0;\n background:linear-gradient(165deg,#131315ed,#111113ba);border:1px solid var(--lyra-line);border-radius:14px;\n overflow:auto;overscroll-behavior:contain;scrollbar-width:none;box-shadow:var(--lyra-shadow);\n opacity:1;visibility:visible;pointer-events:auto;transition:none;transform:none;filter:none;-webkit-app-region:no-drag\n}\nbody.lyra-on .app-container .horizontal-main-container .workspace>.workspace-ribbon.mod-left.lyra-rail{margin-inline-end:var(--lyra-gap)}\nbody.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .sidebar-toggle-button.mod-left{display:none}\nbody.lyra-on .app-container .workspace .workspace-ribbon.lyra-rail .workspace-ribbon-collapse-btn{position:static;flex:0 0 32px}\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::before,\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.mod-left.lyra-rail::after{content:none;display:none}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left :is(.side-dock-actions,.side-dock-settings){\n display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:2px;padding:0;margin:0;\n width:100%;height:auto;overflow:visible;opacity:1;position:static;transition:none;background:transparent\n}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail.workspace-ribbon.mod-left .workspace-ribbon-collapse-btn{\n position:relative;inset:auto;height:32px;min-height:32px;padding:0;margin:0;\n background:transparent;border:0;opacity:1;-webkit-app-region:no-drag\n}\nbody.lyra-on .app-container .horizontal-main-container .lyra-rail .side-dock-ribbon-action{\n --icon-size:18px;flex:none;width:35px;height:clamp(26px,calc((100vh - 150px) / var(--lyra-action-count,1) - 2px),35px);\n min-height:26px;margin:0;padding:0;border-radius:8px;\n align-items:center;justify-content:center;-webkit-app-region:no-drag\n}\nbody.lyra-on .horizontal-main-container .lyra-rail [data-lyra][aria-pressed=true]{\n color:var(--lyra-accent);box-shadow:inset 0 0 0 1px #c9cacf36,0 0 14px #a5a6ab11;background-color:#80818610\n}\nbody.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail[hidden],\nbody.lyra-on.lyra-focus .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{display:none!important}\nbody.lyra-on .lyra-context{flex:0 0 clamp(276px,24.5vw,366px);align-self:stretch;position:relative}\nbody.lyra-on.lyra-overlay .lyra-context{position:absolute;right:var(--lyra-gap);top:var(--lyra-gap);bottom:10px;width:min(330px,100% - 90px);z-index:var(--layer-sidedock,10);border-radius:15px;background:#0e0e10}\nbody.lyra-on .workspace {\n position:relative;background:transparent!important;min-width:0;min-height:0;\n --bg1:#0f0f11;--bg2:#0d0d0f;--bg3:#18181a;--tx1:var(--lyra-text);--tx2:var(--lyra-muted);--tx3:#9e9fa4;\n --ui1:#b2b3b82b;--ui2:#bdbec350;--ui3:#c9cacf9c;--background-modifier-form-field:#0d0d0f;\n --interactive-normal:#19191b;--interactive-hover:#232325;--text-on-accent:#f6f7fc;\n --background-primary:#0d0d0f;--background-primary-alt:#0e0e10;--background-secondary:#0e0e10;--background-secondary-alt:#101012;\n --background-modifier-border:#aeafb42a;--background-modifier-border-hover:#c3c4c955;--divider-color:#b4b5ba35;\n --text-normal:var(--lyra-text);--text-muted:var(--lyra-muted);--text-faint:#919297;--text-accent:var(--lyra-accent);\n --icon-color:#b4b5ba;--icon-color-focused:var(--lyra-accent);--icon-color-hover:#edeef3;\n --tab-container-background:transparent;--tab-background-active:transparent;--tab-outline-color:transparent;\n --tab-text-color:#b6b7bc;--tab-text-color-active:#f0f1f6;--tab-text-color-focused-active:#f0f1f6;--tab-text-color-focused-active-current:#f0f1f6;\n --tab-divider-color:#cfd0d520;--tab-radius-active:10px;--tab-curve:0px;\n --nav-item-color:#c9cacf;--nav-item-color-active:#f0f1f6;--nav-item-background-active:#5b5c5f4d;--nav-item-background-hover:#8e8f9422;\n --interactive-accent:#4b4c4f;--interactive-accent-hover:#5e5f62;--background-modifier-hover:#b2b3b816;\n}\nbody.lyra-on .workspace :is(.workspace-split,.workspace-tabs,.workspace-tab-container,.workspace-leaf,.workspace-leaf-content){background:transparent}\nbody.lyra-on .workspace .mod-root.workspace-split {\n min-width:0;overflow:hidden;border:1px solid transparent;border-radius:19px;\n background:\n   linear-gradient(126deg,#898b9b14,transparent 18%,transparent 85%,#8e90a014),\n   radial-gradient(ellipse at 49% 54%,#0e0e10 7%,#0e0e10c7 47%,#0e0e1000 89%),\n   rgba(11,11,13,var(--lyra-glass));\n border-color:#d2d4e229;border-top-color:#d4d5df50;\n box-shadow:var(--lyra-shadow),inset 0 0 0 1px #ffffff05\n}\nbody.lyra-on .workspace :is(.mod-left-split,.mod-right-split){background:linear-gradient(145deg,#161618ed,#0b0b0ded);border-radius:14px;box-shadow:inset 0 0 0 1px var(--lyra-line);overflow:hidden}\nbody.lyra-on .workspace .mod-left-split{margin-right:var(--lyra-gap)}\nbody.lyra-on .workspace .mod-right-split{margin-left:var(--lyra-gap)}\nbody.lyra-on .workspace .workspace-leaf-content[data-type=markdown] :is(.view-content,.markdown-reading-view,.markdown-preview-view,.markdown-source-view,.cm-editor,.cm-scroller,.cm-gutters):not(.daily,.daily *,.markdown-embed *){background-color:transparent}\nbody.lyra-on .workspace .workspace-leaf-content :is(.view-header,.view-header-title-container:after){background:transparent;border-color:#bfc0c517}\nbody.lyra-on .workspace .workspace-tab-header-container{background:#0e0e10a6;border-bottom:1px solid #bfc0c526}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container-inner{padding:5px 6px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header-container{height:44px;background:linear-gradient(175deg,#1a1b1e,#101012 62%)}\nbody.lyra-on .workspace .mod-root .workspace-tab-header{border:0;border-radius:10px;margin:0 1px}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active{\n background:linear-gradient(172deg,#393a3e,#222226 75%);\n box-shadow:inset 0 1px #f3f3ff2b,inset 0 0 0 1px #ffffff0c,0 2px 4px #0002;color:#f7f7fa\n}\nbody.lyra-on .workspace .mod-root .workspace-tab-header.is-active .workspace-tab-header-inner-icon{color:var(--lyra-accent)}\nbody.lyra-on .workspace :is(.nav-file-title,.nav-folder-title).is-active{color:#f0f1f6;background-color:#5f606345;box-shadow:inset 2px 0 var(--lyra-accent)}\nbody.lyra-on:not(.lyra-right) .workspace .mod-root .sidebar-toggle-button{display:none}\nbody.lyra-on .workspace .mod-root :is(.workspace-tab-header-inner-title,.view-header-title){font-weight:500}\nbody.lyra-on .workspace .mod-root .cm-scroller::-webkit-scrollbar-thumb,body.lyra-on .workspace .markdown-preview-view::-webkit-scrollbar-thumb{background:#b5b6bb3b}\nbody.lyra-on .workspace-leaf-content:is([data-type=calendar],[data-type=copilot-chat-view]){--background-primary:#0e0e10;--background-secondary:#131315;--interactive-accent:#4b4c4f;--text-normal:#e2e3e8;--text-muted:#bcbdc2;--color-accent:var(--lyra-accent);color:var(--text-normal)}\nbody.lyra-on .status-bar{position:relative;flex:none;align-self:stretch;display:flex;min-height:24px;max-height:34px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;color:#b3b4b9;background:#0c0c0ec9;border:0;border-top:1px solid #a2a3a825;border-radius:0}\nbody.lyra-on .workspace .mod-root .lyra-shelf{display:none!important}\nbody.lyra-on .workspace .mod-root:is(.workspace-split),body.lyra-on .workspace .mod-root .workspace-split{min-height:0;min-width:0}\nbody.lyra-on .workspace .workspace-split.lyra-single>:is(.workspace-split,.workspace-tabs):not(.lyra-shelf){flex:1 1 0!important}\nbody.lyra-on .workspace .workspace-split.lyra-single>:is(.workspace-split,.workspace-tabs)>.workspace-leaf-resize-handle{display:none}\nbody.lyra-on:not(.lyra-left) .workspace .mod-left-split,\nbody.lyra-on:not(.lyra-right) .workspace .mod-right-split{\n position:absolute!important;left:-200vw!important;right:auto!important;top:0!important;pointer-events:none;opacity:0;\n /* Skip layout and paint outside the viewport. Search and keyboard focus can still reveal the panel. */\n content-visibility:auto\n}\nbody.lyra-on.lyra-left .workspace .mod-left-split{\n position:absolute;z-index:var(--layer-sidedock,10);left:0;top:0;height:100%;\n max-width:calc(100% - 92px);background:#0f0f11fa;box-shadow:inset 0 0 0 1px #b8b9be4d,0 14px 45px #05050591;\n}\nbody.lyra-on.lyra-left .workspace>.lyra-rail~.workspace-split.mod-left-split{left:calc(var(--lyra-rail-width) + var(--lyra-gap))}\nbody.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-container{padding-left:0;transition:none}\nbody.lyra-on.ribbon-vertical-expand.labeled-nav:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-tab-header-container{margin-left:0;transition:none}\nbody.lyra-on.ribbon-vertical-expand:not(.is-mobile) .app-container .workspace .lyra-rail~.mod-left-split .workspace-sidedock-vault-profile{padding-left:8px;transition:none}\nbody.lyra-on.lyra-right .workspace .mod-right-split{max-width:min(465px,45vw)}\nbody.lyra-on .modal.lyra-settings{background:linear-gradient(145deg,#131315,#0c0c0e);color:var(--lyra-text);border:1px solid var(--lyra-line);border-radius:16px;--text-normal:#ebecf1;--text-muted:#aeafb4;--background-modifier-border:#aaabb030;--interactive-accent:#57585b;--background-modifier-form-field:#0c0c0e}\n@media(max-width:1040px){\n body.lyra-on .lyra-head{gap:5px}\n body.lyra-on .lyra-head time{display:none}\n body.lyra-on .lyra-context{flex-basis:236px}\n}\n@media(max-width:815px){\n body.lyra-on .lyra-head [data-lyra=command]{width:34px;background:transparent;border:0}\n body.lyra-on .lyra-head :is([data-lyra=command],[data-lyra=focus]) :is(.lyra-label,kbd){display:none}\n body.lyra-on .lyra-head [data-lyra=desk]{padding-inline:7px}\n body.lyra-on .lyra-head [data-lyra=brand]{margin-right:0;padding:0}\n}\n@media(max-width:630px){\n body.lyra-on .lyra-head :is(.lyra-type,.lyra-label){display:none}\n body.lyra-on .lyra-head{gap:1px}\n body.lyra-on .lyra-head button{padding-inline:5px}\n body.lyra-on.lyra-right .workspace .mod-right-split{position:absolute;right:10px;top:10px;bottom:10px;height:auto;max-width:calc(100% - 85px);z-index:var(--layer-sidedock,10)}\n}\n}\n/* Lyra 2.0 · native notes. Retain the user's daily-note palette and print styles. */\n@media screen {\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-source-view.mod-cm6, .markdown-preview-view):not(.daily, .daily *, .markdown-embed *) {\n    --font-text-size: var(--lyra-font, 16px);\n    --font-adaptive-normal: var(--font-text-size);\n    --line-height-normal: 1.83;\n    --text-normal: color-mix(in srgb, var(--lyra-text) 93%, #111113);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #919297;\n    --text-accent: var(--lyra-accent);\n    --text-accent-hover: color-mix(in srgb, var(--lyra-accent) 58%, white);\n    --bold-color: #f6f7fc;\n    --italic-color: #d4d5da;\n    --caret-color: var(--lyra-accent);\n    --text-selection: #70717664;\n    --text-highlight-bg: #9d9ea350;\n    --hr-color: #b1b2b744;\n    --indentation-guide-color: #adaeb32e;\n    --indentation-guide-color-active: #b6b7bc82;\n\n    --h1-color: #f7f8fd;\n    --h2-color: #d2d3d8;\n    --h3-color: #dfe0e5;\n    --h4-color: #d4d5da;\n    --h5-color: #cbccd1;\n    --h6-color: #babbc0;\n    --h1-size: 2.08em;\n    --h2-size: 1.43em;\n    --h3-size: 1.14em;\n    --h4-size: 1.08em;\n    --h5-size: 1em;\n    --h6-size: .97em;\n    --h1-weight: 600;\n    --h2-weight: 600;\n    --h3-weight: 600;\n    --h1-letter-spacing: .01em;\n    --h2-letter-spacing: .02em;\n    --h1-line-height: 1.36;\n    --h2-line-height: 1.55;\n    --h3-line-height: 1.55;\n    --inline-title-size: var(--h1-size);\n    --inline-title-line-height: var(--h1-line-height);\n    --inline-title-weight: var(--h1-weight);\n    --inline-title-color: var(--h1-color);\n    --inline-title-margin-bottom: .45em;\n\n    --link-color: var(--lyra-accent);\n    --link-color-hover: var(--text-accent-hover);\n    --link-external-color: #cccdd2;\n    --link-external-color-hover: #e7e8ed;\n    --link-unresolved-color: #cacbd0;\n    --link-unresolved-opacity: .85;\n    --link-unresolved-decoration-color: #c0c1c699;\n    --tag-color: #d0d1d6;\n    --tag-color-hover: #edeef3;\n    --tag-background: #28292c6e;\n    --tag-background-hover: #3b3c3f96;\n    --tag-border-color: #c4c5ca3b;\n    --tag-border-color-hover: #c4c5ca77;\n    --tag-border-width: 1px;\n    --tag-radius: 6px;\n    --tag-size: .86em;\n    --tag-padding-x: .53em;\n    --tag-padding-y: .13em;\n    --list-marker-color: #bcbdc2;\n    --list-marker-color-hover: var(--lyra-accent);\n    --list-marker-color-collapsed: var(--lyra-accent);\n    --checkbox-color: var(--lyra-accent);\n    --checkbox-color-hover: var(--text-accent-hover);\n    --checkbox-marker-color: #0f0f11;\n    --checkbox-border-color: #86878c;\n    --checkbox-border-color-hover: var(--lyra-accent);\n    --checklist-done-color: var(--lyra-muted);\n\n    --code-normal: #e3e4e9;\n    --code-background: #09090bcf;\n    --code-border-width: 1px;\n    --code-border-color: #b2b3b838;\n    --code-radius: 9px;\n    --code-size: .93em;\n    --code-keyword: #ccc7e6;\n    --code-comment: #9698a1;\n    --code-string: #ced9c4;\n    --code-value: #e4cbae;\n    --code-function: #c4d5e9;\n    --code-property: #c3c4c9;\n    --code-tag: #c6c7cc;\n    --code-important: #c2c3c8;\n    --code-operator: #c8c9ce;\n    --code-punctuation: #d7d8dd;\n    --code-bracket-background: #58595c75;\n\n    --blockquote-border-thickness: 2px;\n    --blockquote-border-color: #c1c2c7;\n    --blockquote-color: #dfe0e5;\n    --blockquote-background-color: #2a2b2e44;\n    --callout-default: 117, 213, 255;\n    --callout-info: 117, 213, 255;\n    --callout-blend-mode: normal;\n    --callout-radius: 9px;\n    --callout-border-opacity: .25;\n    --callout-title-weight: 600;\n    --table-background: #0d0d0f55;\n    --table-border-color: #b6b7bc30;\n    --table-header-border-color: #b6b7bc38;\n    --table-header-background: #63646933;\n    --table-header-background-hover: #63646955;\n    --table-header-color: #d2d3d8;\n    --table-header-weight: 600;\n    --table-text-color: var(--text-normal);\n    --table-text-size: calc(var(--font-text-size) * .93);\n    --table-header-size: var(--table-text-size);\n    --table-line-height: 1.6;\n    --table-row-background-hover: #acadb211;\n    --table-row-alt-background-hover: #acadb216;\n    --table-selection: #9b9ca138;\n    --table-selection-border-color: var(--lyra-accent);\n\n    --metadata-label-text-color: var(--lyra-muted);\n    --metadata-label-text-color-hover: #e2e3e8;\n    --metadata-input-text-color: var(--lyra-text);\n    --metadata-divider-color: #9c9da228;\n    --metadata-divider-color-hover: #9c9da249;\n    --metadata-divider-color-focus: var(--lyra-accent);\n    --metadata-property-background-hover: #83848915;\n    --metadata-property-background-active: #83848921;\n    --metadata-input-background-active: #19191b;\n    --metadata-property-radius: 6px;\n  }\n\n  /* Keep folding affordances, native selections, mixed-language titles and\n     editable line contents intact. The decorative stripe only paints in reading mode. */\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.inline-title, .markdown-rendered h1, .HyperMD-header-1):not(.daily *) {\n    text-shadow: 0 2px 20px #bebfc421;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:not(.daily *, .callout *, .el-embed *) {\n    padding-inline-start: .62em;\n    background-image: linear-gradient(var(--lyra-accent),var(--lyra-accent));\n    background-position: left center;\n    background-repeat: no-repeat;\n    background-size: 3px .88em;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-preview-view h2:dir(rtl) { background-position: right center; }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered blockquote, .cm-blockquote-border):not(.daily *) {\n    border-radius: 2px 8px 8px 2px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered blockquote:not(.daily *) {\n    background-image: linear-gradient(100deg, #45464932, transparent);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.math-block, .math-inline, .cm-math):not(.daily *) {\n    color: #dedfe4;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  .markdown-rendered pre:not(.daily *) {\n    line-height: 1.66;\n    box-shadow: 0 4px 15px #06060620;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=\"markdown\"]\n  :is(.markdown-rendered :not(pre) > code, .cm-s-obsidian .cm-line:not(.HyperMD-codeblock) span.cm-inline-code):not(.daily *, .obsidian-search-match-highlight) {\n    --code-background: #8e8f9429;\n    --code-normal: #dedfe4;\n    --code-radius: 4px;\n    --code-border-width: 0px;\n    background-color: var(--code-background);\n    color: var(--code-normal);\n  }\n\n  /* Obsidian's own command palette, quick switcher, completion and search\n     menus retain their handlers, item measurements and keyboard focus. */\n  body.lyra-on :is(.prompt, .suggestion-container) {\n    --prompt-background: #101012;\n    --prompt-border-color: #3d3e41;\n    --prompt-border-width: 1px;\n    --suggestion-background: #101012;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--lyra-muted);\n    --text-faint: #9fa0a5;\n    --text-accent: var(--lyra-accent);\n    --background-modifier-hover: #222224;\n    --background-modifier-border: #a7a8ad29;\n    --background-secondary: #131315;\n    --background-primary: #101012;\n    --caret-color: var(--lyra-accent);\n    color: var(--lyra-text);\n    border-color: #3d3e41;\n    border-radius: 13px;\n    box-shadow: 0 22px 70px #05050570;\n  }\n  body.lyra-on .prompt input.prompt-input {\n    color: var(--lyra-text);\n    border-color: #a7a8ad37;\n    caret-color: var(--lyra-accent);\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) .suggestion-item {\n    border-radius: 7px;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container:not(.combobox), .combobox.has-input-focus)\n  .suggestion-item.is-selected {\n    background-color: #222224;\n    color: #d8d9de;\n  }\n  body.lyra-on :is(.prompt, .suggestion-container) :is(.suggestion-highlight, .suggestion-hotkey) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .prompt .prompt-instructions {\n    color: var(--lyra-muted);\n    border-color: #a7a8ad29;\n  }\n}\n.lyra-context{min-height:0;min-width:0;container-type:size;contain:layout style paint}\n.lyra-context[hidden],.lyra-context [hidden]{display:none!important}\n.lyra-context .lyc-grid{\n height:100%;min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);\n grid-template-rows:minmax(136px,1.1fr) minmax(223px,1fr) auto;\n color:var(--lyra-text);font:13px/1.45 var(--font-interface);overflow:auto;scrollbar-width:thin\n}\n.lyra-context .lyc-grid *{box-sizing:border-box}\n.lyra-context .lyc-grid button{\n background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;\n font:inherit;min-width:0;border:0;border-radius:6px;gap:6px;padding:0;margin:0;box-shadow:none;\n cursor:var(--cursor-link,pointer);height:auto;letter-spacing:normal;text-transform:none\n}\n.lyra-context .lyc-grid button:enabled:hover{background-color:#afb0b51a;color:var(--lyra-accent)}\n.lyra-context .lyc-grid button:focus-visible{outline:2px solid var(--lyra-accent);outline-offset:-1px}\n.lyra-context .lyc-grid button:disabled{pointer-events:auto;opacity:1;cursor:default}\n.lyra-context .lyc-grid .lyc-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}\n.lyra-context .lyc-grid .lyc-icon svg{height:16px;width:16px;stroke-width:1.8}\n.lyra-context .lyc-grid .lyc-card{\n position:relative;display:flex;flex-flow:column;min-width:0;overflow:hidden;\n border-radius:15px;border:1px solid var(--lyra-line);border-top-color:#d2d3d859;\n background:var(--lyra-panel);box-shadow:inset 0 1px #dcdde208,inset 0 0 22px #8f909508,0 12px 26px #04040426\n}\n.lyra-context .lyc-card::before{content:\"\";position:absolute;top:0;height:1px;width:62%;left:8%;background:linear-gradient(90deg,transparent,#cecfd48a,transparent);pointer-events:none}\n.lyra-context .lyc-grid .lyc-local{contain:layout paint;background:radial-gradient(ellipse at 52% 60%,#2c2d305e,#0a0a0c91 80%),var(--lyra-panel)}\n.lyra-context .lyc-head,.lyra-context .lyc-tabs,.lyra-context .lyc-jump{display:flex;align-items:center;gap:8px;padding:0 12px 0 15px;flex:none;height:42px;font-weight:500}\n.lyra-context .lyc-head>.lyc-icon{color:#cbccd1}\n.lyra-context .lyc-head small{margin-left:auto;font:10px var(--font-monospace);letter-spacing:.09em;color:#a8a9ae}\n.lyra-context .lyc-head button,.lyra-context .lyc-jump button,.lyra-context .lyc-tabs button[data-lyc=expand]{width:25px;height:25px;color:#babbc0}\n.lyra-context .lyc-portal{position:relative;min-height:0;flex:1;container-type:size}\n.lyra-context .lyc-plot{position:absolute;inset:0 0 min(50px,35cqh)}\n.lyra-context .lyc-caption{\n position:absolute;z-index:3;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\n max-width:calc(100% - 8px);font:500 12px/1.45 var(--font-interface);color:#f3f4f9;\n background:#101012f5;border:1px solid #babbc057;border-radius:6px;padding:3px 7px;box-shadow:0 3px 12px #0a0a0c80\n}\n.lyra-context .lyc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}\n.lyra-context .lyc-land,.lyra-context .lyc-wires{position:absolute;inset:0;width:100%;height:100%}\n.lyra-context .lyc-land{isolation:isolate;container-type:size;user-select:none}\n.lyra-context .lyc-wires{pointer-events:none}\n.lyra-context .lyc-wires path{fill:none;stroke:#b5b6bb6b;stroke-width:.9px}\n.lyra-context .lyc-wires path.lyc-active-edge{stroke:#d0d1d6bf;stroke-width:1.2px}\n.lyra-context .lyc-land .lyc-node{\n position:absolute;top:0;left:0;width:21px;height:21px;border-radius:50%;\n cursor:grab;touch-action:none;transition:none;\n background:radial-gradient(circle,#bfc0c52b,transparent 72%)\n}\n.lyra-context .lyc-land .lyc-node.is-dragging{cursor:grabbing;z-index:3}\n.lyra-context .lyc-land .lyc-node.is-selected{z-index:2}\n.lyra-context .lyc-node::after{content:\"\";width:5px;height:5px;border-radius:50%;background:#f4f5fa;box-shadow:0 0 5px #cacbd0,0 0 11px #909196}\n.lyra-context .lyc-node:nth-child(3n)::after{background:#d5d6db;width:4px;height:4px}\n.lyra-context .lyc-node.lyc-core::after,.lyra-context .lyc-node.is-selected::after,.lyra-context .lyc-node.is-dragging::after,.lyra-context .lyc-node:hover::after{\n width:9px;height:9px;box-shadow:0 0 6px #c9cacf,0 0 15px 3px #88898e,0 0 39px 6px #a2a3a865;background:white\n}\n.lyra-context .lyc-land .lyc-node.is-selected::after{background:var(--lyra-accent)}\n.lyra-context .lyc-state{position:absolute;bottom:5px;left:0;right:0;color:var(--lyra-muted);text-align:center;font-size:11px;pointer-events:none}\n.lyra-context .lyc-grid .lyc-preview{\n position:absolute;bottom:5px;left:5%;width:90%;display:block;text-align:left;z-index:2;\n background:#111113ed;border:1px solid var(--lyra-line);padding:6px 9px;color:var(--lyra-text);font-size:12px\n}\n.lyra-context .lyc-grid .lyc-preview:hover{background:#1c1c1e}\n.lyra-context .lyc-preview strong,.lyra-context .lyc-launch small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.lyra-context .lyc-grid .lyc-preview strong{color:#e6e7ec;font-weight:600}\n.lyra-context .lyc-grid .lyc-preview strong::after{content:\" ↗\"}\n.lyra-context .lyc-grid .lyc-preview{line-height:1.4;max-height:max(45px,35%);overflow-y:auto;scrollbar-width:thin}\n.lyra-context .lyc-preview span{display:block;white-space:normal;overflow-wrap:anywhere;color:var(--lyra-muted);font-size:11px}\n.lyra-context .lyc-grid .lyc-tray{background:linear-gradient(130deg,#13131576,#0f0f1180),var(--lyra-panel)}\n.lyra-context .lyc-tabs{font-size:12px;gap:4px;padding-left:9px;border-bottom:1px solid #b2b3b81c}\n.lyra-context .lyc-tabs button{position:relative;height:100%;color:#b6b7bc;padding:0 9px}\n.lyra-context .lyc-tabs [data-lyc=expand]{margin-left:auto;padding:0}\n.lyra-context .lyc-years{display:flex;align-items:center;gap:1px;margin-left:auto}\n.lyra-context .lyc-years button{width:21px;height:23px;padding:0;font-variant-numeric:tabular-nums}\n.lyra-context .lyc-years [data-lyc=year]{width:39px;color:#e0e1e6}\n.lyra-context .lyc-years:not([hidden]) + [data-lyc=expand]{margin-left:5px}\n.lyra-context .lyc-tabs button[aria-pressed=true]{color:var(--lyra-accent);background:linear-gradient(0deg,#b6b7bc16,transparent 80%);border-radius:0}\n.lyra-context .lyc-tabs button[aria-pressed=true]::after{content:\"\";position:absolute;bottom:0;left:8px;right:8px;height:1px;background:var(--lyra-accent);box-shadow:0 0 7px #b3b4b977}\n.lyra-context .lyc-track,.lyra-context .lyc-cal{display:flex;min-height:0;flex:1;flex-flow:column;padding:0 14px 13px}\n.lyra-context .lyc-pick{display:flex;background:#08080a82;border-radius:7px;padding:3px;margin:10px 0}\n.lyra-context .lyc-pick button{flex:1;font-size:11.5px;color:var(--lyra-muted);height:23px}\n.lyra-context .lyc-pick button[aria-pressed=true]{background:#37383b9c;color:#d8d9de}\n.lyra-context .lyc-map{\n display:grid;grid-template-columns:26px minmax(0,1fr);flex:1;min-height:0;container-type:size;\n color:#c3c4c9;font-size:10.5px;line-height:1;white-space:nowrap;--lyc-bar:10px\n}\n.lyra-context .lyc-axis{display:grid;grid-template-rows:15px repeat(7,minmax(0,1fr));gap:3px;align-items:center;padding-bottom:var(--lyc-bar)}\n.lyra-context .lyc-scroll{\n --lyc-col:clamp(13px,min(6.5cqw,calc((100cqh - 46px)/7)),24px);\n display:grid;position:relative;grid-template-rows:15px minmax(0,1fr);grid-template-columns:max-content;gap:3px;\n overflow-x:scroll;overflow-y:hidden;scrollbar-width:auto;scrollbar-color:auto;overscroll-behavior-x:contain\n}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar{height:var(--lyc-bar);display:block;background:transparent}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-track{background:#1f1f21;border-radius:7px;border-top:3px solid transparent;background-clip:padding-box}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-thumb{border-radius:7px;background:#78797e;border:0;border-top:3px solid transparent;background-clip:padding-box}\n.lyra-context .lyc-grid .lyc-scroll::-webkit-scrollbar-thumb:hover{background-color:#c8c9ce}\n.lyra-context .lyc-months,.lyra-context .lyc-heat{\n display:grid;grid-template-columns:repeat(var(--lyc-weeks,53),var(--lyc-col));gap:3px;align-items:center\n}\n.lyra-context .lyc-heat{grid-template-rows:repeat(7,minmax(0,1fr))}\n.lyra-context .lyc-heat button.lyc-cell{display:block;background:var(--lyc-fill,#212123);border-radius:2.5px;width:100%;height:100%}\n.lyra-context .lyc-heat button.lyc-cell[aria-disabled=true]{cursor:default}\n.lyra-context .lyc-heat button.lyc-now{box-shadow:inset 0 0 0 1px #cbccd1ad}\n.lyra-context .lyc-heat button.lyc-cell:enabled:hover{background:var(--lyc-fill,#212123);filter:brightness(1.45)}\n.lyra-context .lyc-key{display:flex;margin-top:5px;align-items:center;font-size:11px;gap:4px;white-space:nowrap;color:#b3b4b9}\n.lyra-context .lyc-key span{margin-right:auto}\n.lyra-context .lyc-key b{font-weight:500;color:var(--lyra-accent)}\n.lyra-context .lyc-key i{height:9px;width:9px;background:#212123;border-radius:2px}\n.lyra-context .lyc-jump{height:36px;gap:4px;padding:0;font-size:12px}\n.lyra-context .lyc-jump button[data-lyc=now]{width:auto;margin-right:auto;color:var(--lyra-text)}\n.lyra-context .lyc-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:1fr;flex:1;min-height:0;align-items:center;justify-items:center;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;color:#d3d4d9}\n.lyra-context .lyc-portal.lyc-inspecting .lyc-state{visibility:hidden}\n.lyra-context .lyc-hint{position:absolute;pointer-events:none;max-width:calc(100% - 12px);font-size:12px;font-weight:500;z-index:5;color:#eff0f5;background:#0e0e10;border:1px solid #6b6c71;border-radius:7px;box-shadow:0 4px 12px #08080a70;padding:6px 9px;line-height:1.4;font-variant-numeric:tabular-nums}\n.lyra-context .lyc-days button>span{pointer-events:none}\n.lyra-context .lyc-days>span{font-size:10px;color:#919297}\n.lyra-context .lyc-days button{width:100%;height:100%;position:relative}\n.lyra-context .lyc-days button.lyc-has-note::after{content:\"\";position:absolute;width:3px;height:3px;border-radius:50%;background:var(--lyra-accent);bottom:0}\n.lyra-context .lyc-days button:not(.lyc-has-note):not(:hover){color:#909196}\n.lyra-context .lyc-grid .lyc-days button.lyc-today{background:#2b2c2f;color:#d2d3d8;box-shadow:inset 0 0 0 1px #5b5c5f}\n.lyra-context .lyc-grid .lyc-launch{\n display:flex;align-items:stretch;text-align:left;gap:8px;padding:14px 16px;font-size:13px;\n background:linear-gradient(120deg,#171719d9,#1b1b1dcb)\n}\n.lyra-context .lyc-launch span:first-child{display:flex;align-items:center;gap:7px}\n.lyra-context .lyc-launch .lyc-icon:first-child{color:#babbc0;filter:drop-shadow(0 0 6px #838489)}\n.lyra-context .lyc-launch .lyc-icon:last-child{margin-left:auto}\n.lyra-context .lyc-launch small{font-size:12px;color:#bcbdc2;line-height:1.6}\n.lyra-context .lyc-launch:hover{border-color:#c6c7cca8}\n@container(max-width:306px){\n .lyra-context .lyc-tabs{gap:2px;padding:0 6px}\n .lyra-context .lyc-tabs button{padding:0 5px}\n .lyra-context .lyc-tabs button[data-lyc=track] .lyc-icon,.lyra-context .lyc-tabs button[data-lyc=calendar] .lyc-icon{display:none}\n .lyra-context .lyc-years:not([hidden]) + [data-lyc=expand]{margin-left:1px}\n}\n@container(max-height:540px){\n .lyra-context .lyc-grid{gap:8px}\n .lyra-context .lyc-head,.lyra-context .lyc-tabs{height:34px}\n .lyra-context .lyc-grid .lyc-launch{padding:10px 14px}\n .lyra-context .lyc-launch small{display:none}\n .lyra-context .lyc-pick{margin:7px 0}\n}\n/* Native navigation and Bases, including Minimal's labelled navigation.\n   Set the resolved tokens on the actual controls. Minimal also derives\n   several of them at body level, above the workbench's colour scope. */\n@media screen {\n  body.lyra-on .horizontal-main-container :is(.workspace-split.mod-left-split,.workspace-split.mod-right-split),\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=search],[data-type=backlink],[data-type=outgoing-link],[data-type=file-explorer],[data-type=bookmarks],[data-type=outline],[data-type=tag],[data-type=git-view],[data-type=bases]) {\n    --bg1: #0f0f11;\n    --bg2: #0d0d0f;\n    --bg3: #abacb118;\n    --ui1: #b2b3b82b;\n    --ui2: #bdbec350;\n    --ui3: #c9cacf9c;\n    --tx1: var(--lyra-text);\n    --tx2: #c1c2c7;\n    --tx3: #9e9fa4;\n    --background-primary: var(--bg1);\n    --background-secondary: var(--bg2);\n    --background-primary-alt: #151517;\n    --background-secondary-alt: #111113;\n    --background-modifier-border: var(--ui1);\n    --background-modifier-border-hover: var(--ui2);\n    --background-modifier-border-focus: var(--ui3);\n    --background-modifier-form-field: #0d0d0fed;\n    --background-modifier-form-field-highlighted: #161618;\n    --background-modifier-hover: var(--bg3);\n    --background-modifier-active-hover: #abacb12b;\n    --interactive-normal: #19191b;\n    --interactive-hover: #232325;\n    --interactive-accent: #444548;\n    --interactive-accent-hover: #5a5b5e;\n    --text-normal: var(--lyra-text);\n    --text-muted: var(--tx2);\n    --text-faint: var(--tx3);\n    --text-accent: var(--lyra-accent);\n    --text-on-accent: #f8f9fe;\n    --text-selection: #797a7f66;\n    --icon-color: #c0c1c6;\n    --icon-color-hover: #f0f1f6;\n    --icon-color-active: var(--lyra-accent);\n    --icon-color-focused: var(--lyra-accent);\n    --search-icon-color: #a3a4a9;\n    --scrollbar-bg: transparent;\n    --scrollbar-thumb-bg: #c4c5ca30;\n    --scrollbar-active-thumb-bg: #c4c5ca57;\n    --divider-color: #b5b6bb33;\n    --divider-color-hover: var(--lyra-accent);\n    --nav-item-color: #cbccd1;\n    --nav-item-color-hover: #f4f5fa;\n    --nav-item-color-active: #edeef3;\n    --nav-item-color-selected: #e6e7ec;\n    --nav-item-background-hover: #87888d21;\n    --nav-item-background-active: #4f505354;\n    --nav-item-background-selected: #3a3b3e5e;\n    --nav-collapse-icon-color: #b5b6bb;\n    --nav-collapse-icon-color-collapsed: #94959a;\n    --nav-indentation-guide-color: #9b9ca133;\n    --vault-profile-color: #d9dadf;\n    --vault-profile-color-hover: #f6f7fc;\n    --dropdown-background: #161618;\n    --search-result-background: #0d0d0fc9;\n    --text-highlight-bg: #8d8e9355;\n    --input-shadow: inset 0 0 0 1px var(--ui1);\n    --input-shadow-hover: inset 0 0 0 1px var(--ui2);\n    color: var(--text-normal);\n  }\n\n  body.lyra-on .menu {\n    --menu-background: #101012f7;\n    --menu-border-color: var(--lyra-line);\n    --text-normal: var(--lyra-text);\n    --text-muted: #bcbdc2;\n    --background-modifier-hover: #8a8b9028;\n    --background-modifier-border: #b2b3b82b;\n    color: var(--lyra-text);\n  }\n\n  /* Bases has a separate sticky table header beneath its query toolbar.\n     Rebind both sets of colors in the native view. Keep all sizing, sorting,\n     virtualized rows, property editors and colored tags under native control. */\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] {\n    --link-color: var(--lyra-accent);\n    --link-color-hover: #e6e7ec;\n    --table-border-color: #b1b2b72e;\n    --bases-table-border-color: var(--table-border-color);\n    --bases-table-group-background: #101012;\n    --bases-table-row-background-hover: #65666b2e;\n    --bases-table-summary-background: #121214;\n    --bases-table-summary-background-hover: #212123;\n    --bases-table-cell-background-disabled: #16161866;\n    --bases-table-cell-background-active: #19191b;\n    --bases-table-cell-background-selected: #8384892b;\n    --bases-table-cell-shadow-focus: inset 0 0 0 2px var(--lyra-accent);\n    --bases-table-cell-shadow-active: inset 0 0 0 1px var(--lyra-accent);\n    --bases-group-heading-value-color: #dddee3;\n    --bases-table-header-background: #161618;\n    --bases-table-header-background-hover: #262628;\n    --bases-table-header-color: #d8d9de;\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-header {\n    background-color: #101012;\n    border-color: var(--bases-table-border-color);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-thead {\n    background-color: var(--bases-table-header-background);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=bases] .bases-tbody {\n    background-color: var(--background-primary);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .clickable-icon.is-active {\n    color: var(--lyra-accent);\n    background-color: #82838822;\n    box-shadow: inset 0 0 0 1px #c9cacf39;\n  }\n\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header-container {\n    --tab-container-background: #0e0e10a1;\n    background: var(--tab-container-background);\n    border-color: var(--lyra-line);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header-container-inner,\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) :is(.nav-header,.nav-buttons-container) {\n    background: transparent;\n    border-color: var(--ui1);\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header {\n    --tab-text-color: var(--tx2);\n    --tab-text-color-focused: #d3d4d9;\n    --tab-text-color-active: var(--lyra-accent);\n    --tab-text-color-focused-active: var(--lyra-accent);\n    --tab-text-color-focused-active-current: var(--lyra-accent);\n    --tab-background-active: transparent;\n    border-radius: 7px;\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tabs .workspace-tab-header.is-active .workspace-tab-header-inner {\n    background: linear-gradient(100deg,#5c5d6042,#63646915);\n    color: var(--lyra-accent);\n    box-shadow: inset 0 0 0 1px #c3c4c933;\n    border-radius: 7px;\n  }\n  body.lyra-on .workspace :is(.mod-left-split,.mod-right-split) .workspace-tab-header.is-active :is(.workspace-tab-header-inner-icon,.workspace-tab-header-inner-title) {\n    color: var(--lyra-accent);\n  }\n  body.lyra-on .workspace .workspace-split.mod-left-split .workspace-sidedock-vault-profile {\n    background: #0e0e10a1;\n    border-color: var(--ui1);\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=file-explorer] .nav-files-container {\n    --nav-item-background-active: #4f505354;\n    --nav-item-color-active: #f1f2f7;\n    --nav-item-color-selected: #e8e9ee;\n    --nav-item-background-selected: #3a3b3e5e;\n  }\n\n  /* Search, backlinks and outgoing links share a renderer. Leave Obsidian's\n     own search adornments, virtualised list metrics and match handlers intact. */\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search],\n  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text] {\n    color: var(--lyra-text);\n    caret-color: var(--lyra-accent);\n    background: #0d0d0fe0;\n    border-color: #a0a1a647;\n    border-radius: 8px;\n    box-shadow: inset 0 0 0 1px #8f909529;\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]::placeholder {\n    color: #aaabb0;\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container:focus-within {\n    --search-icon-color: var(--lyra-accent);\n  }\n  body.lyra-on .workspace .workspace-leaf-content .search-input-container input[type=search]:focus,\n  body.lyra-on .workspace .workspace-leaf-content .search-params input[type=text]:focus {\n    background: #111113;\n    border-color: color-mix(in srgb,var(--lyra-accent) 60%,#2d2e31);\n    box-shadow: 0 0 0 2px #acadb224,inset 0 0 0 1px #c6c7cc47;\n  }\n  body.lyra-on .workspace .search-results-info :is(.dropdown,.search-results-result-count) {\n    color: #bfc0c5;\n    background-color: transparent;\n  }\n  body.lyra-on .workspace .search-results-info .dropdown option {\n    color: var(--lyra-text);\n    background: #141416;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-title {\n    color: #e2e3e8;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-matches {\n    background: #0d0d0fc9;\n    border-radius: 8px;\n    color: #d1d2d7;\n    box-shadow: 0 0 0 1px #acadb233;\n  }\n  body.lyra-on .workspace .search-result-file-matches .search-result-file-match {\n    border-color: #9192972d;\n  }\n  body.lyra-on .workspace .search-result-file-matches .search-result-file-match:is(:hover,.is-selected,.is-active) {\n    color: #f2f3f8;\n    background-color: #3e3f426e;\n  }\n  body.lyra-on .workspace .search-result .search-result-file-matched-text {\n    color: #f4f5fa;\n    background: #5c5d608a;\n    box-shadow: inset 0 -1px 0 #cacbd096;\n    border-radius: 3px;\n  }\n\n  /* Local variables preserve the existing plugins' own rendering and controls. */\n  body.lyra-on .workspace .workspace-leaf-content[data-type=calendar] :is(#calendar-container,.container) {\n    --color-text-title: #ebecf1;\n    --color-text-heading: #b1b2b7;\n    --color-text-day: #d5d6db;\n    --color-text-weeknum: #95969b;\n    --color-text-today: var(--lyra-accent);\n    --color-button: #c1c2c7;\n    --color-arrow: #b9babf;\n    --color-dot: #c2c3c8;\n    --color-background-heading: transparent;\n    --color-background-weeknum: transparent;\n    --color-background-day: transparent;\n    --color-background-weekend: #73747909;\n    --interactive-accent: #3f4043;\n    --interactive-accent-hover: #515255;\n    --text-on-accent: #f5f6fb;\n  }\n  body.lyra-on .workspace .workspace-leaf-content[data-type=copilot-chat-view] {\n    --background-primary: #0e0e10;\n    --background-primary-alt: #121214;\n    --background-secondary: #131315;\n    --background-secondary-alt: #171719;\n    --background-modifier-form-field: #0d0d0f;\n    --background-modifier-border: #b3b4b93b;\n    --background-modifier-border-hover: #b3b4b973;\n    --background-modifier-hover: #8e8f9422;\n    --dropdown-background: #171719;\n    --text-muted: #c3c4c9;\n    --text-faint: #a2a3a8;\n    --text-accent: var(--lyra-accent);\n    --code-background: #09090b;\n    --interactive-normal: #1f1f21;\n    --interactive-hover: #2b2c2f;\n    --interactive-accent: #4b4c4f;\n    --interactive-accent-hover: #5e5f62;\n  }\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) {\n    --graph-line: #6c6d72;\n    --graph-node: #d6d7dc;\n    --graph-node-focused: var(--lyra-accent);\n    --graph-node-tag: #bbbcc1;\n    --graph-node-attachment: #babbc0;\n    --graph-node-unresolved: #a4a5aa;\n    --graph-text: #e7e8ed;\n    --menu-background: #101012f7;\n    --menu-border-color: var(--lyra-line);\n  }\n  body.lyra-on .workspace .workspace-leaf-content:is([data-type=graph],[data-type=localgraph]) .graph-controls.is-close {\n    background-color: #101012c7;\n    border-color: var(--lyra-line);\n  }\n  /* Third-party tracker controls inherit the workbench surface. Keep colored\n     data points, chart legends, thresholds and SVG fills owned by each plugin. */\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker,.block-language-tracker,.block-language-heatmap-calendar,.heatmap-calendar) {\n    --background-primary: #0e0e10;\n    --background-secondary: #161618;\n    --background-primary-alt: #121214;\n    --background-secondary-alt: #1f1f21;\n    --background-modifier-form-field: #0f0f11;\n    --background-modifier-border: #aaabb03b;\n    --background-modifier-hover: #7f808526;\n    --interactive-normal: #1f1f21;\n    --interactive-hover: #303134;\n    --text-normal: var(--lyra-text);\n    --text-muted: #c1c2c7;\n    --text-faint: #9e9fa4;\n    --icon-color: #cacbd0;\n    --table-header-background: #1e1e20;\n    --table-border-color: #b1b2b736;\n    --table-row-background-hover: #8e8f9422;\n    --heatmap-calendar-default-bg-color: #202022;\n    color: var(--text-normal);\n  }\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker)\n  :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=datetime-local],textarea) {\n    color-scheme: dark;\n    color: var(--lyra-text);\n    caret-color: var(--lyra-accent);\n    background-color: var(--background-modifier-form-field);\n    border-color: var(--background-modifier-border);\n    box-shadow: inset 0 0 0 1px #bebfc41a;\n    border-radius: 6px;\n  }\n  body.lyra-on .workspace-leaf-content[data-type=markdown]\n  :is(.block-language-simple-time-tracker,.simple-time-tracker) :is(input,textarea):focus-visible {\n    border-color: var(--lyra-accent);\n    box-shadow: 0 0 0 2px #acadb224;\n  }\n  body.lyra-on .app-container .status-bar {\n    --status-bar-background: #0c0c0ec9;\n    --status-bar-text-color: #bbbcc1;\n    --background-modifier-hover: #acadb21a;\n    --text-muted: #bbbcc1;\n    --icon-color: #bbbcc1;\n    background: var(--status-bar-background);\n    color: var(--status-bar-text-color);\n    border-color: #a2a3a825;\n  }\n}";
 // Configuration is read at the time of the click. Neither template nor
 // plugin settings are copied to Lyra storage. Paths must remain in the vault.
 function lyraRelative(raw) {
@@ -2175,7 +2264,7 @@ function lyraDayDetail(data,k,i) {
  return label;
 }
 function lyraCellColor(data,k,i,tone) {
- if(!data.series[k][i])return '#1a2944';
+ if(!data.series[k][i])return '#18181a';
  const minutes=data.durations[k]?.[i];
  return tone+(minutes==null?'d9':Math.round(115+140*Math.min(minutes/120,1)).toString(16));
 }
@@ -2220,7 +2309,7 @@ function lyraActivityChart(data,k,prefs,large=false) {
  for(let i=0;i<=4;i++){
    const value=low+(high-low)*i/4,top=y(value);
    labels+='<text x="32" y="'+(top+3)+'" text-anchor="end">'+Number(value.toFixed(2))+'</text>';
-   axes+='<path d="M0 '+top+'H'+width+'" stroke="#93b9f525"/>';
+   axes+='<path d="M0 '+top+'H'+width+'" stroke="#b6b7bc25"/>';
  }
  entries.forEach(({day,v,i},j)=>{
    const a=x(j), b=y(v),w=Math.min(large?18:13,step*.68);
@@ -2240,168 +2329,29 @@ function lyraActivityChart(data,k,prefs,large=false) {
  const scale=large?1.42:1;
  return heading+'<div class="atlas-plot" style="--scale:'+scale+'"><svg class="atlas-scale" viewBox="0 0 38 140" aria-hidden="true">'+labels+'</svg><div class="atlas-chart"><svg viewBox="0 0 '+width+' 140" role="img" aria-label="'+title+'" preserveAspectRatio="none" style="width:'+Math.ceil(width*scale)+'px;min-width:100%">'+axes+path+trendPath+'<g fill="'+tone+'">'+marks+'</g>'+targets+'</svg></div></div>';
 }
-// Two cached drawings drift independently on the compositor. No JS animation
-// loop, layout measurements or repeated canvas work during editing.
-function lyraSky(ribbon,options,signal,busy=false){
-const doc=ribbon.ownerDocument,win=doc.defaultView;
-const layers=[0,1].map(i=>{
- const canvas=doc.createElement('canvas');
- ribbon.appendChild(canvas);
- const ctx=canvas.getContext('2d');
- const drift=canvas.animate?.(i?[
-   {transform:'translate3d(2%,1.9%,0) scale(1.045) rotate(.65deg)'},
-   {transform:'translate3d(-2%,-2%,0) scale(1.01) rotate(-.65deg)'}
- ]:[
-   {transform:'translate3d(-2.1%,1.4%,0) scale(1.015) rotate(-.55deg)'},
-   {transform:'translate3d(2.1%,-1.9%,0) scale(1.05) rotate(.7deg)'}
- ],{duration:i?17700:13200,iterations:Infinity,direction:'alternate',easing:'ease-in-out'});
- drift?.pause();
- return {canvas,ctx,drift};
-});
-function rand(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}}
-const tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
-function point(ct,x,y,size,energy){
- ct.globalAlpha=energy;
- if(size>=1.16){
- const g=ct.createRadialGradient(x,y,0,x,y,7.3*size);
- g.addColorStop(0,"rgba(221,250,255,.92)");g.addColorStop(.13,"rgba(131,199,255,.56)");g.addColorStop(.38,"rgba(86,154,255,.18)");g.addColorStop(1,"rgba(83,138,243,0)");
- ct.fillStyle=g;ct.fillRect(x-size*7.3,y-size*7.3,size*14.6,size*14.6)
- }
- ct.fillStyle=size>1.32?"#f5ffff":"#b3d7ff";ct.beginPath();ct.arc(x,y,size,0,tau);ct.fill();ct.globalAlpha=1
-}
-function connect(items,max,near,ratio){
- const edges=[[],[],[],[]],used=new Set();
- // Only neighbors in a narrow x interval can form an edge. Keep this
- // window sorted once, without constructing a distance matrix for each point.
- const order=items.map((_,i)=>i).sort((i,j)=>items[i].x-items[j].x);
- const span=max/ratio;
- let start=0;
- order.forEach(i=>{
-   const a=items[i],d=[];
-   while(items[order[start]].x<a.x-span)start++;
-   for(let j=start;j<order.length;j++){
-     const k=order[j],b=items[k];
-     if(b.x>a.x+span)break;
-     if(k===i)continue;
-     const sq=((a.x-b.x)*ratio)**2+(a.y-b.y)**2+((a.z-b.z)*.6)**2;
-     if(sq<max*max)d.push([k,sq])
+// Relief is CSS-only. A static workspace uses no canvases, frame callbacks,
+// resize handlers or timers. Optional drift is confined to one transform.
+function lyraSky(surface,options,signal,busy=false){
+ const doc=surface.ownerDocument,win=doc.defaultView;
+ const media=win.matchMedia('(prefers-reduced-motion: reduce)');
+ let speed;
+ function sync(value=busy){
+   if(signal.aborted)return;
+   busy=value;
+   const enabled=options.ambient&&options.motion&&!media.matches&&options.intensity>0;
+   const playing=enabled&&!busy&&!doc.hidden&&doc.hasFocus()&&!doc.body.classList.contains('lyra-graph');
+   surface.classList.toggle('lyra-drift',!!enabled);
+   surface.classList.toggle('lyra-playing',!!playing);
+   if(speed!==options.speed){
+     speed=options.speed;surface.style.setProperty('--lyra-drift-time',18/speed+'s');
    }
-   d.sort((a,b)=>a[1]-b[1]);
-   for(let j=0;j<Math.min(near,d.length);j++){
-     const [k,sq]=d[j],id=Math.min(k,i)*items.length+Math.max(k,i);
-     if(used.has(id))continue;
-     used.add(id);
-     edges[Math.min(3,Math.floor(4*(1-Math.sqrt(sq)/max)))].push([i,k])
-   }
- });
- return edges
-}
-
-const rng=rand(61729),noise=()=>rng()+rng()+rng()-1.5;
-const ambient=0;
-const particles=Array.from({length:160},()=>[rng(),rng(),rng(),rng()]);
-const strands=[0,1,2].map(n=>{
- const verts=Array.from({length:n===0?350:n===1?235:165},()=>{
- const x=rng()*1.14-.07,y=noise(),z=noise();
- return {x,y:y*.118,z:z*.10,s:rng(),phase:rng()*tau}
- });
- const edges=connect(verts,.14,5,2.8);
- return {verts,edges,n,v:verts.map(()=>({x:0,y:0}))}
-});
-function ambientFrame(ct,w,h,layer){
- const t=0;
- ct.globalCompositeOperation="lighter";
- if(layer===0)particles.forEach(([x,y,z,f])=>point(ct,w*x+sin(t+f*5)*8,h*y+cos(t*.82+z*8)*10,z>.965?1.38:.24+.6*z,.28+f*.26+sin(f*tau+t)*.16));
- for(const {verts,edges,n,v} of strands){
- if((n===0?0:1)!==layer)continue;
- const a=ct.createLinearGradient(0,h*.3,w,h*.55);
- a.addColorStop(0,"#57f1ff");a.addColorStop(.27,"#4591ff");a.addColorStop(.57,n===0?"#64d7ff":"#6e90ff");a.addColorStop(.74,"#8a95ff");a.addColorStop(1,"#c79aff");
- function warp(x,d,z,out){
- const u=x+.016*cos(t*.8+5*x+n)+z*.25;
- const k=sin(u*12.6+t*.86+n*1.8),l=cos(u*8.22-t*.66+2*n);
- let y=n===0?.188+.064*k+.055*l:n===1?.764+.144*k-.065*l:.516-.13*k+.079*l;
- y+=d*(.8+.32*l)+z*.46*k;
- out.x=u*w;out.y=y*h;
- return out
  }
- verts.forEach((o,i)=>warp(o.x,o.y,o.z,v[i]));
- const buffer={x:0,y:0};
- ct.strokeStyle=a;
- for(let g=0;g<4;g++){
- ct.globalAlpha=(.09+.07*g)*[1,.84,.43][n];ct.beginPath();ct.lineWidth=.72;
- edges[g].forEach(([i,j])=>{ct.moveTo(v[i].x,v[i].y);ct.lineTo(v[j].x,v[j].y)});ct.stroke();
+ const changed=()=>sync();
+ for(const [target,event] of [[doc,'visibilitychange'],[win,'blur'],[win,'focus'],[media,'change']]){
+   target.addEventListener(event,changed,{signal});
  }
- if(n!==2){
- for(let j=0;j<13;j++){
- ct.beginPath();ct.globalAlpha=.032+(j%8===0?.045:0);ct.lineWidth=j%8===0?1.1:.55;
- for(let i=-4;i<=104;i++){
- let p=warp(i*.01,(j-6)*.006+.02*cos(i*.07+t+j*.15),.043*sin(j*.14+t),buffer);
- ct.lineTo(p.x,p.y)
- }ct.stroke();
- }
- }
- ct.globalAlpha=1;
- verts.forEach((o,i)=>{
- const a=(.68+.31*sin(t*2+o.phase))*[1,.87,.55][n];
- point(ct,v[i].x,v[i].y,o.s>.934?1.5+o.phase*.14:.37+o.s*.65,a)
- });
- for(let i=0;i<6;i++){
- const x=((i*.18+ambient*.017+n*.16)%1.12)-.06;
- const pos=warp(x,.015*sin(t+i),0,buffer);
- point(ct,pos.x,pos.y,1.9,n===0?.89:.5)
- }
- }
- ct.globalCompositeOperation="source-over";
-}
-let timer=0,frame=0,width=0,height=0,painted='',running=false;
-const key=()=>width+'x'+height;
-const visible=()=>!signal.aborted&&ribbon.isConnected&&!doc.hidden&&
- !doc.body.classList.contains('lyra-graph')&&options.intensity>0;
-function stop(){
- win.clearTimeout(timer);win.cancelAnimationFrame(frame);
- timer=frame=0;
-}
-function paint(){
- frame=0;
- if(!visible()||busy||!width||!height||key()===painted)return;
- const w=width*1.08,h=height*1.08;
- const k=Math.min(win.devicePixelRatio||1,1.35,Math.sqrt(1150000/Math.max(1,w*h)));
- layers.forEach(({canvas,ctx},index)=>{
-   if(!ctx)return;
-   canvas.width=Math.max(1,Math.round(w*k));canvas.height=Math.max(1,Math.round(h*k));
-   ctx.setTransform(k,0,0,k,0,0);ambientFrame(ctx,w,h,index);
- });
- painted=key();sync();
-}
-function sync(value=busy){
- busy=value;
- const enabled=visible()&&!busy;
- if(!enabled)stop();
- else if(width&&height&&painted!==key()&&!frame&&!timer)frame=win.requestAnimationFrame(paint);
- const moving=!!(enabled&&painted&&doc.hasFocus()&&options.motion&&options.ambient!==false);
- for(const {drift} of layers)if(drift){
-   if(drift.playbackRate!==options.speed)drift.playbackRate=options.speed;
-   if(moving!==running){if(moving)drift.play();else drift.pause()}
- }
- running=moving;
-}
-const ro=new win.ResizeObserver(([{contentRect:box}])=>{
- const w=Math.round(box.width),h=Math.round(box.height);
- if(width===w&&height===h)return;
- width=w;height=h;stop();
- if(painted&&visible()&&!busy)timer=win.setTimeout(()=>{timer=0;sync()},125);
- else sync();
-});
-ro.observe(ribbon);
-const changed=()=>sync();
-doc.addEventListener('visibilitychange',changed,{signal});
-win.addEventListener('blur',changed,{signal});
-win.addEventListener('focus',changed,{signal});
-signal.addEventListener('abort',()=>{
- stop();ro.disconnect();
- for(const {drift} of layers)drift?.cancel();
-},{once:true});
-sync();return {sync};
+ sync();
+ return {sync};
 }
 // The activity map is read-only. Only an explicit calendar action can request a new daily note.
 function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,openNative,settings,setIcon}) {
@@ -2415,7 +2365,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  let year=Number(today.slice(0,4)), positionedYear=null;
  const dayCache=plugin.dayCache;
  let busy=false, switching=false, graphDirty=true, activePathName='', blurred=false;
- const editedDays=new Set();
+ const editedDays=new Set(),cellFills=[];
  let dirty=true, indexDirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
  const days=new Map(), fmt=ms=>new Date(ms).toISOString().slice(0,10);
  const utc=iso=>Date.parse(iso+'T00:00:00Z');
@@ -2439,6 +2389,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
   '<div class="lyc-cal" hidden><div class="lyc-jump"><button type="button" data-lyc="now" aria-label="回到本月"></button>'+action('prev','上个月','chevron-left')+action('next','下个月','chevron-right')+'</div><div class="lyc-days"></div></div></section>'+
   '<button type="button" class="lyc-card lyc-launch" data-lyc="copilot"><span>'+icon('sparkles')+'Copilot'+icon('arrow-up-right')+'</span><small></small></button></div>';
  for(const n of el.querySelectorAll('[data-lyc-icon]')) setIcon(n,n.dataset.lycIcon);
+ const byName=new Intl.Collator('zh-CN');
  const portal=$('.lyc-portal'), land=$('.lyc-land'), preview=$('.lyc-preview'), caption=$('.lyc-caption');
  const scroll=$('.lyc-scroll'), squares=$('.lyc-heat');
  const live=()=>!disposed&&!signal?.aborted;
@@ -2475,7 +2426,8 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  let bodies=[], edges=[], wirePath, activePath, hot=null, grab=null, blockClick=null;
  let raf=0, last=0, phase=0, settling=0;
  const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
- const moves=()=>settings.motion&&!reduced.matches;
+ let engaged=false;
+ const moves=()=>settings.motion&&!reduced.matches&&(settings.alwaysLocal||engaged);
  const bound=(n,margin=5)=>Math.max(margin,Math.min(100-margin,n));
  function paint(){
    if(!bodies.length)return;
@@ -2556,6 +2508,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(!live()||busy===value)return;
    busy=value;
    if(busy){
+     if(el.hidden)engaged=false;
      if(!grab?.moved)stop();
      clearTimeout(dataTimeout);clearTimeout(graphTimeout);graphTimeout=0;
    }else if(visible()){
@@ -2586,6 +2539,13 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(!nodeAt(e)||grab||preview.contains(e.relatedTarget))return;
    clearTimeout(previewTimeout);previewTimeout=setTimeout(closePreview,380);
  }
+ // Direct manipulation remains available even with decorative motion off.
+ const engage=()=>{engaged=true;run()};
+ const rest=()=>{engaged=false;if(!settings.alwaysLocal&&!grab&&!settling)stop()};
+ watch(portal,'pointerenter',engage);
+ watch(portal,'pointerleave',rest);
+ watch(portal,'focusin',engage);
+ watch(portal,'focusout',e=>{if(!portal.contains(e.relatedTarget))rest()});
  watch(land,'pointerover',enterNode);
  watch(land,'pointerout',leaveNode);
  watch(land,'focusin',enterNode);
@@ -2615,7 +2575,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    run();
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])watch(land,type,endDrag);
- watch(win,'blur',()=>{blurred=true;endDrag();closePreview();stop()});
+ watch(win,'blur',()=>{engaged=false;blurred=true;endDrag();closePreview();stop()});
  watch(win,'focus',()=>{blurred=false;run()});
  watch(doc,'visibilitychange',()=>{if(doc.hidden){endDrag();closePreview();stop()}else refresh()});
  watch(reduced,'change',run);
@@ -2639,7 +2599,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      Number(b.extension==='md')-Number(a.extension==='md')||
      Number(!!links[path]?.[b.path])-Number(!!links[path]?.[a.path])||
      Number(a.path.startsWith(folder))-Number(b.path.startsWith(folder))||
-     (a.path.startsWith(folder)?b.path.localeCompare(a.path):a.path.localeCompare(b.path,'zh-CN')));
+     (a.path.startsWith(folder)?b.path.localeCompare(a.path):byName.compare(a.path,b.path)));
    const next=path&&get(path)?[active,...all.slice(0,36)]:[];
    const pairs=[];
    for(let i=1;i<next.length;i++){
@@ -2661,17 +2621,25 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      const radius=n<9?.69+.19*sin(i*4.4):.33+.62*Math.sqrt((i-1)/(n-1));
      return [50+45*radius*cos(a),49+44*radius*sin(a)];
    });
-   land.innerHTML='<svg class="lyc-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke"/><path class="lyc-active-edge" vector-effect="non-scaling-stroke"/></svg>';
-   wirePath=$('.lyc-wires path');activePath=$('.lyc-active-edge');
+   // Each dot keeps its keyboard target when the active file changes.
+   // Resize the pool only when the number of visible neighbours changes.
+   if(!wirePath){
+     land.innerHTML='<svg class="lyc-wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke"/><path class="lyc-active-edge" vector-effect="non-scaling-stroke"/></svg>';
+     wirePath=$('.lyc-wires path');activePath=$('.lyc-active-edge');
+   }
+   for(let i=nodes.length;i<bodies.length;i++)bodies[i].button.remove();
+   if(!nodes.length){wirePath.setAttribute('d','');activePath.setAttribute('d','')}
    bodies=nodes.map((f,i)=>{
-     const b=doc.createElement('button');
-     b.type='button';b.dataset.node=String(i);b.className='lyc-node'+(i?'':' lyc-core');
-     // Obsidian turns aria-label attributes into tooltips. Use a real text
-     // alternative on the dot so its own caption is the only visible tooltip.
-     const text=doc.createElement('span');text.className='lyc-sr';
-     text.textContent=(i?'关联文件 ':'当前文件 ')+f.path+'，拖动调整，双击或回车打开';
-     b.appendChild(text);
-     land.appendChild(b);
+     let b=bodies[i]?.button;
+     if(!b){
+       b=doc.createElement('button');
+       b.type='button';b.dataset.node=String(i);b.className='lyc-node'+(i?'':' lyc-core');
+       const text=doc.createElement('span');text.className='lyc-sr';
+       b.appendChild(text);land.appendChild(b);
+     }
+     // Keep a single tooltip and a real accessible name.
+     const label=(i?'关联文件 ':'当前文件 ')+f.path+'，拖动调整，双击或回车打开';
+     if(b.firstChild.textContent!==label)b.firstChild.textContent=label;
      const [x,y]=positions[i];
      return {id:i,button:b,x,y,homeX:x,homeY:y,seed:i*2.39996+.42,vx:0,vy:0,degree:0};
    });
@@ -2742,7 +2710,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const day=stats.dates[i],yes=!!stats.series[category][i],duration=stats.durations[category]?.[i];
    const detail=yes?'已打卡'+(duration!=null?' · '+duration+' 分钟':''):(days.has(day)?'无打卡记录':'暂无日记');
    const strength=duration==null?86:Math.min(100,47+Math.round(duration*.45));
-   return {yes,detail:labels[category]+' · '+detail,fill:yes?'color-mix(in srgb,'+tone+' '+strength+'%,#18355b)':''};
+   return {yes,detail:labels[category]+' · '+detail,fill:yes?'color-mix(in srgb,'+tone+' '+strength+'%,#212123)':''};
  }
  // Preserve scroll, keyboard focus and all unaffected cells on diary saves.
  function patchDay(day,result){
@@ -2758,7 +2726,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const cell=squares.children[i];
    if(!cell){heat();return}
    cell.querySelector('.lyc-sr').textContent=day+' · '+detail;
-   cell.style.setProperty('--lyc-fill',fill);
+   cell.style.setProperty('--lyc-fill',fill);cellFills[i]=fill;
    if(previous.yes!==yes) $('.lyc-key b').textContent=String(stats.series[category].filter(Boolean).length);
  }
  function heat(){
@@ -2770,23 +2738,42 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const offset=(new Date(utc(stats.dates[0])).getUTCDay()+6)%7;
    const cols=Math.ceil((stats.dates.length+offset)/7), tone=lyraHeat(settings)[category];
    let monthLine='',count=0,grid='';
+   // A category or colour change does not change the year's geometry.
+   // Keep the same accessible buttons, scroll offset and focus.
+   const reuse=squares.childElementCount===stats.dates.length&&
+     squares.firstElementChild?.dataset.day===stats.dates[0];
    const focused=squares.contains(doc.activeElement);
    const target=squares.querySelector('[tabindex="0"]')?.dataset.day;
-   const left=scroll.scrollLeft;
+   const left=reuse?0:scroll.scrollLeft;
    for(const [i,day] of stats.dates.entries()){
      const slot=i+offset, col=Math.floor(slot/7)+1, row=(slot%7)+1;
-     if(day.endsWith('-01'))monthLine+='<span style="grid-row:1;grid-column:'+col+' / span 3">'+Number(day.slice(5,7))+'月</span>';
+     if(!reuse&&day.endsWith('-01'))monthLine+='<span style="grid-row:1;grid-column:'+col+' / span 3">'+Number(day.slice(5,7))+'月</span>';
      const {yes,detail,fill}=cellValues(i,tone);
      if(yes)count++;
+     if(reuse){
+       const b=squares.children[i],s=b.firstElementChild,label=day+' · '+detail;
+       if(s.textContent!==label)s.textContent=label;
+       if(cellFills[i]!==fill){b.style.setProperty('--lyc-fill',fill);cellFills[i]=fill}
+       if(b.classList.contains('lyc-has-note')!==days.has(day)){
+         b.classList.toggle('lyc-has-note',days.has(day));
+         if(days.has(day))b.removeAttribute('aria-disabled');else b.setAttribute('aria-disabled','true');
+       }
+       b.classList.toggle('lyc-now',day===today);
+       continue;
+     }
+     cellFills[i]=fill;
      grid+=dateCell(day,'lyc-cell'+(day===today?' lyc-now':''),'',detail,'grid-column:'+col+';grid-row:'+row+';'+(fill?'--lyc-fill:'+fill:''),true);
    }
-   scroll.style.setProperty('--lyc-weeks',String(cols));
-   months.innerHTML=monthLine;squares.innerHTML=grid;
-   const selected=(target&&squares.querySelector('[data-day="'+target+'"]'))||squares.querySelector('.lyc-now')||squares.firstElementChild;
-   selected.tabIndex=0;
-   if(focused)selected.focus({preventScroll:true});
+   if(!reuse){
+     scroll.style.setProperty('--lyc-weeks',String(cols));
+     months.innerHTML=monthLine;squares.innerHTML=grid;
+     const selected=(target&&squares.querySelector('[data-day="'+target+'"]'))||squares.querySelector('.lyc-now')||squares.firstElementChild;
+     selected.tabIndex=0;
+     if(focused)selected.focus({preventScroll:true});
+     scroll.scrollLeft=left;
+   }
    key.innerHTML='<span>全年　<b>'+count+'</b> 天有记录</span><i></i>未记录<i style="background:'+tone+'"></i>已打卡';
-   scroll.scrollLeft=left;positionYear();
+   positionYear();
  }
  function switchYear(next) {
    if(next===year){
@@ -2926,7 +2913,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(lyc==='copilot')openNative('copilot-chat-view');
    else if(lyc==='expand'){if(mode==='track')open(get(trackerPath));else openNative('calendar')}
    else if(lyc==='track'||lyc==='calendar')select(lyc);
-   else if(pick!==undefined){category=Number(pick);heat()}
+   else if(pick!==undefined){if(category!==Number(pick)){category=Number(pick);heat()}}
    else if(day){
      if(b.closest('.lyc-days'))openDay(day);
      else if(days.has(day))open(get(days.get(day)));
@@ -2977,7 +2964,7 @@ class LyraDesk {
    this.doc=this.ws.containerEl?.ownerDocument||document;this.win=this.doc.defaultView;
    this.body=this.doc.body;this.abort=new this.win.AbortController();this.signal=this.abort.signal;
    this.nodes=[];this.events=[];this.buttons={};this.parked=new Set();this.single=new Set();
-   this.left='';this.right=false;this.focus=false;this.pane='track';this.expanded=false;
+   this.left='';this.right=false;this.focus=false;this.pane='track';this.expanded=false;this.folded=!this.o.sidePanel;
  }
  add(parent,tag,cls,before=null){
    const el=this.doc.createElement(tag);el.className=cls;
@@ -3058,6 +3045,7 @@ class LyraDesk {
    const cmd=this.button(head,'command','打开命令面板','terminal','命令面板');
    let key;try{key=this.app.hotkeyManager?.printHotkeyForCommand?.('command-palette:open')}catch{}
    if(key&&key.length<23){const kbd=doc.createElement('kbd');kbd.textContent=key;cmd.append(kbd)}
+   this.button(head,'inspector','切换信息栏','panel-right');
    this.button(head,'focus','切换专注模式','scan','专注');
    const clock=this.clock=doc.createElement('time');head.append(clock);
    const time=new Intl.DateTimeFormat('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -3127,7 +3115,7 @@ class LyraDesk {
  }
  activity(typing){
    if(this.showingGraph||this.signal.aborted)return;
-   if(typing&&this.o.dim&&!this.body.classList.contains('lyra-writing'))this.body.classList.add('lyra-writing');
+   if(typing&&this.o.dim&&!this.sky.classList.contains('lyra-writing'))this.sky.classList.add('lyra-writing');
    this.setBusy(true);
    // One deadline for key repeats, inertial scrolling and IME composition.
    this.resumeAt=Math.max(this.resumeAt||0,this.win.performance.now()+(typing?1450:650));
@@ -3138,7 +3126,7 @@ class LyraDesk {
      const left=this.resumeAt-this.win.performance.now();
      if(left>0){this.pause=this.win.setTimeout(resume,Math.ceil(left));return}
      if(this.composing)return;
-     this.body.classList.remove('lyra-writing');this.setBusy(false);
+     this.sky.classList.remove('lyra-writing');this.setBusy(false);
    };
    this.pause=this.win.setTimeout(resume,typing?1450:650);
  }
@@ -3168,7 +3156,7 @@ class LyraDesk {
  apply(){
    const o=this.o;
    this.body.classList.add('lyra-on');this.body.classList.toggle('lyra-motion',o.motion);
-   if(!o.dim)this.body.classList.remove('lyra-writing');
+   if(!o.dim)this.sky.classList.remove('lyra-writing');
    this.vars={'--lyra-accent':o.accent,'--lyra-font':o.size+'px','--lyra-opacity':o.intensity/100,'--lyra-glass':1-o.trans/100};
    for(const [k,v] of Object.entries(this.vars))this.body.style.setProperty(k,String(v));
    this.canvas?.sync();this.sync()
@@ -3230,15 +3218,15 @@ class LyraDesk {
    const active=ws.activeLeaf?.containerEl;
    this.selectGroup(root,active&&root?.contains(active)?active:this.recent?.containerEl);
    const left=!this.focus&&!!this.left,right=!this.focus&&this.right;
-   const narrow=win.innerWidth<810;
-   const hasAside=!this.focus&&!right&&(!narrow||this.expanded);
+   const narrow=win.innerWidth<990;
+   const hasAside=!this.focus&&!right&&(narrow?this.expanded:!this.folded);
    for(const [k,v] of Object.entries({'left':left,'right':right,'focus':this.focus,'overlay':narrow&&hasAside})){
      body.classList.toggle('lyra-'+k,!!v)
    }
    const hidden=!hasAside||graph;
    if(this.aside.hidden!==hidden)this.aside.hidden=hidden;
    this.context?.setBusy(hidden||!!this.busy);
-   for(const [k,on] of Object.entries({brand:graph,desk:!graph,focus:!graph&&this.focus,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
+   for(const [k,on] of Object.entries({brand:graph,desk:!graph,inspector:hasAside&&!graph,focus:!graph&&this.focus,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
      for(const b of this.buttons[k])if(b.getAttribute('aria-pressed')!==String(!!on))b.setAttribute('aria-pressed',String(!!on))
    }
    const label=this.buttons.focus[0].querySelector('.lyra-label'),text=this.focus&&!graph?'退出专注':'专注';
@@ -3295,6 +3283,13 @@ class LyraDesk {
     case 'desk':this.focus=false;break;
     case 'preferences':this.plugin.preferences();return;
     case 'command':this.command('command-palette:open');return;
+    case 'inspector':{
+      const show=this.aside.hidden||this.focus||this.right;
+      this.focus=false;this.right=false;
+      if(this.win.innerWidth<990)this.expanded=show;
+      else this.folded=!show;
+      break;
+    }
     case 'focus':
       if(!this.focus&&this.doc.activeElement?.closest?.('.mod-left-split,.mod-right-split'))this.returnToNote();
       this.focus=!this.focus;break;
@@ -3307,7 +3302,7 @@ class LyraDesk {
     case 'chat':if(this.right){this.right=false;this.returnToNote();break}return this.openNative('copilot-chat-view');
     case 'track':case 'calendar':case 'local':
       if(this.left||this.right)this.returnToNote();
-      this.expanded=!(this.expanded&&this.pane===key);this.pane=key;
+      this.folded=false;this.expanded=!(this.expanded&&this.pane===key);this.pane=key;
       this.right=false;this.left='';this.focus=false;
       this.sync();this.context?.select(key);return;
    }
@@ -3336,9 +3331,9 @@ class LyraDesk {
  }
 }
 // Only plugin preferences are persisted, and only after an explicit user change.
-const lyraColors={javaHeat:'#48c9ff',algoHeat:'#9d84ff',wordsHeat:'#5eebcf',workoutHeat:'#ee9ce7',javaBar:'#6cd2fe',algoBar:'#ad9bff',weightLine:'#4ecdc4',trendLine:'#ff6b6b'};
+const lyraColors={javaHeat:'#e8ebf4',algoHeat:'#b5c0d6',wordsHeat:'#c7c8d0',workoutHeat:'#ddcfc2',javaBar:'#d5dbe8',algoBar:'#acb6c9',weightLine:'#eaebf1',trendLine:'#bda78e'};
 const lyraHeat=o=>[o.javaHeat,o.algoHeat,o.wordsHeat,o.workoutHeat];
-const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:82,trans:39,ambient:true,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#71e7ff',size:16});
+const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:72,trans:22,ambient:false,alwaysLocal:false,sidePanel:true,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#e2e6f1',size:16});
 function lyraPrefs(data){
  const o=LYRA_DEFAULTS();
  for(const k of Object.keys(o))if(typeof o[k]==='boolean'&&typeof data?.[k]==='boolean')o[k]=data[k];
@@ -3360,14 +3355,16 @@ function lyraPreferences(plugin,container){
  };
  toggle('enabled','工作台美化','关闭后保留三维图谱和 Obsidian 原有工作台。');
  toggle('home','启动时显示知识图谱','关闭后直接进入笔记。');
- slide('intensity','星网亮度',0,100,1,'%');
+ slide('intensity','背景亮度',0,100,1,'%');
  slide('trans','面板透明度',0,85,1,'%');
  slide('size','笔记字号',12,26,1,' px');
  new Setting(container).setName('强调色').addColorPicker(c=>c.setValue(values.accent).onChange(v=>plugin.change('accent',v)));
  toggle('motion','动态效果','控制背景流动、星光和下次打开图谱时的动画。');
- slide('speed','星网速度',.3,2,.1,' ×');
- toggle('ambient','工作台星网漂移','关闭后保留静态星网，主图谱和局部图谱仍可交互。');
- toggle('dim','输入时减弱星网','输入和滚动时始终暂停装饰动画。开启后，输入时同时降低背景亮度。');
+ slide('speed','动效速度',.3,2,.1,' ×');
+ toggle('ambient','工作台光影漂移','默认使用静态银灰轮廓。开启后仅移动背景，输入和滚动时暂停。');
+ toggle('alwaysLocal','局部图谱持续运动','关闭后只在鼠标进入或拖动图谱时运动。可随时拖动节点。');
+ toggle('dim','输入时减弱背景','降低背景亮度，让文字保持清晰。');
+ toggle('sidePanel','默认展开信息栏','也可在顶栏临时收起或展开，保留原生编辑器与工具栏。');
  container.createEl('h3',{text:'活动追踪配色'});
  const colorNames=['Java 热力图','算法热力图','英语热力图','健身热力图','Java 时长柱状图','算法时长柱状图','体重折线','体重趋势线'];
  Object.keys(lyraColors).forEach((key,i)=>new Setting(container).setName(colorNames[i]).addColorPicker(c=>c.setValue(values[key]).onChange(v=>plugin.change(key,v))));
@@ -3391,6 +3388,7 @@ class Lyra extends NexusHome{
    this.options=lyraPrefs(raw);this.writes=Promise.resolve();this.desk=null;
    this.addSettingTab(new LyraTab(this.app,this));
    this.addCommand({id:'preferences',name:'外观与动效设置',callback:()=>this.preferences()});
+   this.addCommand({id:'inspector',name:'切换工作台信息栏',callback:()=>this.tool('inspector')});
    this.addCommand({id:'focus',name:'切换专注模式',callback:()=>this.tool('focus')});
    this.addCommand({id:'locate',name:'在三维图谱中定位当前笔记',callback:()=>this.show(false,this.app.workspace.getActiveFile())});
    this.dayCache=new Map();
@@ -3405,23 +3403,16 @@ class Lyra extends NexusHome{
    if(!doc.body)return;
    const win=doc.defaultView,layer=doc.createElement('div');
    layer.className='lyra-dawn';layer.setAttribute('aria-hidden','true');
-   layer.style.cssText='pointer-events:none;position:fixed;inset:0;z-index:var(--layer-popover,30);overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 52%,#172d4c 0%,#09172d 58%,#060e1d 95%)';
+   layer.style.cssText='pointer-events:none;position:fixed;inset:0;z-index:var(--layer-popover,30);overflow:hidden;isolation:isolate;background:#030304';
    const progress=doc.querySelector('body > .progress-bar-container');
    const drift=progress?.getAnimations?.({subtree:true}).find(a=>a.animationName==='lyra-early-drift');
    const offset=drift?.currentTime;
    if(Number.isFinite(offset))layer.style.setProperty('--lyra-phase-delay',-offset+'ms');
    if(!this.options.motion)layer.classList.add('lyra-still');
    doc.body.append(layer);this.dawn=layer;
-   if(win.getComputedStyle(layer).getPropertyValue('--lyra-early-phase').trim()!=='starfield'){
-     const field=doc.createElement('div');
-     field.style.cssText='position:absolute;inset:0;overflow:hidden';
-     for(let i=0;i<68;i++){
-       const star=doc.createElement('span'),a=i*2.4,r=5+Math.sqrt(i)*5.9;
-       star.style.cssText='position:absolute;left:'+(50+r*Math.cos(a))+'%;top:'+(48+r*.55*Math.sin(a))+'%;width:2px;height:2px;border-radius:50%;background:#daeaff;box-shadow:0 0 8px 1px #82bfff;opacity:'+(i%5===0?.92:.4);
-       field.append(star)
-     }
-     layer.append(field);
-     if(this.options.motion)field.animate([{opacity:.24,transform:'scale(.86) rotate(-4deg)'},{opacity:1,transform:'scale(1.08)'}],{duration:3400,easing:'ease-out',fill:'both'});
+   if(win.getComputedStyle(layer).getPropertyValue('--lyra-early-phase').trim()!=='silver'){
+     // A single static CSS backdrop is sufficient without the optional snippet.
+     layer.style.background='radial-gradient(ellipse 65% 45% at 22% 0%,#585a65 0%,#191a20 48%,transparent 80%),radial-gradient(ellipse 65% 46% at 85% 105%,#41424b,transparent 88%),#030304';
    }
    this.dawnTimer=win.setTimeout(()=>this.endIntro(),12000)
  }
@@ -3448,6 +3439,7 @@ class Lyra extends NexusHome{
  }
  ready(){
    this.layoutReady=true;
+   this.app.workspace.containerEl.ownerDocument.body.classList.add('lyra-ready');
    if(!this.trackerNote)this.trackerNote=lyraTrackerNote(this);
    const startHome=this.options.home&&!this.everShown;
    if(this.options.enabled)this.mount(startHome);
@@ -3477,6 +3469,7 @@ class Lyra extends NexusHome{
      if(this.desk){this.hide();this.desk.destroy();this.desk=null}
    }else{
      if(!this.desk){this.hide();this.mount()}
+     if(this.desk&&(!key||key==='sidePanel'))this.desk.folded=!this.options.sidePanel;
      this.desk?.apply();if(!key||lyraColors[key])this.desk?.context?.repaint?.()
    }
    if(!key||lyraColors[key])this.trackerNote?.refresh();
@@ -3484,6 +3477,7 @@ class Lyra extends NexusHome{
    this.writes=this.writes.then(()=>this.saveData(saved)).catch(()=>new Notice('Lyra 设置未能保存。'))
  }
  onunload(){
+   this.app.workspace.containerEl.ownerDocument.body.classList.remove('lyra-ready');
    this.endIntro();this.trackerNote?.destroy();this.dayCache?.clear();this.quick?.close();super.onunload();this.desk?.destroy();this.desk=null;this.layoutReady=false
  }
 }

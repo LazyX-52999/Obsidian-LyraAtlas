@@ -14,7 +14,7 @@ class LyraDesk {
    this.doc=this.ws.containerEl?.ownerDocument||document;this.win=this.doc.defaultView;
    this.body=this.doc.body;this.abort=new this.win.AbortController();this.signal=this.abort.signal;
    this.nodes=[];this.events=[];this.buttons={};this.parked=new Set();this.single=new Set();
-   this.left='';this.right=false;this.focus=false;this.pane='track';this.expanded=false;
+   this.left='';this.right=false;this.focus=false;this.pane='track';this.expanded=false;this.folded=!this.o.sidePanel;
  }
  add(parent,tag,cls,before=null){
    const el=this.doc.createElement(tag);el.className=cls;
@@ -95,6 +95,7 @@ class LyraDesk {
    const cmd=this.button(head,'command','打开命令面板','terminal','命令面板');
    let key;try{key=this.app.hotkeyManager?.printHotkeyForCommand?.('command-palette:open')}catch{}
    if(key&&key.length<23){const kbd=doc.createElement('kbd');kbd.textContent=key;cmd.append(kbd)}
+   this.button(head,'inspector','切换信息栏','panel-right');
    this.button(head,'focus','切换专注模式','scan','专注');
    const clock=this.clock=doc.createElement('time');head.append(clock);
    const time=new Intl.DateTimeFormat('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -164,7 +165,7 @@ class LyraDesk {
  }
  activity(typing){
    if(this.showingGraph||this.signal.aborted)return;
-   if(typing&&this.o.dim&&!this.body.classList.contains('lyra-writing'))this.body.classList.add('lyra-writing');
+   if(typing&&this.o.dim&&!this.sky.classList.contains('lyra-writing'))this.sky.classList.add('lyra-writing');
    this.setBusy(true);
    // One deadline for key repeats, inertial scrolling and IME composition.
    this.resumeAt=Math.max(this.resumeAt||0,this.win.performance.now()+(typing?1450:650));
@@ -175,7 +176,7 @@ class LyraDesk {
      const left=this.resumeAt-this.win.performance.now();
      if(left>0){this.pause=this.win.setTimeout(resume,Math.ceil(left));return}
      if(this.composing)return;
-     this.body.classList.remove('lyra-writing');this.setBusy(false);
+     this.sky.classList.remove('lyra-writing');this.setBusy(false);
    };
    this.pause=this.win.setTimeout(resume,typing?1450:650);
  }
@@ -205,7 +206,7 @@ class LyraDesk {
  apply(){
    const o=this.o;
    this.body.classList.add('lyra-on');this.body.classList.toggle('lyra-motion',o.motion);
-   if(!o.dim)this.body.classList.remove('lyra-writing');
+   if(!o.dim)this.sky.classList.remove('lyra-writing');
    this.vars={'--lyra-accent':o.accent,'--lyra-font':o.size+'px','--lyra-opacity':o.intensity/100,'--lyra-glass':1-o.trans/100};
    for(const [k,v] of Object.entries(this.vars))this.body.style.setProperty(k,String(v));
    this.canvas?.sync();this.sync()
@@ -267,15 +268,15 @@ class LyraDesk {
    const active=ws.activeLeaf?.containerEl;
    this.selectGroup(root,active&&root?.contains(active)?active:this.recent?.containerEl);
    const left=!this.focus&&!!this.left,right=!this.focus&&this.right;
-   const narrow=win.innerWidth<810;
-   const hasAside=!this.focus&&!right&&(!narrow||this.expanded);
+   const narrow=win.innerWidth<990;
+   const hasAside=!this.focus&&!right&&(narrow?this.expanded:!this.folded);
    for(const [k,v] of Object.entries({'left':left,'right':right,'focus':this.focus,'overlay':narrow&&hasAside})){
      body.classList.toggle('lyra-'+k,!!v)
    }
    const hidden=!hasAside||graph;
    if(this.aside.hidden!==hidden)this.aside.hidden=hidden;
    this.context?.setBusy(hidden||!!this.busy);
-   for(const [k,on] of Object.entries({brand:graph,desk:!graph,focus:!graph&&this.focus,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
+   for(const [k,on] of Object.entries({brand:graph,desk:!graph,inspector:hasAside&&!graph,focus:!graph&&this.focus,files:left&&this.left==='file-explorer',search:left&&this.left==='search',chat:right,local:hasAside&&this.pane==='local',track:hasAside&&this.pane==='track',calendar:hasAside&&this.pane==='calendar'})){
      for(const b of this.buttons[k])if(b.getAttribute('aria-pressed')!==String(!!on))b.setAttribute('aria-pressed',String(!!on))
    }
    const label=this.buttons.focus[0].querySelector('.lyra-label'),text=this.focus&&!graph?'退出专注':'专注';
@@ -332,6 +333,13 @@ class LyraDesk {
     case 'desk':this.focus=false;break;
     case 'preferences':this.plugin.preferences();return;
     case 'command':this.command('command-palette:open');return;
+    case 'inspector':{
+      const show=this.aside.hidden||this.focus||this.right;
+      this.focus=false;this.right=false;
+      if(this.win.innerWidth<990)this.expanded=show;
+      else this.folded=!show;
+      break;
+    }
     case 'focus':
       if(!this.focus&&this.doc.activeElement?.closest?.('.mod-left-split,.mod-right-split'))this.returnToNote();
       this.focus=!this.focus;break;
@@ -344,7 +352,7 @@ class LyraDesk {
     case 'chat':if(this.right){this.right=false;this.returnToNote();break}return this.openNative('copilot-chat-view');
     case 'track':case 'calendar':case 'local':
       if(this.left||this.right)this.returnToNote();
-      this.expanded=!(this.expanded&&this.pane===key);this.pane=key;
+      this.folded=false;this.expanded=!(this.expanded&&this.pane===key);this.pane=key;
       this.right=false;this.left='';this.focus=false;
       this.sync();this.context?.select(key);return;
    }

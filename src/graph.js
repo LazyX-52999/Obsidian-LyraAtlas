@@ -318,7 +318,8 @@ for(const file of indexed){
 // A real homepage remains one searchable note with its own backlinks.
 // Its only plotted position is the origin. Without the note, offer a
 // read-only folder menu without creating anything in a user's vault.
-const homeNote=byPath.get('主页.md');
+// Keep the 2.5.0 filename working without renaming or writing anyone's notes.
+const homeNote=byPath.get('HOME.md')||byPath.get('主页.md');
 if(homeNote){
  const rootGroup=homeNote.g;
  rootGroup.notes=rootGroup.notes.filter(n=>n!==homeNote);
@@ -468,7 +469,7 @@ let view=globalView(),journey=null,settling=null;
 const ease=(a,b,t)=>.5-.5*cos(pi*clamp((t-a)/(b-a),0,1));
 let labelsOn=true;
 const shade=(color,a)=>color+Math.round(255*clamp(a,0,1)).toString(16).padStart(2,'0');
-const coreObj=homeNote||{name:'主页',type:'menu',phase:0,adj:[]};
+const coreObj=homeNote||{name:'HOME',type:'menu',phase:0,adj:[]};
 Object.assign(coreObj,{x:0,y:0,z:.105,color:'#ebeef6',size:4});
 const systems=[coreObj,...groups],colors=['#cacbd0','#c7c8cd','#d4d5da','#cfd0d5','#d4d5da','#dedfe4','#d2d3d8'];
 // Distribute names around the same filaments with an inner spiral for crowded vaults.
@@ -1215,7 +1216,7 @@ function homePreview(){
  const action=homeNote?'<button class="cta" data-open="'+homeNote.id+'">'+icon('book-open','▤')+'打开笔记'+icon('corner-down-left','↵')+'</button>':'';
  const rows=groups.filter(g=>g.notes.length||g.files.length);
  const list=rows.slice(0,homeNote?5:100).map(g=>entry(g,g.notes.length+' 篇','group')).join('');
- showPanel('preview',heading('主页','笔记目录')+'<p class="home-count">'+count+' 篇笔记 · '+rows.length+' 个分区</p>'+action+
+ showPanel('preview',heading(coreObj.name,'笔记目录')+'<p class="home-count">'+count+' 篇笔记 · '+rows.length+' 个分区</p>'+action+
    (list?'<div class="section home-folders">'+list+'</div>':'')+
    '<button class="rowBtn" data-do="find">'+icon('search','⌕')+'搜索全部笔记</button>','preview home-preview');
 }

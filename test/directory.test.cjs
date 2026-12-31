@@ -12,12 +12,12 @@ const names=items=>Array.from(items,x=>x.path);
 test('Directory groups descendants without duplicating notes or listing its source',()=>{
  const {lyraDirectoryIndex}=api({});
  const index=lyraDirectoryIndex([
-   '主页.md','入口.MD','附件.png','笔记/主页.md','笔记/Java/Map.md','笔记/Java/Set.md','笔记/旧/Map.md'
- ].map(note),'主页.md');
+   'HOME.md','入口.MD','附件.png','笔记/HOME.md','笔记/Java/Map.md','笔记/Java/Set.md','笔记/旧/Map.md'
+ ].map(note),'HOME.md');
  assert.equal(index.root.count,5);
  assert.deepEqual(names(index.root.notes),['入口.MD']);
  assert.deepEqual(names(index.root.folders),['笔记']);
- assert.deepEqual(names(index.folders.get('笔记').notes),['笔记/主页.md']);
+ assert.deepEqual(names(index.folders.get('笔记').notes),['笔记/HOME.md']);
  assert.equal(index.folders.get('笔记').count,4);
  assert.equal(index.folders.get('笔记/Java').count,2);
  assert.equal(index.notes.length,5);
@@ -26,7 +26,7 @@ test('Directory groups descendants without duplicating notes or listing its sour
 test('Global directory search ranks exact filenames ahead of prefixes and path matches',()=>{
  const {lyraDirectoryIndex,lyraDirectorySearch}=api({});
  const files=['MAP/中文.md','HashMap.md','Mapper.md','笔记/Map.md','JS/Map.md','Unrelated.md'].map(note);
- const {notes}=lyraDirectoryIndex(files,'主页.md');
+ const {notes}=lyraDirectoryIndex(files,'HOME.md');
  assert.deepEqual(names(lyraDirectorySearch(notes,' mAP ')),['笔记/Map.md','JS/Map.md','Mapper.md','HashMap.md','MAP/中文.md']);
  assert.deepEqual(names(lyraDirectorySearch(notes,'笔记/map.md')),['笔记/Map.md']);
  assert.deepEqual(names(lyraDirectorySearch(notes,'[')),[]);
@@ -35,7 +35,7 @@ test('Global directory search ranks exact filenames ahead of prefixes and path m
 test('A large home block pages the shared index, follows renames, and releases listeners',async()=>{
  const handlers=new Map(),jobs=new Map(),stops=[],opened=[];
  let render,unload,views=0;
- const all=['主页.md','A/<tag>.md',...Array.from({length:10000},(_,i)=>'Note '+i+'.md')].map(note);
+ const all=['HOME.md','A/<tag>.md',...Array.from({length:10000},(_,i)=>'Note '+i+'.md')].map(note);
  const doc={defaultView:{AbortController,setTimeout(fn){jobs.set(fn,fn);return fn},clearTimeout:id=>jobs.delete(id)}};
  const element=()=>({
    ownerDocument:doc,children:[],dataset:{},listeners:{},
@@ -62,7 +62,7 @@ test('A large home block pages the shared index, follows renames, and releases l
  });
  const mount=()=>{
    const parent=element();
-   render('',parent,{sourcePath:'主页.md',addChild(){}});
+   render('',parent,{sourcePath:'HOME.md',addChild(){}});
    return parent.children[0];
  };
  lyraRegisterDirectory(plugin);

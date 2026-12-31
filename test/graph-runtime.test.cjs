@@ -83,7 +83,7 @@ test('static graph sleeps, gestures interrupt drift, and hidden windows cancel a
 });
 
 test('the homepage is indexed once, only at the graph origin, and keeps real links',()=>{
-  const resolvedLinks={'主页.md':{'Research/主页.md':1,'Inbox.md':1},'Inbox.md':{'主页.md':1}};
+  const resolvedLinks={'HOME.md':{'Research/HOME.md':1,'Inbox.md':1},'Inbox.md':{'HOME.md':1}};
   const build=paths=>{
     const files=paths.map(path=>({path,extension:'md',basename:path.split('/').pop().slice(0,-3)}));
     const state={
@@ -98,19 +98,24 @@ test('the homepage is indexed once, only at the graph origin, and keeps real lin
       '({notes,groups,coreObj,links,byPath,folders})'
     ].join('\n'),state);
   };
-  const s=build(['Research/主页.md','主页.md','Inbox.md']);
-  assert.equal(s.coreObj,s.byPath.get('主页.md'));
+  const s=build(['Research/HOME.md','HOME.md','Inbox.md']);
+  assert.equal(s.coreObj,s.byPath.get('HOME.md'));
   assert.equal(s.notes.length,3);
   assert.equal(s.links.length,2);
   assert.equal(s.coreObj.adj.length,2);
   assert.deepEqual(Array.from(s.folders.get('').notes,n=>n.path),['Inbox.md']);
-  assert.equal(s.folders.get('Research').notes[0].path,'Research/主页.md');
-  const onlyHome=build(['主页.md']);
+  assert.equal(s.folders.get('Research').notes[0].path,'Research/HOME.md');
+  const onlyHome=build(['HOME.md']);
   assert.equal(onlyHome.groups.length,0);
   assert.equal(onlyHome.folders.size,0);
-  for(const paths of [[],['Research/主页.md']]){
+  assert.equal(build(['主页.md']).coreObj.path,'主页.md');
+  const both=build(['主页.md','HOME.md']);
+  assert.equal(both.coreObj.path,'HOME.md');
+  assert.equal(both.folders.get('').notes[0].path,'主页.md');
+  for(const paths of [[],['Research/主页.md'],['Research/HOME.md']]){
     const fallback=build(paths);
     assert.equal(fallback.coreObj.type,'menu');
+    assert.equal(fallback.coreObj.name,'HOME');
     assert.equal(fallback.notes.length,paths.length);
     assert.equal(fallback.links.length,0);
   }

@@ -27,7 +27,7 @@ function lyraPreferences(plugin,container){
  slide('trans','面板透明度',0,85,1,'%');
  slide('size','笔记字号',12,26,1,' px');
  new Setting(container).setName('强调色').addColorPicker(c=>c.setValue(values.accent).onChange(v=>plugin.change('accent',v)));
- toggle('motion','动态效果','控制图谱节点与镜头运动。工作台与图谱背景始终静止。');
+ toggle('motion','动态效果','控制主图谱开场、节点与镜头运动。工作台与图谱背景始终静止。');
  slide('speed','动效速度',.3,2,.1,' ×');
  toggle('alwaysLocal','局部图谱持续运动','关闭后只在鼠标进入或拖动图谱时运动。可随时拖动节点。');
  toggle('sidePanel','默认展开信息栏','也可在顶栏临时收起或展开，保留原生编辑器与工具栏。');
@@ -76,7 +76,8 @@ class Lyra extends NexusHome{
    if(!this.trackerNote)this.trackerNote=lyraTrackerNote(this);
    const startHome=this.options.home&&!this.everShown;
    if(this.options.enabled)this.mount(startHome);
-   if(startHome)void this.show(false)
+   // This animates the graph itself. Returning from the editor stays immediate.
+   if(startHome)void this.show(this.options.motion)
  }
  mount(startHome=false){
    if(this.dead||!this.layoutReady||this.desk)return;

@@ -2,6 +2,16 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.5.1 · Lyra Atlas
+
+- Restored the graph's opening animation on startup when motion is enabled. Press Esc to skip it or / to search. Returning from the editor stays immediate. The background remains static and no extra splash screen appears.
+- The center node now opens `HOME.md` at the vault root. If it is absent, Lyra still recognizes `主页.md`. The plugin does not rename files.
+
+### 中文
+
+- 恢复主图谱启动时的入场动画，开启动态效果后自动播放一次。按 Esc 跳过，按 / 直接搜索。工作台切回图谱时不重播。保留静态背景，不增加加载画面。
+- 中心节点优先打开根目录的 `HOME.md`。没有这个文件时继续识别旧版的 `主页.md`。插件不会自行改名。
+
 ## 2.5.0 · Lyra Atlas
 
 - The graph, calendar and live directory now find open tabs by full path. Repeated clicks share a pending open. Existing tabs keep their pin, scroll and cursor state.

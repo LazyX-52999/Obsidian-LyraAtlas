@@ -384,7 +384,7 @@
  #lazyx-nexus .shell .top{grid-template-columns:1fr minmax(315px,35%) 1fr}
 }
 </style>
-<div class="shell opening">
+<div class="shell">
   <header class="top">
     <button class="brand" data-do="home" aria-label="返回知识图谱">
       <span class="lyra-symbol"><svg class="lyra-icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="var(--lyra-accent,#cacbd0)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="12" cy="20" r="2"/><path d="M10.58 5.42 5.42 10.58M6 12H18M18.58 13.42 13.42 18.58"/></g></svg><svg class="lyra-type" viewBox="0 0 54 22" aria-hidden="true"><title>Lyra</title><path fill-rule="evenodd" d="M0 0H2.9V13.4H11.6V16H0ZM12.5 4H15.57L19.14 12.89 22.45 4H25.42L19.92 17.9C18.84 20.64 17.48 21.84 14.95 21.84 14.13 21.84 13.35 21.67 12.6 21.39L13.33 19.1Q14.12 19.4 14.86 19.4C16.07 19.4 16.73 18.9 17.35 17.49L17.75 16.49ZM28.2 4H30.94V6.23C31.9 4.51 33.54 3.64 35.96 3.77V6.55C32.99 6.33 31 7.97 31 11.05V16H28.2ZM50.39 4H53.1V16H50.39V14.32Q48.84 16.32 45.98 16.32C42.56 16.32 39.92 13.6 39.92 10S42.56 3.68 45.98 3.68Q48.86 3.68 50.39 5.68ZM46.56 6.13C44.34 6.13 42.72 7.77 42.72 10S44.34 13.87 46.56 13.87 50.4 12.23 50.4 10 48.78 6.13 46.56 6.13Z"/></svg></span><span class="vault"></span>
@@ -403,7 +403,7 @@
     </div>
   </header>
   <main class="map" aria-label="三维图谱">
-    <canvas id="nxSpace" role="img" aria-label="三维知识图谱。中心为主页，可通过目录、搜索或文件夹访问笔记。"></canvas>
+    <canvas id="nxSpace" role="img" aria-label="三维知识图谱。选择中心节点浏览笔记目录，也可搜索或按文件夹查找笔记。"></canvas>
     <div class="labels"></div>
     <div class="meta"><div><span class="ico"><i data-lucide="files" data-alt="▤"></i></span>笔记 <b>—</b></div><span class="sep"></span><div><span class="ico"><i data-lucide="waypoints" data-alt="◇"></i></span>关联 <b>—</b></div></div>
     <button class="navback" data-do="back" hidden></button>
@@ -428,7 +428,7 @@
       <div class="recent"></div>
     </section>
   </footer>
-  <button class="skip" data-do="skip"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" stroke="#b3b4b944" stroke-width="1.4" fill="none"/><circle cx="9" cy="9" r="7" stroke="#d9dadf" stroke-linecap="round" stroke-width="1.5" fill="none"/></svg>跳过开场</button>
+  <button class="skip" data-do="skip" hidden><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" stroke="#b3b4b944" stroke-width="1.4" fill="none"/><circle cx="9" cy="9" r="7" stroke="#d9dadf" stroke-linecap="round" stroke-width="1.5" fill="none"/></svg>跳过开场</button>
   <div class="screenReader" aria-live="polite"></div>
 </div>
 </div>

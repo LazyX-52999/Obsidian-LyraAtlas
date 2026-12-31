@@ -58,16 +58,40 @@ test('scrolling, edits and Chinese composition share one idle deadline', () => {
   assert.equal(pending.size,0);
 });
 
-test('The native loader has no second cover and the graph is ready without replay', () => {
+test('The native loader has no second cover or moving background', () => {
   const read = name => readFileSync(require.resolve('../' + name), 'utf8');
   const plugin = read('src/plugin.js');
   assert.doesNotMatch(plugin, /beginIntro|lyra-dawn|endIntro|lyra-drift/);
-  assert.match(plugin, /if\(startHome\)void this\.show\(false\)/);
+  const template = read('src/home.html');
+  assert.doesNotMatch(template, /class="shell opening"/);
+  assert.match(template, /<button class="skip"[^>]* hidden>/);
   const css = read('snippets/Lyra Startup.css');
   assert.match(css, /\.progress-bar-container/);
   assert.doesNotMatch(css, /lyra-dawn|@keyframes|::after|::before|animation:/);
   const desk = read('src/desk.js');
   assert.doesNotMatch(desk, /lyraSky\(|lyra-writing|lyra-drift/);
+});
+
+test('the graph plays its own intro only on the initial animated startup', () => {
+  const code = readFileSync(require.resolve('../src/plugin.js'), 'utf8');
+  const {prototype} = vm.runInNewContext(code + '\nLyra', {
+    NexusHome:class {}, Modal:class {}, PluginSettingTab:class {}, module:{}
+  });
+  function start(home, motion, everShown=false) {
+    const opens = [];
+    const plugin = {
+      app:{workspace:{containerEl:{ownerDocument:{body:{classList:{add(){}}}}}}},
+      options:{home, motion, enabled:true}, trackerNote:{}, everShown,
+      mount(){}, show(animate){this.everShown=true;opens.push(animate)}
+    };
+    prototype.ready.call(plugin);
+    prototype.ready.call(plugin);
+    return opens;
+  }
+  assert.deepEqual(start(true,true), [true]);
+  assert.deepEqual(start(true,false), [false]);
+  assert.deepEqual(start(false,true), []);
+  assert.deepEqual(start(true,true,true), []);
 });
 
 test('Graph backdrop has stable pixels at a given size and no frame callbacks', () => {

@@ -22,7 +22,7 @@ A static graphite background keeps the focus on the notes. The local graph wakes
 
 ### Home node and live directory
 
-Click **主页** in the center of the graph to preview the folders. To use your own menu, create `主页.md` at the vault root. Double-click the node or select it and press Enter to open that note. Without it, Lyra offers a read-only folder menu. No file is created automatically.
+Click **HOME** in the center of the graph to preview folders. Create `HOME.md` at the vault root to bind your own menu. Double-click the node or select it and press Enter to open that note. Lyra still recognizes `主页.md` from version 2.5.0 if `HOME.md` is absent. With neither file, the menu is read-only. Lyra never creates or renames these files automatically.
 
 Add your own links and the following empty code block to the note. In Reading view or Live Preview you can browse folders, search by note name or path, and return to recent notes. The list excludes the note containing the block. Folder guides are visual aids. Only actual links count toward the graph’s link total.
 
@@ -56,7 +56,7 @@ Use `java`, `algorithm`, `words` and `workout` for daily check-ins. Add `javatim
 
 ### Optional startup colors
 
-Lyra opens directly after Obsidian loads. If you use an earlier startup snippet, disable it or replace it to remove the old overlay. To tint Obsidian’s own progress view, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. You can replay the graph animation manually from the graph toolbar. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
+With **启动时显示知识图谱** and **动态效果** enabled, the graph plays its 6.4-second entrance once after Obsidian loads. Press Esc to skip or `/` to start a search. Returning from the editor opens the graph immediately. If you use an earlier startup snippet, disable it or replace it to remove the old overlay. To tint Obsidian’s own progress view, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. You can replay the graph animation manually from the graph toolbar. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
 
 ## 中文指南
 
@@ -70,13 +70,13 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 ### 先找一篇笔记
 
-首页的大节点使用顶层文件夹的实际名称。单击大节点即可查看其中的笔记，包括子目录里的笔记。除 `主页.md` 外，根目录下的文件归入以仓库命名的节点。全局视图会精简密集节点，背景细网只表现空间层次，关联数只统计 Obsidian 已解析的文件关系。
+首页的大节点使用顶层文件夹的实际名称。单击大节点即可查看其中的笔记，包括子目录里的笔记。除绑定到中心的菜单笔记外，根目录下的文件归入以仓库命名的节点。全局视图会精简密集节点，背景细网只表现空间层次，关联数只统计 Obsidian 已解析的文件关系。
 
 按 `/` 输入文件名、路径、文件夹名或日期。单击结果，镜头会逐步移向目标并显示摘要。双击笔记节点，或在选中笔记后按 `Enter`，即可打开。图谱、日历和主页目录会按完整路径查找并激活已有标签，找不到时才新建标签。按 `Esc` 可以逐层返回。要搜索笔记正文，请使用工作台左侧的原生搜索。点击首页底部的“最近编辑”可展开最近修改的 10 篇笔记，左侧日历图标打开月历，时钟图标进入日记时间线。
 
-### 从中心节点打开主页
+### 从中心节点打开 HOME
 
-单击图谱中央的“主页”可预览文件夹。要绑定自己的菜单，在仓库根目录创建 `主页.md`，双击中心节点或选中后按回车即可打开。没有这篇笔记时，中心节点提供只读导航。Lyra 不会自动创建或覆盖主页。
+单击图谱中央的 **HOME** 可预览文件夹。在仓库根目录创建 `HOME.md` 后，双击中心节点或选中后按回车即可打开。没有 `HOME.md` 时，Lyra 会沿用 2.5.0 的 `主页.md`。两者都没有时，中心节点提供只读导航。插件不会自动创建、重命名或覆盖笔记。
 
 在笔记中加入常用链接和下方的空代码块。在阅读视图或实时预览中，可以查看最近编辑、逐层进入文件夹，或按文件名和路径搜索。目录自动跟随文件的增删与移动，排除承载目录的笔记本身。中心节点到文件夹的导航线不计入双链统计。
 
@@ -97,7 +97,7 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 ### 可选的加载界面配色
 
-Lyra 加载完成后直接显示图谱或工作台。使用旧版启动片段的用户请先停用或替换旧片段，移除额外遮罩。要给 Obsidian 自带的加载进度条配色，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。如需回看图谱入场动画，可使用图谱工具栏的重播按钮。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
+同时开启“启动时显示知识图谱”和“动态效果”后，主图谱首次加载时会播放一次约 6.4 秒的入场动画。按 `Esc` 跳过，按 `/` 直接搜索。从工作台返回图谱时不会重播。使用旧版启动片段的用户请先停用或替换旧片段，移除额外遮罩。要给 Obsidian 自带的加载进度条配色，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。如需回看图谱入场动画，可使用图谱工具栏的重播按钮。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
 
 ### 使用内置日历
 

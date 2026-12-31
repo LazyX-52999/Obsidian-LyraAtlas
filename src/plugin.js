@@ -52,9 +52,10 @@ class LyraModal extends Modal{
 class Lyra extends NexusHome{
  async onload(){
    this.dead=false;
-   let raw=null;
-   try{raw=await this.loadData()}catch{new Notice('Lyra 设置未能读取，暂用默认值。')}
+   let raw=null;this.readFailed=false;
+   try{raw=await this.loadData()}catch{this.readFailed=true;new Notice('Lyra 设置未能读取，暂用默认值。')}
    if(this.dead)return;
+   this.savedPrefs=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
    this.options=lyraPrefs(raw);this.writes=Promise.resolve();this.desk=null;
    this.addSettingTab(new LyraTab(this.app,this));
    this.addCommand({id:'preferences',name:'外观与动效设置',callback:()=>this.preferences()});
@@ -112,7 +113,13 @@ class Lyra extends NexusHome{
    }
    if(!key||['showWeekNumbers','wordsPerDot','confirmDay'].includes(key))this.desk?.context?.repaintCalendar?.();
    if(!key||lyraColors[key])this.trackerNote?.refresh();
-   const saved={...this.options};
+   this.persist(this.options)
+ }
+ // Reordering never reapplies appearance settings. Both writers use the same
+ // queue and keep fields from older versions that Lyra does not edit.
+ persist(fields){
+   if(this.readFailed){new Notice('Lyra 未能读取原设置，本次修改暂不保存。');return}
+   const saved=this.savedPrefs={...this.savedPrefs,...fields};
    this.writes=this.writes.then(()=>this.saveData(saved)).catch(()=>new Notice('Lyra 设置未能保存。'))
  }
  onunload(){

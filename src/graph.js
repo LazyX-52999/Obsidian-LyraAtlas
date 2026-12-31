@@ -28,7 +28,7 @@ class NexusHome extends Plugin {
    this.dead=false;
    this.session=null;
    this.everShown=false;
-   this.addRibbonIcon('waypoints','Lyra · 知识图谱',()=>this.toggle());
+   this.graphIcon=this.addRibbonIcon('waypoints','Lyra · 知识图谱',()=>this.toggle());
    this.addCommand({id:'toggle',name:'显示或关闭知识图谱首页',callback:()=>this.toggle()});
    this.addCommand({id:'refresh',name:'刷新图谱与学习记录',callback:()=>this.show(false)});
    this.addCommand({id:'replay',name:'重播首页开场',callback:()=>this.show(true)});

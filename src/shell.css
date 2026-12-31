@@ -66,7 +66,7 @@ body.lyra-on .lyra-head kbd{margin-left:auto;border-radius:4px;padding:0 5px;bac
 body.lyra-on .lyra-head time{font:15px/1.2 var(--font-monospace);color:#e5e6eb;padding-left:16px;margin-right:4px;border-left:1px solid #2e2f32;letter-spacing:1px}
 /* Keep the native ribbon in its layout slot. Minimal can attach a floating
    ribbon, a frame cap and a hover margin to the left dock. Normalize all
-   three without changing Obsidian's saved order or hidden actions. */
+   three while keeping native visibility and drag controls. */
 body.lyra-on .app-container .horizontal-main-container .workspace-ribbon.lyra-rail{
  --ribbon-width:var(--lyra-rail-width);--ribbon-background:transparent;--ribbon-background-collapsed:transparent;
  --background-primary:#0f0f11;--background-secondary:#111113;--hider-ribbon-display:flex;

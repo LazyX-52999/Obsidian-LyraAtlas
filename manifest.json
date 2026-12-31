@@ -1,7 +1,7 @@
 {
   "id": "lazyx-nexus",
   "name": "Lyra Atlas",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "minAppVersion": "1.8.7",
   "description": "Explore notes in an interactive 3D graph, open daily notes from a calendar, and track a year of activity in a focused desktop workspace.",
   "author": "LazyX",

@@ -2,6 +2,16 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.5.2 · Lyra Atlas
+
+- The left ribbon now starts with the graph and local graph, followed by files, search, chat and activity tools. Settings and more appear at the end.
+- Drag buttons in the native ribbon as usual. Lyra remembers your order across restarts and restores late-loading tools to their places. Hidden actions stay hidden. Clicking a button does not save an order.
+
+### 中文
+
+- 左侧工具栏默认从主图谱、局部图谱、文件和搜索开始，设置与更多在底部。
+- 沿用原生拖动操作。调整顺序后自动保存到 Lyra 设置，重启后恢复，晚加载的按钮也会回到原位。保留隐藏状态，普通点击不会保存排序。
+
 ## 2.5.1 · Lyra Atlas
 
 - Restored the graph's opening animation on startup when motion is enabled. Press Esc to skip it or / to search. Returning from the editor stays immediate. The background remains static and no extra splash screen appears.

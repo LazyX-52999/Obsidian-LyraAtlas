@@ -31,7 +31,7 @@ function fixture(){
  function swap(){
    const group={};
    const vars=new Map(),classes=new Set();
-   rail={group,vars,classes,classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},
+   rail={group,vars,classes,querySelector:()=>null,classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},
      style:{setProperty:(k,v)=>vars.set(k,v),removeProperty:k=>vars.delete(k)},
      querySelectorAll:s=>s.includes('ribbon-action')?{length:icons.length+extra}:[group]};
    if(observer?.watching.has(workspace))observer.refresh();

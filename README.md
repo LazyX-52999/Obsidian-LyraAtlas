@@ -16,6 +16,8 @@ Search for **Lyra Atlas** by **LazyX** under **Settings → Community plugins �
 2. Press `/` to find a file or folder. Click a result to preview it, or double-click a note node to open it. The graph, directory and calendar return to an existing tab for that exact file path, even in another group. Only a file without an open tab gets a new one. Press `Esc` to step back.
 3. Choose **工作台** to write in Obsidian’s editor. Use the native ribbon to open files, search or reorder tools. **…** lists other tab groups. **专注** hides side panels. Click the Lyra logo to return to the graph.
 
+Drag a left ribbon button to change its position. Lyra remembers the order in its own `data.json` when the drag changes a button’s position. The first launch uses the default order. Hidden buttons stay hidden, and a plugin that loads later can reclaim its position. Use the native right-click menu to choose which buttons appear.
+
 The graph and workspace work without additional community plugins. In **Settings → Lyra Atlas**, turn off **工作台美化** for your usual workspace or **启动时显示知识图谱** to skip the graph on startup.
 
 A static graphite background keeps the focus on the notes. The local graph wakes on hover or drag. To keep it moving, enable **局部图谱持续运动**. Motion pauses during typing, IME composition and scrolling. Use the panel button beside **专注** or run **切换工作台信息栏** to show or hide the local graph, Tracker and calendar. On narrow windows the panel starts folded.
@@ -89,6 +91,7 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 *截图使用示例数据。左侧工具栏保留 Lyra、Obsidian 和第三方插件的入口，窗口较矮时可以上下滚动。*
 
+- **侧栏排序**　直接拖动左侧按钮，松开后自动记住位置。首次使用按默认顺序显示，此后优先恢复你的排列。稍后加载的按钮会回到预留位置。右键仍可选择显示哪些按钮。只有拖动改变顺序时才会将排列保存到 Lyra 的 `data.json`。
 - **切换标签组**　工作台一次展示一个编辑标签组。点击左侧的 **…** 切换到其他组中的标签。可用原生功能区的拖动和右键菜单管理图标。关闭“工作台美化”即可恢复原来的分栏显示。点击 Lyra 标志返回主图谱。
 - **查看相邻笔记**　局部图谱展示当前文件和最多 36 个直接关联的文件。悬停可查看文件名，底部显示仓库内路径，便于区分同名文件。双击节点或点击底部信息栏打开文件。
 - **留出写作空间**　点击顶栏“专注”旁边的面板按钮，或执行“切换工作台信息栏”命令，可单独收起和展开右侧信息栏。窄窗口默认收起。点击“专注”可同时收起辅助面板。

@@ -1,5 +1,5 @@
 // Keep each native leaf and ribbon action in its own container. Obsidian owns
-// ribbon order, the visibility menu, drag gestures and third-party callbacks.
+// the visibility menu, drag gestures and third-party callbacks.
 const {Menu:LyraMenu}=require('obsidian');
 const lyraRibbonItems=new WeakMap();
 const lyraTools=[
@@ -31,7 +31,7 @@ class LyraDesk {
  }
  // A trusted vault may restore its ribbon after the workbench mounts.
  // Register the actions with Obsidian even while the ribbon is detached.
- // Never create a second column, move native nodes or duplicate callbacks.
+ // Reuse the native column and its original callbacks.
  installTools(){
    const {plugin}=this;
    let tools=lyraRibbonItems.get(plugin);
@@ -68,6 +68,16 @@ class LyraDesk {
    for(const el of [main,workspace,rail])if(el)observer.observe(el,{childList:true});
    if(!rail)return;
    rail.classList.add('lyra-rail');
+   const actions=rail.querySelector('.side-dock-actions');
+   if(actions!==this.ribbonOrder?.group){
+     this.ribbonOrder?.destroy();
+     this.ribbonOrder=actions?new LyraRibbonOrder(this.plugin,actions,this.win,()=>this.bindRail()):null;
+   }
+   this.ribbonOrder?.restore();
+   // A native visibility toggle can change only the button's inline display.
+   if(actions)for(const item of actions.children){
+     observer.observe(item,{attributes:true,attributeFilter:['style','hidden']});
+   }
    for(const group of rail.querySelectorAll('.side-dock-actions,.side-dock-settings')){
      observer.observe(group,{childList:true});
    }
@@ -75,6 +85,7 @@ class LyraDesk {
    rail.style.setProperty('--lyra-action-count',String(Math.max(1,count)));
  }
  releaseRail(){
+   this.ribbonOrder?.destroy();this.ribbonOrder=null;
    this.rail?.classList.remove('lyra-rail');
    this.rail?.style.removeProperty('--lyra-action-count');
    this.rail=null;

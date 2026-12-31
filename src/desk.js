@@ -299,7 +299,7 @@ class LyraDesk {
  }
  async openNative(type){
    const leaf=this.ws.getLeavesOfType(type)[0];
-   if(!leaf){new Notice('请先在 Obsidian 中打开'+({'calendar':'日历','copilot-chat-view':' Copilot ','search':'搜索','file-explorer':'文件列表'}[type]||'对应')+'窗格。');return}
+   if(!leaf){new Notice('请先在 Obsidian 中打开'+({'copilot-chat-view':' Copilot ','search':'搜索','file-explorer':'文件列表'}[type]||'对应')+'窗格。');return}
    const left=leaf.containerEl.closest('.mod-left-split'),right=leaf.containerEl.closest('.mod-right-split');
    this.focus=false;this.expanded=false;
    if(left)this.left=type;

@@ -1415,7 +1415,7 @@ function controls(){
    $('.navback').innerHTML=icon('arrow-left','←')+'<span class="cut">'+(note?esc(zone.name):'全部文件夹')+'　/　<span class="destination">'+esc(note?note.name:zone.name)+'</span>'+(note?'':' · '+zone.notes.length+' 篇')+'</span>';
    $('.navback').setAttribute('aria-label',journey?'取消定位，返回全图':note?'返回'+zone.name:'返回全部文件夹')
  }
- $('.rail.left').innerHTML=tool('calendar','日记时间线','calendar-days','▦');
+ $('.rail.left').innerHTML=tool('month','打开日历','calendar-days','▦')+tool('calendar','日记时间线','history','◷');
  $('.rail.right').innerHTML=tool('in','放大','plus','＋')+tool('out','缩小','minus','−')+'<div class="divider"></div>'+tool('home','回到全局','scan','⊙')+tool('motion',play?'暂停运镜':'继续运镜',play?'pause':'play',play?'Ⅱ':'▷');
  $('.corner').innerHTML='<button class="label-switch" data-do="labels" aria-pressed="'+labelsOn+'" data-tooltip="'+(labelsOn?'隐藏名称':'显示名称')+'">'+icon(labelsOn?'eye':'eye-off',labelsOn?'◉':'○')+'<span>名称</span></button><button class="label-switch" data-do="attachments" aria-pressed="'+attachments+'" data-tooltip="'+(attachments?'隐藏附件':'显示附件')+'">'+icon('paperclip','▤')+'<span>附件</span></button><button class="reset-net" data-do="restore">'+icon('network','⌘')+'还原布局</button>'+tool('replay','重播启动动画','rotate-ccw','↺')+tool('focus',shell.classList.contains('focus')?'显示概览':'沉浸模式',shell.classList.contains('focus')?'minimize':'maximize','⛶');
  uiIcons()
@@ -1463,6 +1463,7 @@ function action(id){
   case 'focus':hidePanel();shell.classList.toggle('focus');controls();break;
   case 'motion':play=!play;pauseUntil=0;clearTip();controls();break;
   case 'today':{const f=stats.dailyPath&&app.vault.getAbstractFileByPath(stats.dailyPath);if(f)plugin.open(f,session);break}
+  case 'month':plugin.showCalendar();break;
   case 'calendar':
     if(cal)chooseGroup(cal);
     else new Notice('尚无日记，创建日记后可在此查看时间线。');
@@ -1508,7 +1509,9 @@ root.addEventListener('pointerdown',e=>{
  if(dockModes.includes(panelMode)&&!e.target.closest('.panel,.unit'))hidePanel()
 });
 document.addEventListener('keydown',e=>{
- if(!session.alive()||e.isComposing||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(!session.alive()||plugin.calendarModal||e.isComposing||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey)return;
+ // Obsidian may dismiss a modal in its own capture handler before ours.
+ if(e.composedPath().some(n=>n.classList?.contains('modal-container')))return;
  if(document.activeElement!==session.host&&document.activeElement!==document.body)return;
  const pressed=e.composedPath()[0];if(pressed===input||e.key==='Enter'&&pressed.matches('input,button'))return;
  if(!['/','Escape','Enter'].includes(e.key))return;
@@ -1726,7 +1729,7 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();const p=local(e);zoom(Mat
 // has no frame loop. Input preempts the decorative motion timer.
 let lastTime=0,frame=0,delay=0,painting=false;
 const keys=Object.keys(cam);
-const ready=()=>root.isConnected&&session.alive()&&visible&&!document.hidden;
+const ready=()=>root.isConnected&&session.alive()&&!session.calendarOpen&&visible&&!document.hidden;
 const drifting=()=>play&&!drag&&!hover&&!panelMode&&results.hidden;
 function invalidate(){
  dirty=true;
@@ -1786,7 +1789,7 @@ function syncVisibility(){
  clearTimeout(delay);delay=0;
  if(frame)cancelAnimationFrame(frame);
  frame=0;lastTime=0;
- if(visible&&!document.hidden&&session.alive()){frame=requestAnimationFrame(step)}
+ if(ready()){frame=requestAnimationFrame(step)}
 }
 document.addEventListener("visibilitychange",syncVisibility,{signal:listeners.signal});
 session.updateLinks=()=>{if(session.alive()){reindex();invalidate()}};
@@ -1800,6 +1803,7 @@ session.dispose(()=>{
 });
 const ro=new ResizeObserver(()=>{if(abs(map.clientWidth-W)>.6||abs(map.clientHeight-H)>.6)resize()});ro.observe(map);session.dispose(()=>ro.disconnect());
 const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;invalidate();syncVisibility()});io.observe(root);session.dispose(()=>io.disconnect());
+session.syncVisibility=syncVisibility;
 session.home=()=>{closeSearch();hidePanel();resetView()};
 session.locate=file=>{const n=byPath.get(file?.path);if(n)chooseNote(n)};
 refreshRecent();resize();controls();chromeAt(intro);paint();watchDaily();

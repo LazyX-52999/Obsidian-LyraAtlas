@@ -1,11 +1,11 @@
 // Only plugin preferences are persisted, and only after an explicit user change.
 const lyraColors={javaHeat:'#e8ebf4',algoHeat:'#b5c0d6',wordsHeat:'#c7c8d0',workoutHeat:'#ddcfc2',javaBar:'#d5dbe8',algoBar:'#acb6c9',weightLine:'#eaebf1',trendLine:'#bda78e'};
 const lyraHeat=o=>[o.javaHeat,o.algoHeat,o.wordsHeat,o.workoutHeat];
-const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:72,trans:22,ambient:false,alwaysLocal:false,sidePanel:true,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#e2e6f1',size:16});
+const LYRA_DEFAULTS=()=>({...lyraColors,enabled:true,home:true,intensity:72,trans:22,ambient:false,alwaysLocal:false,sidePanel:true,showWeekNumbers:true,confirmDay:false,wordsPerDot:250,dim:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,speed:.6,accent:'#e2e6f1',size:16});
 function lyraPrefs(data){
  const o=LYRA_DEFAULTS();
  for(const k of Object.keys(o))if(typeof o[k]==='boolean'&&typeof data?.[k]==='boolean')o[k]=data[k];
- for(const [key,min,max] of [['intensity',0,100],['trans',0,85],['speed',.3,2],['size',12,26]]){
+ for(const [key,min,max] of [['wordsPerDot',0,1000],['intensity',0,100],['trans',0,85],['speed',.3,2],['size',12,26]]){
    if(Number.isFinite(data?.[key]))o[key]=Math.max(min,Math.min(max,data[key]));
  }
  for(const key of ['accent',...Object.keys(lyraColors)])if(/^#[a-fA-F0-9]{6}$/.test(data?.[key]))o[key]=data[key];
@@ -33,6 +33,10 @@ function lyraPreferences(plugin,container){
  toggle('alwaysLocal','局部图谱持续运动','关闭后只在鼠标进入或拖动图谱时运动。可随时拖动节点。');
  toggle('dim','输入时减弱背景','降低背景亮度，让文字保持清晰。');
  toggle('sidePanel','默认展开信息栏','也可在顶栏临时收起或展开，保留原生编辑器与工具栏。');
+ container.createEl('h3',{text:'日历'});
+ toggle('showWeekNumbers','显示周号','选择周号可浏览整周日记，创建周记前会确认保存位置。');
+ toggle('confirmDay','新建日记前确认','关闭时点击空日期直接创建日记。浏览和预览不会写入。');
+ slide('wordsPerDot','每个实心点代表的字数（0 仅标记是否有日记）',0,1000,50,' 字');
  container.createEl('h3',{text:'活动追踪配色'});
  const colorNames=['Java 热力图','算法热力图','英语热力图','健身热力图','Java 时长柱状图','算法时长柱状图','体重折线','体重趋势线'];
  Object.keys(lyraColors).forEach((key,i)=>new Setting(container).setName(colorNames[i]).addColorPicker(c=>c.setValue(values[key]).onChange(v=>plugin.change(key,v))));
@@ -60,6 +64,10 @@ class Lyra extends NexusHome{
    this.addCommand({id:'focus',name:'切换专注模式',callback:()=>this.tool('focus')});
    this.addCommand({id:'locate',name:'在三维图谱中定位当前笔记',callback:()=>this.show(false,this.app.workspace.getActiveFile())});
    this.dayCache=new Map();
+   this.calendarCache=new Map();
+   this.addCommand({id:'calendar',name:'打开日历',callback:()=>this.showCalendar()});
+   this.addCommand({id:'calendar-today',name:'在日历中定位今天',callback:()=>this.showCalendar(dayInShanghai())});
+   this.addCommand({id:'calendar-week',name:'查看本周日记和周记',callback:()=>this.showCalendar(dayInShanghai(),true)});
    if(this.options.home&&!this.app.workspace.layoutReady)this.beginIntro();
    super.onload()
  }
@@ -120,6 +128,11 @@ class Lyra extends NexusHome{
    try{desk.mount(startHome);this.desk=desk}
    catch(err){desk.destroy();console.error('[Lyra] Workbench',err);new Notice('Lyra 工作台未能加载，已保留原有界面。')}
  }
+ showCalendar(day,week=false){
+   if(this.dead||this.calendarModal)return;
+   this.calendarModal=new LyraCalendar(this,day,week?lyraWeek(day).start:null);
+   this.calendarModal.open();
+ }
  openDay(day,openFile){return lyraOpenDay(this,day,openFile)}
  tool(action){
    this.hide();
@@ -140,12 +153,14 @@ class Lyra extends NexusHome{
      if(this.desk&&(!key||key==='sidePanel'))this.desk.folded=!this.options.sidePanel;
      this.desk?.apply();if(!key||lyraColors[key])this.desk?.context?.repaint?.()
    }
+   if(!key||['showWeekNumbers','wordsPerDot','confirmDay'].includes(key))this.desk?.context?.repaintCalendar?.();
    if(!key||lyraColors[key])this.trackerNote?.refresh();
    const saved={...this.options};
    this.writes=this.writes.then(()=>this.saveData(saved)).catch(()=>new Notice('Lyra 设置未能保存。'))
  }
  onunload(){
    this.app.workspace.containerEl.ownerDocument.body.classList.remove('lyra-ready');
+   this.calendarConfirm?.close();this.calendarModal?.close();this.calendarCache?.clear();
    this.endIntro();this.trackerNote?.destroy();this.dayCache?.clear();this.quick?.close();super.onunload();this.desk?.destroy();this.desk=null;this.layoutReady=false
  }
 }

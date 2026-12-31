@@ -160,6 +160,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      run();
      if(graphDirty)queueGraph();
      if(dirty)queueLoad();
+     else if(mode==='calendar'&&marksPending)calendar();
    }
  }
  function endDrag(e){
@@ -292,13 +293,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    for(const p of bodies)p.k=.021/Math.pow(Math.max(1,p.degree),.68);
    last=0;settling=0;paint();run();
  }
- function readIndex(){
-   days.clear();
-   for(const f of vault.getMarkdownFiles()){
-     if(!f.path.startsWith(folder)||!/^\d{4}-\d\d-\d\d$/.test(f.basename))continue;
-     if(f.path===folder+f.basename+'.md'||!days.has(f.basename))days.set(f.basename,f.path);
-   }
- }
+ function readIndex(){lyraIndexDays(vault,folder,days)}
  // One floating label shared by the calendar and the full-year heatmap.
  // The button's hidden text is its accessible name. Neither Electron's
  // title popup nor Obsidian's aria-label popup competes with this label.
@@ -307,7 +302,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  tray.append(hint);
  const dismissHint=()=>{hint.hidden=true};
  function dayHint(e){
-   const b=e.target.closest?.('button[data-day]');
+   const b=e.target.closest?.('button[data-day],button[data-week]');
    if(!b||e.pointerType==='touch'||(e.type==='focusin'&&!b.matches(':focus-visible')))return;
    const box=tray.getBoundingClientRect(),r=b.getBoundingClientRect();
    hint.textContent=b.querySelector('.lyc-sr').textContent;
@@ -325,17 +320,38 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    const attrs=entry?' tabindex="-1"'+(exists?'':' aria-disabled="true"'):'';
     return '<button type="button" class="'+cls+(exists?' lyc-has-note':'')+'" data-day="'+day+'"'+attrs+' style="'+style+'"><span class="lyc-sr">'+day+' · '+title+'</span>'+(entry?'':'<span aria-hidden="true">'+content+'</span>')+'</button>';
  }
+ let calendarRev=0,calendarFocus=today,lastCalendarFile=null,marksPending=false;
  function calendar(){
    dismissHint();
-   const start=utc(month+'-01'), date=new Date(start), last=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+   const grid=$('.lyc-days'),current=active?.path;
+   const prev=grid.contains(doc.activeElement)?doc.activeElement.dataset.day:null;
+   if(!calendarFocus.startsWith(month))calendarFocus=today.startsWith(month)?today:month+'-01';
    $('[data-lyc=now]').textContent=month.slice(0,4)+' 年 '+Number(month.slice(5))+' 月';
-   let html=Array.from('一二三四五六日',x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat((date.getUTCDay()+6)%7);
-   for(let i=1;i<=last;i++){
-     const day=fmt(start+(i-1)*DAY);
-     html+=dateCell(day,day===today?'lyc-today':'',i,days.has(day)?'打开日记':'创建日记');
+   grid.classList.toggle('with-weeks',settings.showWeekNumbers);
+   grid.innerHTML=lyraMonthMarkup(month,days,today,calendarFocus,current,settings.showWeekNumbers);
+   if(prev)grid.querySelector('[data-day="'+prev+'"]')?.focus({preventScroll:true});
+   const version=++calendarRev;
+   marksPending=mode==='calendar';
+   if(marksPending&&!busy&&visible()){
+     const valid=()=>live()&&visible()&&!busy&&mode==='calendar'&&version===calendarRev;
+     void lyraMonthDetails(plugin,grid,days,valid).then(()=>{if(valid())marksPending=false});
    }
-   $('.lyc-days').innerHTML=html;
  }
+ watch($('.lyc-days'),'keydown',e=>{
+   if(!e.target.dataset.day||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+   if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!e.repeat)openDay(e.target.dataset.day);return}
+   const next=lyraMoveDate(e.target.dataset.day,e.key);
+   if(!next||next<'1000-01-01'||next>'9999-12-31')return;
+   e.preventDefault();e.stopPropagation();
+   calendarFocus=next;
+   if(!next.startsWith(month)){month=next.slice(0,7);calendar()}
+   const b=$('.lyc-days [data-day="'+next+'"]');
+   if(b){e.target.tabIndex=-1;b.tabIndex=0;b.focus()}
+ });
+ watch($('.lyc-days'),'contextmenu',e=>{
+   const day=e.target.closest('button[data-day]')?.dataset.day;
+   if(day)lyraDayMenu(app,e,days.get(day),()=>openDay(day));
+ });
  function showYear(){
    const button=$('[data-lyc=year]');
    button.textContent=String(year);
@@ -449,7 +465,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    $('.lyc-track').hidden=!isTrack;$('.lyc-cal').hidden=isTrack;
    for(const id of ['calendar','track'])$('[data-lyc='+id+']').setAttribute('aria-pressed',String(id===mode));
    $('.lyc-years').hidden=!isTrack;
-   expand.setAttribute('aria-label',isTrack?'打开 Tracker':'打开 Calendar');
+   expand.setAttribute('aria-label',isTrack?'打开 Tracker':'展开日历');
    if(isTrack)positionYear();
    expand.hidden=isTrack&&!get(trackerPath);
  }
@@ -466,12 +482,15 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
        if(!alive()||!result){dirty=true;return}
        stats=result;indexDirty=false;heat();
      }else{
+       let refreshMonth=false;
        for(const day of editedDays){
          if(!stats.dates.includes(day))continue;
          const result=await nexusStats(app,day,{days:1,cache:dayCache,alive,dayIndex:days});
          if(!alive()||!result){dirty=true;return}
          patchDay(day,result);
+         if(mode==='calendar'&&day.startsWith(month))refreshMonth=true;
        }
+       if(refreshMonth)calendar();
      }
      editedDays.clear();
    }catch{
@@ -519,6 +538,15 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      active=file;activePathName=file?.path;
    }
    if(!visible())return;
+   if(mode==='calendar'&&file!==undefined&&lastCalendarFile!==(file?.path||null)){
+     lastCalendarFile=file?.path||null;
+     const mark=$('.lyc-days .lcal-open');
+     const target=file?.path&&days.get(file.basename)===file.path?file.basename:null;
+     if((mark?.dataset.day||null)!==target){
+       mark?.classList.remove('lcal-open');
+       if(target){calendarFocus=target;month=target.slice(0,7);calendar()}
+     }
+   }
    const now=dayInShanghai();
    if(now!==today){
      if(month===today.slice(0,7))month=now.slice(0,7);
@@ -537,7 +565,11 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      $('.lyc-local').scrollIntoView?.({block:'nearest'});refresh();return;
    }
    mode=name==='calendar'?'calendar':'track';
+   if(mode==='calendar'&&active?.path&&days.get(active.basename)===active.path&&lastCalendarFile!==active.path){
+     lastCalendarFile=active.path;calendarFocus=active.basename;month=calendarFocus.slice(0,7);
+   }
    updateTabs();refresh();
+   if(mode==='calendar')calendar();
  }
  function open(f){if(f?.path&&get(f.path)===f)openFile(f)}
  el.addEventListener('click',event=>{
@@ -556,7 +588,8 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(lyc==='graph'){openGraph(selected||active||undefined);return}
    closePreview();
    if(lyc==='copilot')openNative('copilot-chat-view');
-   else if(lyc==='expand'){if(mode==='track')open(get(trackerPath));else openNative('calendar')}
+   else if(lyc==='expand'){if(mode==='track')open(get(trackerPath));else plugin.showCalendar(calendarFocus)}
+   else if(b.dataset.week)plugin.showCalendar(b.dataset.week,true);
    else if(lyc==='track'||lyc==='calendar')select(lyc);
    else if(pick!==undefined){if(category!==Number(pick)){category=Number(pick);heat()}}
    else if(day){
@@ -565,9 +598,8 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    }
    else if(lyc==='prev-year'||lyc==='next-year'||lyc==='year')switchYear(lyc==='year'?Number(today.slice(0,4)):year+(lyc==='prev-year'?-1:1));
    else if(lyc==='prev'||lyc==='next'||lyc==='now'){
-     const d=new Date(utc(month+'-01'));
-     d.setUTCMonth(d.getUTCMonth()+(lyc==='prev'?-1:1));
-     month=lyc==='now'?today.slice(0,7):fmt(+d).slice(0,7);calendar();
+     calendarFocus=lyc==='now'?today:lyraShiftMonth(calendarFocus,lyc==='prev'?-1:1);
+     month=calendarFocus.slice(0,7);calendar();
    }
  },{signal:events.signal});
  el.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview()},{signal:events.signal});
@@ -591,5 +623,5 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  }
  signal?.addEventListener('abort',destroy,{once:true});
  updateTabs();heat();refresh(workspace.getActiveFile?.()||null);
- return {refresh,select,destroy,repaint:heat,setBusy};
+ return {refresh,select,destroy,repaint:heat,repaintCalendar:calendar,setBusy};
 }

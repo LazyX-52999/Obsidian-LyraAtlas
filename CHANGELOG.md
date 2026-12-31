@@ -2,6 +2,20 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.4.0 · Lyra Atlas
+
+- Open the built-in calendar from the graph, the workspace or the **打开日历** command. The separate Calendar plugin is optional. The graph keeps its diary timeline and pauses drawing while the calendar is open.
+- Browse months and years, jump to today, preview a day and navigate with arrow keys or Page Up / Page Down. Filled dots show diary length, hollow dots indicate unfinished tasks.
+- Select an ISO week to browse seven days. Opening an existing week reuses its note. Creating a new weekly note requires a separate action and confirmation of the destination.
+- Empty dates retain one-click daily creation by default. Enable **新建日记前确认** for an extra prompt. The plugin does not disable other plugins, switch themes or import their preferences.
+
+### 中文
+
+- 工作台、图谱与命令面板都可打开内置日历，不再依赖 Calendar 插件。图谱保留日记时间线，展开日历时暂停绘制。
+- 支持切换月份、年份、回到今天、悬停预览、键盘跨月。实心点表示日记篇幅，空心点表示仍有待办。
+- 选择周号查看一周日记。已有周记可直接打开，新建周记需要单独点击并确认位置。
+- 点击空日期默认直接创建日记，可打开“新建日记前确认”。插件本身不会更换主题、停用其他插件或导入它们的偏好。
+
 ## 2.3.0 · Lyra Atlas
 
 - The graph, editor, activity panels and optional startup screen now share a near-black background and silver edges. The top bar lets you fold the information panel without leaving the editor. Narrow windows start with the panel folded.

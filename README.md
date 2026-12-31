@@ -20,11 +20,16 @@ The graph and workspace work without additional community plugins. In **Settings
 
 The workspace background stays still by default. The local graph wakes on hover or drag. Enable **工作台光影漂移** and **局部图谱持续运动** independently for continuous motion. Both pause during typing, IME composition and scrolling. Use the panel button beside **专注** or run **切换工作台信息栏** to show or hide the local graph, Tracker and calendar. On narrow windows the panel starts folded.
 
+### Calendar
+
+Use the calendar button on the graph, expand the calendar in the workspace or run **打开日历** from the command palette. No additional calendar plugin is required. Use arrow keys for days and weeks, Page Up and Page Down for months and Enter to open a date. Hover or focus to preview a note. Filled dots estimate length and a hollow dot marks pending tasks.
+
 ### Daily notes and privacy
 
-Lyra reads filenames, paths, links, previews, daily notes and the selected template locally. It sends no telemetry or vault data over the network. Changing settings saves plugin preferences. Two actions can write note content.
+Lyra reads filenames, paths, links, previews, daily notes and the selected template locally. It sends no telemetry or vault data over the network. Changing settings saves plugin preferences. The following actions can write note content.
 
-- **Clicking an empty calendar date creates a daily note immediately.** Lyra checks Periodic Notes with daily notes enabled, then the core Daily notes plugin. With no configured folder it uses an existing `Calendar/Journal/Daily/` folder or the vault root. An explicitly empty folder selects the root. The folder must exist. New notes use `YYYY-MM-DD.md`. A template containing `<%` requires Templater with its new-file trigger enabled. Use trusted templates only.
+- **Clicking an empty date creates a daily note immediately by default.** Turn on **新建日记前确认** to ask first. Lyra checks Periodic Notes with daily notes enabled, then the core Daily notes plugin. With no configured folder it uses an existing `Calendar/Journal/Daily/` folder or the vault root. An explicitly empty folder selects the root. The folder must exist. New notes use `YYYY-MM-DD.md`. A template containing `<%` requires Templater with its new-file trigger enabled. Use trusted templates only.
+- **Creating a weekly note requires confirmation.** Click a week number to browse it, then use **创建周记** and check the destination. ISO week names use `GGGG-[W]WW`. Lyra uses the vault root by default or the weekly folder and template from Periodic Notes when enabled.
 - **Checking or unchecking an item in 今日概览 changes the matching line in today’s note.** Tasks are grouped by heading. If Tasks is enabled, the change can include a completion date. If Lyra detects conflicting edits, run **刷新图谱与学习记录** before trying again. Handle recurring tasks that create extra lines directly in the editor.
 
 Other plugins such as Templater, Copilot and sync tools have their own permissions and data policies.
@@ -48,13 +53,13 @@ To show the silver startup effect while Obsidian loads plugins, save [Lyra Start
 
 如需手动安装，从[同一版本的发布页](https://github.com/LazyX-52999/Obsidian-LyraAtlas/releases/latest)下载 `main.js` 和 `manifest.json`，放入仓库的 `.obsidian/plugins/lazyx-nexus/`。重启 Obsidian，在“设置 → 第三方插件”启用 Lyra Atlas。升级时保留已有的 `data.json`，只替换这两个文件。
 
-Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与模板，不上传仓库数据或使用统计。更改插件设置时会保存偏好。**点击月历空白日期会创建日记，勾选或取消勾选“今日概览”中的任务会改动当日日记的对应行。** 其他插件的联网、同步及脚本行为由各自的设置决定。
+Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与模板，不上传仓库数据或使用统计。更改插件设置时会保存偏好。**点击月历空白日期默认会创建日记，新建周记前会确认路径，勾选或取消勾选“今日概览”中的任务会改动当日日记的对应行。** 其他插件的联网、同步及脚本行为由各自的设置决定。
 
 ### 先找一篇笔记
 
 首页的大节点使用顶层文件夹的实际名称。单击大节点即可查看其中的笔记，包括子目录里的笔记。根目录下的文件归入以仓库命名的节点。全局视图会精简密集节点，背景细网只表现空间层次，关联数只统计 Obsidian 已解析的文件关系。
 
-按 `/` 输入文件名、路径、文件夹名或日期。单击结果，镜头会逐步移向目标并显示摘要。双击笔记节点，或在选中笔记后按 `Enter`，即可在新标签页打开。按 `Esc` 可以逐层返回。要搜索笔记正文，请使用工作台左侧的原生搜索。点击首页底部的“最近编辑”可展开最近修改的 10 篇笔记，点击左侧日历图标可进入日记时间线。
+按 `/` 输入文件名、路径、文件夹名或日期。单击结果，镜头会逐步移向目标并显示摘要。双击笔记节点，或在选中笔记后按 `Enter`，即可在新标签页打开。按 `Esc` 可以逐层返回。要搜索笔记正文，请使用工作台左侧的原生搜索。点击首页底部的“最近编辑”可展开最近修改的 10 篇笔记，左侧日历图标打开月历，时钟图标进入日记时间线。
 
 ### 在工作台继续写作
 
@@ -66,17 +71,27 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 - **查看相邻笔记**　局部图谱展示当前文件和最多 36 个直接关联的文件。悬停可查看文件名，底部显示仓库内路径，便于区分同名文件。双击节点或点击底部信息栏打开文件。
 - **留出写作空间**　点击顶栏“专注”旁边的面板按钮，或执行“切换工作台信息栏”命令，可单独收起和展开右侧信息栏。窄窗口默认收起。点击“专注”可同时收起辅助面板。
 - **按需开启动效**　工作台默认使用静态银灰背景，鼠标进入局部图谱或拖动节点时图谱开始运动。在“设置 → Lyra Atlas”中可分别开启“工作台光影漂移”和“局部图谱持续运动”。输入、选词和滚动期间会暂停动效。
-- **可选入口**　内置月历和热力图可独立使用。跳转到 Calendar 或 Copilot 需要对应插件已启用并有可用窗格。存在 `Calendar/Tracker.md` 时，Tracker 标题栏会提供打开原笔记的入口。
+- **可选入口**　内置月历和热力图可独立使用。展开日历无需安装其他日历插件。跳转到 Copilot 需要启用该插件并有可用窗格。存在 `Calendar/Tracker.md` 时，Tracker 标题栏会提供打开原笔记的入口。
 
 ### 可选的启动动画
 
 如果希望在加载插件时就看到银色轮廓动画，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 或发布页附件 `Lyra.Startup.css` 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。效果从 Obsidian 读取仓库样式后开始。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
 
+### 使用内置日历
+
+![展开日历、日记标记和任务预览](./images/calendar.png)
+
+- **打开**　在工作台选择“日历”，点击右上角箭头展开。也可以在图谱左侧点击日历，或从命令面板执行“打开日历”“在日历中定位今天”“查看本周日记和周记”。关闭工作台美化后，命令仍可使用。
+- **浏览**　单箭头换月，双箭头换年，“今天”回到当日。悬停或聚焦日期可查看摘要。按左右键移动一天，上下键移动一周，Page Up 和 Page Down 切换月份，回车打开，Esc 关闭。右键已有日期可调出文件菜单。
+- **标记**　有日记的日期至少有一个实心点，按每 250 字一个点估算，最多五个。空心点表示有未完成任务。可在设置中调整每点字数或隐藏周号。摘要忽略笔记属性与常见代码块，超过 1 MiB 的日记只标记是否存在。
+- **周记**　周一为一周开始，周号按 ISO 周年计算。点周号只浏览当周。打开已有周记时优先查找指定位置，再检查子目录。未开启 Periodic Notes 周记时使用仓库根目录和 `GGGG-[W]WW`，如 `2026-W01.md`。已开启时沿用目录和模板，接受 `GGGG-[W]WW` 或 `gggg-[W]ww`，均按 ISO 周命名。新建前始终确认保存位置。自定义格式不匹配时停止创建。
+- **替换 Calendar**　Lyra 不会代为停用插件。建议先核对日记目录、模板及确认选项。需要独立 Calendar 窗格的用户仍可保留它。
+
 ### 配置日历
 
 日历优先使用已启用日记的 Periodic Notes 设置，其次读取 Obsidian 核心插件“日记”的设置。没有指定目录时，优先使用已有的 `Calendar/Journal/Daily/`，否则使用仓库根目录。明确将文件夹设为空时，也使用仓库根目录。修改目录后重新加载 Lyra，可让日期标记和活动索引同步更新。
 
-**点击前请确认目录和模板。** 有标记的日期直接打开日记。点击空白日期会立即创建并打开一篇日记。Lyra 先查找目标目录中的同名笔记，再查找子目录。新笔记直接写入目标目录。该目录须已存在，文件名格式仅支持 `YYYY-MM-DD`，例如 `2026-03-08.md`。
+**点击前请确认目录和模板。** 有标记的日期直接打开日记。默认点击空白日期立即创建并打开一篇日记。若要先确认保存位置，请在 Lyra 设置中开启“新建日记前确认”。Lyra 先查找目标目录中的同名笔记，再查找子目录。新笔记直接写入目标目录。该目录须已存在，文件名格式仅支持 `YYYY-MM-DD`，例如 `2026-03-08.md`。
 
 没选模板时，新日记为空。指定模板后，请使用仓库内的 Markdown 文件。Lyra 支持以下占位符。
 

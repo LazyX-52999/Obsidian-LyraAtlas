@@ -35,39 +35,41 @@ async function lyraDailyText(app,config,day) {
   const selected=moment(day,'YYYY-MM-DD',true);
   return text.replace(/\{\{\s*(title|time|date|yesterday|tomorrow)\s*(?::([^}]+))?\}\}/gi,(_,token,format)=>{
     const key=token.toLowerCase();
-    if(key==='title')return day;
+    if(key==='title')return config.key||day;
     if(key==='time')return moment().format(format?.trim()||'HH:mm');
     const offset=key==='yesterday'?-1:key==='tomorrow'?1:0;
     return selected.clone().add(offset,'days').format(format?.trim()||'YYYY-MM-DD');
   });
 }
-async function lyraOpenDay(plugin,day,openFile) {
+async function lyraOpenDay(plugin,day,openFile,week=null,alive=()=>!!plugin.desk&&!plugin.dead) {
   if(plugin.dead||!/^\d{4}-\d\d-\d\d$/.test(day)||!moment(day,'YYYY-MM-DD',true).isValid())return;
-  const app=plugin.app,vault=app.vault,config=lyraDaily(app);
-  if(!config.valid){new Notice('日记或模板路径无效，请检查日记设置。');return}
+  const app=plugin.app,vault=app.vault,config=week||lyraDaily(app);
+  if(!week&&!config.valid){new Notice('日记或模板路径无效，请检查日记设置。');return}
   const {folder}=config;
-  const target=folder+day+'.md';
+  const key=week?.key||day, target=folder+key+'.md';
   const pending=plugin.pendingDays??=new Map();
   if(pending.has(target))return pending.get(target);
   const visit=async()=>{
-    let file=lyraFindDay(vault,folder,day);
+    let file=lyraFindDay(vault,folder,key);
     if(!file){
-      if(config.format!=='YYYY-MM-DD')throw Error('Lyra 暂时只支持 YYYY-MM-DD 日记格式，未创建文件。');
+      if(!week&&config.format!=='YYYY-MM-DD')throw Error('Lyra 暂时只支持 YYYY-MM-DD 日记格式，未创建文件。');
       if(folder&&!vault.getAbstractFileByPath(folder.slice(0,-1))?.children)
-        throw Error('找不到日记文件夹，请核对日记设置。');
+        throw Error(week?'找不到周记文件夹，请核对周记设置。':'找不到日记文件夹，请核对日记设置。');
+      if((week||plugin.options?.confirmDay)&&!await lyraConfirmNote(plugin,target,!!week))return;
+      if(!alive())return;
       const text=await lyraDailyText(app,config,day);
-      if(plugin.dead||!plugin.desk)return;
-      file=lyraFindDay(vault,folder,day);
+      if(!alive())return;
+      file=lyraFindDay(vault,folder,key);
       if(!file){
         try{file=await vault.create(target,text)}
         catch(error){
-          file=lyraFindDay(vault,folder,day);
+          file=lyraFindDay(vault,folder,key);
           if(!file)throw Error('日记创建失败，请检查目录和写入权限。',{cause:error});
         }
       }
     }
     if(file.extension!=='md')throw Error('日记路径已被其他文件占用。');
-    if(!plugin.dead&&plugin.desk)await openFile(file);
+    if(alive())await openFile(file);
   };
   const job=Promise.resolve().then(visit).catch(error=>{
     if(!plugin.dead)new Notice(error.message||'日记打开失败。')

@@ -1,0 +1,59 @@
+.modal.lyra-calendar-modal {
+  --bold-color:inherit;--italic-color:inherit;
+  width:min(530px,94vw);max-width:94vw;max-height:94vh;overflow-y:auto;
+  padding:23px 26px 21px;box-sizing:border-box;color:#e4e5ea;
+  background:radial-gradient(ellipse at 0% 0%,#27282d,transparent 52%),linear-gradient(153deg,#131315,#0b0b0d);
+  border:1px solid #404045;border-top-color:#6a6b73;border-radius:22px;
+  box-shadow:inset 0 1px #dadbdf17,0 24px 70px #0008;
+  font:14px/1.5 var(--font-interface);font-variant-numeric:tabular-nums;
+}
+.lyra-calendar-modal .modal-content :is(strong,i){color:inherit}
+.lyra-calendar-modal .modal-header{margin:0 0 12px;padding:0}
+.lyra-calendar-modal .modal-title{font-size:13px;letter-spacing:.12em;color:#babac1;font-weight:500}
+.lyra-calendar-modal .modal-close-button{top:12px;right:12px;color:#babac2}
+.lyra-calendar-modal .modal-content{padding:0;overflow:visible}
+.lyra-calendar-modal .modal-content button {
+  display:flex;align-items:center;justify-content:center;position:relative;width:100%;
+  min-width:0;border-radius:10px;padding:0;margin:0;font:inherit;font-variant-numeric:tabular-nums;
+  height:auto;cursor:pointer;background:none;border:1px solid transparent;color:inherit;box-shadow:none
+}
+.lyra-calendar-modal .modal-content button:hover{background:#c6c9d018;color:#fff}
+.lyra-calendar-modal .modal-content button:focus-visible{outline:1px solid #c8ccd4;outline-offset:-1px}
+.lyra-calendar-modal .lcal-head{display:flex;align-items:center;gap:4px}
+.lyra-calendar-modal .lcal-head strong{flex:1;font-size:clamp(16px,3.6vw,23px);font-weight:580;letter-spacing:-.035em}
+.lyra-calendar-modal .lcal-head button{width:30px;height:30px;color:#d0d1d8;font-size:12px}
+.lyra-calendar-modal .lcal-head [data-symbol]{display:flex}
+.lyra-calendar-modal [data-symbol] svg{width:16px;height:16px}
+.lyra-calendar-modal .lcal-head :is([data-cal=today],[data-cal=weekly]){width:auto;padding:0 10px;border:1px solid #444448;background:#ffffff09}
+.lyra-calendar-modal .lcal-dates{margin:14px 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:clamp(37px,6.2vh,49px);gap:3px}
+.lyra-calendar-modal .lcal-dates.with-weeks{grid-template-columns:.7fr repeat(7,minmax(0,1fr))}
+.lyra-calendar-modal .lcal-dates>span,.lyra-calendar-modal .lcal-dates .lcal-week{align-self:center;text-align:center;font-size:12px;color:#9c9da5}
+.lyra-calendar-modal .lcal-dates .lcal-week{height:100%;color:#9c9da5;font-size:11px}
+.lyra-calendar-modal .lcal-dates [data-day]{font-size:15px;padding-bottom:6px;color:#9b9ca4}
+.lyra-calendar-modal .lcal-dates .lyc-has-note{color:#efeff3;background:#d7d9e00a}
+.lyra-calendar-modal .lcal-dates .lcal-open{border-color:#5e6066}
+.lyra-calendar-modal .lcal-dates button.lyc-today{color:#0b0b0e;background:linear-gradient(145deg,#fff,#b9bbc5);font-weight:650;box-shadow:0 4px 18px #c5c6d120}
+.lyra-calendar-modal .lcal-dots{display:flex;justify-content:center;gap:2px}
+.lyra-calendar-modal .lcal-dates .lcal-dots{position:absolute;bottom:15%}
+.lyra-calendar-modal .lcal-dots i,.lyra-calendar-modal .lcal-legend i{background:currentColor;width:4px;height:4px;border-radius:50%;box-sizing:border-box}
+.lyra-calendar-modal .lcal-dots i.lcal-todo,.lyra-calendar-modal .lcal-legend i.lcal-todo{background:none;border:1px solid}
+.lyra-calendar-modal .lcal-legend{display:flex;align-items:center;gap:14px;color:#a7a7af;font-size:12px}
+.lyra-calendar-modal .lcal-legend span{display:flex;align-items:center;gap:6px}
+.lyra-calendar-modal .lcal-legend i{width:6px;height:6px}
+.lyra-calendar-modal .lcal-legend small{font-size:inherit;margin-left:auto}
+.lyra-calendar-modal .lcal-detail{margin-top:15px;padding:14px 0 0;border-top:1px solid #ffffff1c;font-size:13px}
+.lyra-calendar-modal .lcal-detail strong{font-weight:550}
+.lyra-calendar-modal .lcal-detail div{color:#adaeb5;font-size:12px;margin-top:4px;display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-height:3em;overflow-wrap:anywhere}
+.lyra-calendar-modal .lyc-sr{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+.lyra-calendar-modal .lcal-week-list{display:grid;gap:3px;margin:18px 0}
+.lyra-calendar-modal .lcal-week-list button{min-height:42px;padding:0 10px;gap:14px;justify-content:start;background:transparent}
+.lyra-calendar-modal .lcal-week-list button.lyc-has-note{background:#ffffff07}
+.lyra-calendar-modal .lcal-week-list strong{font-weight:500}
+.lyra-calendar-modal .lcal-week-list small{margin-left:auto;color:#b2b2ba}
+@media(max-width:450px){
+  .modal.lyra-calendar-modal{padding:19px 13px}
+  .lyra-calendar-modal .lcal-head{gap:0}
+  .lyra-calendar-modal .lcal-head button{width:25px}
+  .lyra-calendar-modal .lcal-dates{gap:1px}
+  .lyra-calendar-modal .lcal-dots i{width:3px;height:3px}
+}

@@ -13,12 +13,21 @@ Find a note on a 3D map, open it in Obsidian’s native editor, and keep its lin
 Search for **Lyra Atlas** by **LazyX** under **Settings → Community plugins → Browse**. Install and enable it. If you prefer a manual installation, download `main.js` and `manifest.json` from the [same release](https://github.com/LazyX-52999/Obsidian-LyraAtlas/releases/latest). Put both in `<vault>/.obsidian/plugins/lazyx-nexus/`, then restart Obsidian and enable the plugin. If you renamed your vault’s configuration folder, use that path in place of `.obsidian`. Keep `data.json` when upgrading.
 
 1. Click a folder node to explore the notes inside it, including nested folders. Drag a node to pull its neighbors, drag the background to rotate, or scroll to zoom.
-2. Press `/` to find a file or folder. Click a result to preview it, or double-click a note node to open it in a new tab. Press `Esc` to step back.
+2. Press `/` to find a file or folder. Click a result to preview it, or double-click a note node to open it. The graph, directory and calendar return to an existing tab for that exact file path, even in another group. Only a file without an open tab gets a new one. Press `Esc` to step back.
 3. Choose **工作台** to write in Obsidian’s editor. Use the native ribbon to open files, search or reorder tools. **…** lists other tab groups. **专注** hides side panels. Click the Lyra logo to return to the graph.
 
 The graph and workspace work without additional community plugins. In **Settings → Lyra Atlas**, turn off **工作台美化** for your usual workspace or **启动时显示知识图谱** to skip the graph on startup.
 
-The workspace background stays still by default. The local graph wakes on hover or drag. Enable **工作台光影漂移** and **局部图谱持续运动** independently for continuous motion. Both pause during typing, IME composition and scrolling. Use the panel button beside **专注** or run **切换工作台信息栏** to show or hide the local graph, Tracker and calendar. On narrow windows the panel starts folded.
+A static graphite background keeps the focus on the notes. The local graph wakes on hover or drag. To keep it moving, enable **局部图谱持续运动**. Motion pauses during typing, IME composition and scrolling. Use the panel button beside **专注** or run **切换工作台信息栏** to show or hide the local graph, Tracker and calendar. On narrow windows the panel starts folded.
+
+### Home node and live directory
+
+Click **主页** in the center of the graph to preview the folders. To use your own menu, create `主页.md` at the vault root. Double-click the node or select it and press Enter to open that note. Without it, Lyra offers a read-only folder menu. No file is created automatically.
+
+Add your own links and the following empty code block to the note. In Reading view or Live Preview you can browse folders, search by note name or path, and return to recent notes. The list excludes the note containing the block. Folder guides are visual aids. Only actual links count toward the graph’s link total.
+
+```lyra-home
+```
 
 ### Calendar
 
@@ -45,9 +54,9 @@ Other plugins such as Templater, Copilot and sync tools have their own permissio
 
 Use `java`, `algorithm`, `words` and `workout` for daily check-ins. Add `javatime` or `algorithmtime` as a quoted duration such as `"01:15"` on a checked-in day to plot study hours. Use `weight` for kilograms. These fields feed the charts. Only timer blocks count toward today’s study time. See the [example note](#用日记记录活动).
 
-### Optional startup animation
+### Optional startup colors
 
-To show the silver startup effect while Obsidian loads plugins, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. The effect starts when Obsidian applies vault styles. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
+Lyra opens directly after Obsidian loads. If you use an earlier startup snippet, disable it or replace it to remove the old overlay. To tint Obsidian’s own progress view, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. You can replay the graph animation manually from the graph toolbar. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
 
 ## 中文指南
 
@@ -61,25 +70,34 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 ### 先找一篇笔记
 
-首页的大节点使用顶层文件夹的实际名称。单击大节点即可查看其中的笔记，包括子目录里的笔记。根目录下的文件归入以仓库命名的节点。全局视图会精简密集节点，背景细网只表现空间层次，关联数只统计 Obsidian 已解析的文件关系。
+首页的大节点使用顶层文件夹的实际名称。单击大节点即可查看其中的笔记，包括子目录里的笔记。除 `主页.md` 外，根目录下的文件归入以仓库命名的节点。全局视图会精简密集节点，背景细网只表现空间层次，关联数只统计 Obsidian 已解析的文件关系。
 
-按 `/` 输入文件名、路径、文件夹名或日期。单击结果，镜头会逐步移向目标并显示摘要。双击笔记节点，或在选中笔记后按 `Enter`，即可在新标签页打开。按 `Esc` 可以逐层返回。要搜索笔记正文，请使用工作台左侧的原生搜索。点击首页底部的“最近编辑”可展开最近修改的 10 篇笔记，左侧日历图标打开月历，时钟图标进入日记时间线。
+按 `/` 输入文件名、路径、文件夹名或日期。单击结果，镜头会逐步移向目标并显示摘要。双击笔记节点，或在选中笔记后按 `Enter`，即可打开。图谱、日历和主页目录会按完整路径查找并激活已有标签，找不到时才新建标签。按 `Esc` 可以逐层返回。要搜索笔记正文，请使用工作台左侧的原生搜索。点击首页底部的“最近编辑”可展开最近修改的 10 篇笔记，左侧日历图标打开月历，时钟图标进入日记时间线。
+
+### 从中心节点打开主页
+
+单击图谱中央的“主页”可预览文件夹。要绑定自己的菜单，在仓库根目录创建 `主页.md`，双击中心节点或选中后按回车即可打开。没有这篇笔记时，中心节点提供只读导航。Lyra 不会自动创建或覆盖主页。
+
+在笔记中加入常用链接和下方的空代码块。在阅读视图或实时预览中，可以查看最近编辑、逐层进入文件夹，或按文件名和路径搜索。目录自动跟随文件的增删与移动，排除承载目录的笔记本身。中心节点到文件夹的导航线不计入双链统计。
+
+```lyra-home
+```
 
 ### 在工作台继续写作
 
-![Lyra 工作台中的原生编辑器、局部图谱和活动面板](./images/workspace.png)
+![Lyra 工作台中的主页目录、局部图谱与日历](./images/workspace.png)
 
 *截图使用示例数据。左侧工具栏保留 Lyra、Obsidian 和第三方插件的入口，窗口较矮时可以上下滚动。*
 
 - **切换标签组**　工作台一次展示一个编辑标签组。点击左侧的 **…** 切换到其他组中的标签。可用原生功能区的拖动和右键菜单管理图标。关闭“工作台美化”即可恢复原来的分栏显示。点击 Lyra 标志返回主图谱。
 - **查看相邻笔记**　局部图谱展示当前文件和最多 36 个直接关联的文件。悬停可查看文件名，底部显示仓库内路径，便于区分同名文件。双击节点或点击底部信息栏打开文件。
 - **留出写作空间**　点击顶栏“专注”旁边的面板按钮，或执行“切换工作台信息栏”命令，可单独收起和展开右侧信息栏。窄窗口默认收起。点击“专注”可同时收起辅助面板。
-- **按需开启动效**　工作台默认使用静态银灰背景，鼠标进入局部图谱或拖动节点时图谱开始运动。在“设置 → Lyra Atlas”中可分别开启“工作台光影漂移”和“局部图谱持续运动”。输入、选词和滚动期间会暂停动效。
+- **按需开启动效**　工作台和图谱采用静态石墨灰背景，鼠标进入局部图谱或拖动节点时图谱开始运动。在“设置 → Lyra Atlas”中可开启“局部图谱持续运动”。输入、选词和滚动期间会暂停动效。
 - **可选入口**　内置月历和热力图可独立使用。展开日历无需安装其他日历插件。跳转到 Copilot 需要启用该插件并有可用窗格。存在 `Calendar/Tracker.md` 时，Tracker 标题栏会提供打开原笔记的入口。
 
-### 可选的启动动画
+### 可选的加载界面配色
 
-如果希望在加载插件时就看到银色轮廓动画，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。效果从 Obsidian 读取仓库样式后开始。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
+Lyra 加载完成后直接显示图谱或工作台。使用旧版启动片段的用户请先停用或替换旧片段，移除额外遮罩。要给 Obsidian 自带的加载进度条配色，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。如需回看图谱入场动画，可使用图谱工具栏的重播按钮。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
 
 ### 使用内置日历
 

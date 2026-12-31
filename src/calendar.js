@@ -104,7 +104,7 @@ function lyraDayMenu(app,event,path,onOpen) {
  if(!file)return;
  event.preventDefault();event.stopPropagation();
  const menu=new LyraMenu();
- menu.addItem(item=>item.setTitle('在新标签页打开').setIcon('file-text').onClick(onOpen));
+ menu.addItem(item=>item.setTitle('打开日记').setIcon('file-text').onClick(onOpen));
  app.workspace.trigger('file-menu',menu,file,'lyra-calendar');
  menu.showAtMouseEvent(event);
 }
@@ -305,7 +305,7 @@ class LyraCalendar extends Modal {
      this.close();
      if(plugin.session)return plugin.open(file,plugin.session);
      if(plugin.desk)return plugin.desk.openFile(file);
-     await plugin.app.workspace.getLeaf('tab').openFile(file,{active:true});
+     await lyraOpenFile(plugin,file);
    },weekly,()=>this.live&&!plugin.dead).finally(()=>{this.opening=false});
  }
  onClose(){

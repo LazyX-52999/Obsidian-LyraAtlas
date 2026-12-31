@@ -1,51 +1,12 @@
-/* Lyra Atlas · optional desktop startup. Native recovery controls stay accessible.
-   Only the initial Obsidian progress view and Lyra's own cover are styled. */
-body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container,
-body > .lyra-dawn {
-  --lyra-early-phase: silver;
-  background: #030304;
-  isolation: isolate;
-  overflow: hidden;
+/* Lyra Atlas · optional static colours for the native progress view.
+   Keep the original progress, recovery controls and loading sequence. */
+body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container {
+  background:radial-gradient(ellipse 90% 76% at 35% 0%,#181a20,transparent 93%),#090a0d;
+  color:#e7e8ed;
 }
-body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container::before,
-body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container::after,
-body > .lyra-dawn::before, body > .lyra-dawn::after {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  pointer-events:none;
-  top:11%;right:29%;width:99%;height:30%;
-  border-radius:200vw;
-  border:1px solid #afb2be;
-  background:linear-gradient(172deg,#242528,#020203 38%,#020203 51%,#3b3d46);
-  box-shadow:0 0 8px #c9ccde42,0 0 48px #b0b4c492,0 0 110px #797d8ca3,
-             inset -9px -12px 46px #b7bcc84f,inset -2px -2px 5px #d8ddf533;
-  animation:lyra-early-drift 3.2s cubic-bezier(.22,.7,.32,1) var(--lyra-phase-delay,0s) both;
-}
-body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container::after,
-body > .lyra-dawn::after {
-  top:72%;right:-24%;width:103%;height:62%;
-  background:linear-gradient(174deg,#41434c,#030304 29%);
-}
-@keyframes lyra-early-drift{
- from{opacity:.32;transform:translate3d(-1.5%,-2%,0) scale(.98)}
- to{opacity:.94;transform:translate3d(0,0,0) scale(1)}
-}
-body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container .progress-bar {
-  color:#e9eaf2;position:relative;top:6vh;
-}
-body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container .progress-bar-indicator{
-  margin:0 auto;width:min(30vw,235px);height:2px;background-color:#303036;
+body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container .progress-bar-indicator {
+  background-color:#292b31;
 }
 body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container :is(.progress-bar-line,.progress-bar-subline) {
-  height:2px;background:linear-gradient(90deg,#81838b,#ffffff);
-}
-body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container .progress-bar-message {
-  font-size:12px;color:#e6e7ef;margin-bottom:16px;
-}
-body > .lyra-dawn.lyra-still::before,body > .lyra-dawn.lyra-still::after{animation:none}
-@media (prefers-reduced-motion:reduce){
- body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container::before,
- body:not(.is-mobile):not(.lyra-ready) > .progress-bar-container::after,
- body > .lyra-dawn::before,body > .lyra-dawn::after{animation:none}
+  background-color:#d0d3da;
 }

@@ -2,6 +2,18 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.5.0 · Lyra Atlas
+
+- The graph, calendar and live directory now find open tabs by full path. Repeated clicks share a pending open. Existing tabs keep their pin, scroll and cursor state.
+- The graph has a central home node. To bind it to a menu, create `主页.md` at the vault root and add an empty `lyra-home` code block. Browse folders, search paths and open recent notes without adding backlinks to every file. Lyra never creates the homepage automatically.
+- The workspace and graph use static graphite backgrounds. Lyra skips the extra splash screen. To remove an older startup overlay, disable the old snippet or replace it with the optional [static snippet](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/2.5.0/snippets/Lyra%20Startup.css). Plugin updates do not update snippets.
+
+### 中文
+
+- 日历、图谱和主页目录按完整路径切回已有标签，连续点击只打开一次。预览按钮改为“打开笔记”或“打开文件”。
+- 图谱中心新增“主页”。在仓库根目录新建 `主页.md` 即可绑定，插入空的 `lyra-home` 代码块可浏览文件夹、搜索笔记和查看最近编辑。没有这篇笔记时显示只读菜单，不会自动创建文件。导航线不计入双链。
+- 工作台和图谱改用静态石墨灰背景，取消额外的启动画面。若启用过旧版 Lyra Startup，请停用或手动替换为上方的新版片段。插件更新不会替换 CSS 片段。
+
 ## 2.4.1 · Lyra Atlas
 
 - The calendar, weekly view, recent notes and global graph reuse file indexes. A journal in a dedicated folder no longer needs a vault-wide lookup when opening the month.

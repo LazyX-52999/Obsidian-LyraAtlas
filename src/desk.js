@@ -159,13 +159,11 @@ class LyraDesk {
  setBusy(busy){
    if(this.busy===busy)return;
    this.busy=busy;
-   this.canvas?.sync(busy);
    this.context?.setBusy(busy||this.showingGraph||this.aside.hidden);
    this.plugin.trackerNote?.setBusy(busy||this.showingGraph);
  }
  activity(typing){
    if(this.showingGraph||this.signal.aborted)return;
-   if(typing&&this.o.dim&&!this.sky.classList.contains('lyra-writing'))this.sky.classList.add('lyra-writing');
    this.setBusy(true);
    // One deadline for key repeats, inertial scrolling and IME composition.
    this.resumeAt=Math.max(this.resumeAt||0,this.win.performance.now()+(typing?1450:650));
@@ -176,7 +174,7 @@ class LyraDesk {
      const left=this.resumeAt-this.win.performance.now();
      if(left>0){this.pause=this.win.setTimeout(resume,Math.ceil(left));return}
      if(this.composing)return;
-     this.sky.classList.remove('lyra-writing');this.setBusy(false);
+     this.setBusy(false);
    };
    this.pause=this.win.setTimeout(resume,typing?1450:650);
  }
@@ -206,17 +204,16 @@ class LyraDesk {
  apply(){
    const o=this.o;
    this.body.classList.add('lyra-on');this.body.classList.toggle('lyra-motion',o.motion);
-   if(!o.dim)this.sky.classList.remove('lyra-writing');
    this.vars={'--lyra-accent':o.accent,'--lyra-font':o.size+'px','--lyra-opacity':o.intensity/100,'--lyra-glass':1-o.trans/100};
    for(const [k,v] of Object.entries(this.vars))this.body.style.setProperty(k,String(v));
-   this.canvas?.sync();this.sync()
+   this.sync()
  }
  scene(on){
    this.showingGraph=on;
    this.body.classList.toggle('lyra-graph',on);
    if(this.plugin.dead)return;
    this.plugin.trackerNote?.setBusy(!!this.busy||on);
-   this.canvas?.sync();this.sync()
+   this.sync()
  }
  // Show only the active tab group, even inside a nested horizontal/vertical
  // split. Keep each native group attached so implicit switching and plugin
@@ -282,7 +279,6 @@ class LyraDesk {
    const label=this.buttons.focus[0].querySelector('.lyra-label'),text=this.focus&&!graph?'退出专注':'专注';
    if(label.textContent!==text)label.textContent=text;
    if(graph)return;
-   if(!this.canvas&&this.o.intensity>0)this.canvas=lyraSky(this.sky,this.o,this.signal,!!this.busy);
    if(this.aside.hidden)return;
    if(this.context)this.context.refresh(ws.getActiveFile());
    else this.context=mountLyraContext({app:this.app,doc,el:this.aside,plugin:this.plugin,signal:this.signal,
@@ -294,7 +290,7 @@ class LyraDesk {
  async openFile(file){
    if(!file||this.app.vault.getAbstractFileByPath(file.path)!==file)return;
    try{if(this.win.innerWidth<810)this.expanded=false;
-     const leaf=this.ws.getLeaf('tab');await leaf.openFile(file,{active:true});this.update()
+     await lyraOpenFile(this.plugin,file);this.update()
    }catch{new Notice('无法打开这篇笔记。')}
  }
  async openNative(type){

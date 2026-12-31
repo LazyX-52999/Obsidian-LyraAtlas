@@ -81,3 +81,48 @@ test('static graph sleeps, gestures interrupt drift, and hidden windows cancel a
   frame();
   assert.equal(timers.size,1);
 });
+
+test('the homepage is indexed once, only at the graph origin, and keeps real links',()=>{
+  const resolvedLinks={'主页.md':{'Research/主页.md':1,'Inbox.md':1},'Inbox.md':{'主页.md':1}};
+  const build=paths=>{
+    const files=paths.map(path=>({path,extension:'md',basename:path.split('/').pop().slice(0,-3)}));
+    const state={
+      app:{vault:{getName:()=>'Study'},metadataCache:{resolvedLinks}},
+      rnd:()=>0.5,tau:2*Math.PI,lyraDaily:()=>({folder:'Daily/'}),
+      lyraCatalog:()=>({graph:()=>files}),all:()=>[{}, {parentElement:{}}]
+    };
+    return vm.runInNewContext([
+      snippet('const groups=[],folders=', 'const tracker=byPath.get('),
+      snippet('let anchorsDirty=true,indexedLinks=false;', 'function age('),
+      snippet('const coreObj=', 'const systems='),
+      '({notes,groups,coreObj,links,byPath,folders})'
+    ].join('\n'),state);
+  };
+  const s=build(['Research/主页.md','主页.md','Inbox.md']);
+  assert.equal(s.coreObj,s.byPath.get('主页.md'));
+  assert.equal(s.notes.length,3);
+  assert.equal(s.links.length,2);
+  assert.equal(s.coreObj.adj.length,2);
+  assert.deepEqual(Array.from(s.folders.get('').notes,n=>n.path),['Inbox.md']);
+  assert.equal(s.folders.get('Research').notes[0].path,'Research/主页.md');
+  const onlyHome=build(['主页.md']);
+  assert.equal(onlyHome.groups.length,0);
+  assert.equal(onlyHome.folders.size,0);
+  for(const paths of [[],['Research/主页.md']]){
+    const fallback=build(paths);
+    assert.equal(fallback.coreObj.type,'menu');
+    assert.equal(fallback.notes.length,paths.length);
+    assert.equal(fallback.links.length,0);
+  }
+});
+
+test('arriving at a file may synchronously dispose the graph before the next draw',()=>{
+  let alive=true;
+  const state={
+    lastTime:0,relax(){},settleStyle(){},journey:{},
+    session:{alive:()=>alive},moveTrip(){alive=false},
+    paint(){assert.fail('already disposed')}
+  };
+  vm.runInNewContext(snippet('function advance(now)', 'function syncVisibility()')+'advance(100)',state);
+  assert.equal(alive,false);
+});

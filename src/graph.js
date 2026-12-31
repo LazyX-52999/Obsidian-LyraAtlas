@@ -91,11 +91,10 @@ class NexusHome extends Plugin {
    if(s.busy)return;
    s.busy=true;
    try{
-     const leaf=this.app.workspace.getLeaf('tab');
-     await leaf.openFile(file,{active:true});
-     if(s.alive())this.hide()
+     this.hide();
+     await lyraOpenFile(this,file)
    }catch(e){
-     new Notice('Obsidian 无法在新标签中打开这个文件。');
+     new Notice('Obsidian 无法打开这个文件。');
      console.warn('[Lyra] openFile failed',e)
    }finally{s.busy=false}
  }
@@ -316,6 +315,18 @@ for(const file of indexed){
  if(isNote){g.notes.push(n);notes.push(n)}
  else{g.files.push(n);files.push(n);n.parent=g;n.color='#d0d1d6'}
 }
+// A real homepage remains one searchable note with its own backlinks.
+// Its only plotted position is the origin. Without the note, offer a
+// read-only folder menu without creating anything in a user's vault.
+const homeNote=byPath.get('主页.md');
+if(homeNote){
+ const rootGroup=homeNote.g;
+ rootGroup.notes=rootGroup.notes.filter(n=>n!==homeNote);
+ if(!rootGroup.notes.length&&!rootGroup.files.length){
+   groups.splice(groups.indexOf(rootGroup),1);
+   folders.delete(rootGroup.dir);
+ }
+}
 groups.sort((a,b)=>order.compare(a.name,b.name));
 const tracker=byPath.get(stats.trackerPath),nowNote=byPath.get(stats.dailyPath)||byPath.get(journal+today+'.md')||notes.find(n=>n.day===today);
 const cal=nowNote?.g||folders.get(rootOf(journal))||notes.find(n=>n.day)?.g||tracker?.g||null;
@@ -433,7 +444,7 @@ let cam=neutral(),goal={...cam},pauseUntil=0;
 const INTRO_SECONDS=6.4,skipBtn=$('.skip'),header=$('.top'),footer=$('.dock'),dockUnits=all('.dock .unit');
 const ramp=(a,b,t)=>{const x=clamp((t-a)/(b-a),0,1);return x*x*(3-2*x)};
 let padTop=0,padBottom=0,travel=0,velocity=0,shot=null,elapsed=0,topShade,bottomShade;
-let introWasVisible=false,skyAngle=0;
+let introWasVisible=false;
 function chromeAt(t){
  const css=shell.style;
  const show=(k,a,b)=>css.setProperty('--entry-'+k,String(ramp(a,b,t)));
@@ -457,7 +468,8 @@ let view=globalView(),journey=null,settling=null;
 const ease=(a,b,t)=>.5-.5*cos(pi*clamp((t-a)/(b-a),0,1));
 let labelsOn=true;
 const shade=(color,a)=>color+Math.round(255*clamp(a,0,1)).toString(16).padStart(2,'0');
-const coreObj={x:0,y:0,z:.105};
+const coreObj=homeNote||{name:'主页',type:'menu',phase:0,adj:[]};
+Object.assign(coreObj,{x:0,y:0,z:.105,color:'#ebeef6',size:4});
 const systems=[coreObj,...groups],colors=['#cacbd0','#c7c8cd','#d4d5da','#cfd0d5','#d4d5da','#dedfe4','#d2d3d8'];
 // Distribute names around the same filaments with an inner spiral for crowded vaults.
 for(const g of groups){
@@ -468,7 +480,6 @@ for(const g of groups){
  g.color=colors[g.i%colors.length];
  for(const n of g.notes)n.color=g.color
 }
-const haloAnchors=groups.filter(g=>g.i===Math.floor(groups.length*.28)||g.i===Math.floor(groups.length*.86));
 const mesh=[],threads=[],ribbons=[];
 function gauss(){return (rnd()+rnd()+rnd()+rnd()-2)*1.73}
 const routes=[
@@ -565,40 +576,14 @@ function glow(x,y,r,color,alpha){
 function point(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill()}
 function stroke(ax,ay,bx,by,col,width=1){ctx.strokeStyle=col;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke()}
 function ellipse(x,y,rx,ry,rot,col,w=1,a=0,b=tau){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.ellipse(x,y,rx,ry,rot,a,b);ctx.stroke()}
-const backdrop=Array.from({length:241},(_,i)=>({x:rnd(),y:rnd(),p:rnd()*tau,layer:rnd(),glint:i<32}));
 function background(){
- // The broad gradients need far fewer pixels than the foreground text.
- const k=Math.min(dpr,sqrt(420000/Math.max(1,W*H)));
+ const h=H+padTop+padBottom;
+ const k=Math.min(dpr,sqrt(620000/Math.max(1,W*h)));
  if(bg)bg.width=bg.height=0;
- bg=surface(Math.max(1,Math.ceil(W*k)),Math.max(1,Math.ceil(H*k)));const b=bg.getContext('2d');
- b.scale(bg.width/W,bg.height/H);
- b.fillStyle='#020203';b.fillRect(0,0,W,H);
- // The reflecting edges live in the cached camera backdrop. No masks,
- // pixel reads, shadow filters or additional drawing per animation frame.
- const radius=Math.min(W*.12,H*.29);
- function lip(x,y,direction,power){
-   b.save();b.translate(x,y);b.scale(direction,direction);
-   // One continuous gradient across the straight and rounded part of
-   // each rim, painted once at reduced resolution.
-   const margin=.58*radius,outer=radius+margin;
-   const stops=[[0,0],[.46,.014],[.68,.048],[.84,.113],[.95,.19],[.994,.26],[1,.59],
-                [1.009,.245],[1.055,.174],[1.13,.10],[1.24,.052],[1.42,.016],[1.58,0]];
-   const round=b.createRadialGradient(0,0,0,0,0,outer);
-   const linear=b.createLinearGradient(0,0,0,outer);
-   for(const [r,a] of stops){
-     const color=shade('#c3c6d2',a*power);
-     round.addColorStop(r/1.58,color);linear.addColorStop(r/1.58,color);
-   }
-   b.fillStyle=round;b.fillRect(0,-outer,outer,outer*2);
-   b.fillStyle=linear;b.fillRect(-W,0,W,outer);
-   b.scale(1,-1);b.fillRect(-W,0,W,outer);
-   b.restore();
- }
- lip(W*.286,H*.055,1,.84);
- lip(W*.81,H*.938,-1,.84);
- const light=b.createRadialGradient(W*.54,H*.5,0,W*.54,H*.5,W*.55);
- light.addColorStop(0,'#1f2025a1');light.addColorStop(.52,'#10101351');light.addColorStop(1,'#04040500');
- b.fillStyle=light;b.fillRect(0,0,W,H);
+ bg=surface(Math.max(1,Math.ceil(W*k)),Math.max(1,Math.ceil(h*k)));
+ const b=bg.getContext('2d');
+ b.scale(bg.width/W,bg.height/h);
+ lyraSky(b,W,h);
 }
 function resize(){
  const r=map.getBoundingClientRect();if(!r.width||!r.height)return;
@@ -624,13 +609,16 @@ function resize(){
 let anchors=[],points=[],centre,pose,textHits=[],flow=0;
 function labelAnchors(){
  anchorsDirty=false;
- anchors=nowNote?[...groups,nowNote]:groups;
+ anchors=[coreObj,...groups];
+ if(nowNote&&nowNote!==coreObj)anchors.push(nowNote);
  for(const n of anchors){
    if(!n.el){
      const el=document.createElement('button');
      el.className='world-label'+(n===nowNote?' today':'');
      el.style.setProperty('--accent',n===nowNote?'#dcdde2':n.color);
-     if(n.type==='group')el.dataset.group=n.i;else el.dataset.note=n.id;
+     if(n===coreObj)el.dataset.homeNode='';
+     else if(n.type==='group')el.dataset.group=n.i;
+     else el.dataset.note=n.id;
      el.hidden=true;labels.appendChild(el);n.el=el
    }
    if(n.el.textContent!==n.name){n.el.textContent=n.name;n.measure=null}
@@ -681,6 +669,7 @@ function project(x,y,z,out={}){
 }
 const vec=()=>({x:0,y:0,z:0}),axes=['x','y','z'];
 const bodies=[...groups,...notes,...files];
+if(!homeNote)bodies.push(coreObj);
 for(const o of bodies){
  o.shift=vec();o.bend=vec();o.velocity=vec();o.force=0
 }
@@ -716,7 +705,7 @@ function layout(skipThreads=false){
    // Positions are consumed in this frame. Reuse each node's own vectors
    // rather than allocating two temporary objects per mesh point per frame.
    const p=o.pos??=vec();
-   if(o.type==='group'||o.file){
+   if(o.type==='group'||o.file||o===coreObj){
      const a=o.shift,b=o.bend;
      p.x=x+a.x+b.x;p.y=y+a.y+b.y;p.z=z+a.z+b.z
    }else {p.x=x;p.y=y;p.z=z}
@@ -751,6 +740,10 @@ function layout(skipThreads=false){
      for(let j=0;j<count;j++)place(g.files[j])
    }else if(view.note?.type==='file'&&view.note.g===g)place(view.note)
  }
+ // Keep the launch point visible as the route starts, then fade with
+ // the overview before arriving inside a folder.
+ centre.reveal*=1-ease(.08,.75,detail);
+ if(centre.reveal>.004)points.push(coreObj);
  if(skipThreads)return;
  const drift=phase*.55;
  for(const n of mesh){
@@ -765,14 +758,14 @@ function writeLabels(){
  const {zone:sector,note:selected,detail,focus}=view;
  const boxes=[],isNear=detail>.72,edge=mobile?5:55;
  for(const g of anchors){
-   const start=g===nowNote?.845:.699+.018*((g.i+4)%7);
+   const start=g===coreObj?.61:g===nowNote?.845:.699+.018*((g.i+4)%7);
    const strength=1-ease(.015,.72,detail);
    const el=g.el,p=g.p,vis=labelsOn&&intro>start&&p.reveal>.65&&p.x>=0&&p.x<=W&&p.y>=0&&p.y<=H&&strength>.005;
    if(!vis){if(!el.hidden)el.hidden=true;continue}
    if(el.hidden&&!g.measure)el.hidden=false;
    const [w,h]=g.measure||(g.measure=[el.offsetWidth,el.offsetHeight]);
    const upper=g!==nowNote&&(g.y<0||g===cal);
-   const rise=g===nowNote?11:mix(mobile?19:23,14,detail);
+   const rise=g===coreObj?16:g===nowNote?11:mix(mobile?19:23,14,detail);
    const lo=44,hi=H-(mobile?61:38)-h;
    const edgeDist=upper?p.y-lo-h:hi-p.y;
    const push=1-ramp(9,31,edgeDist);
@@ -793,7 +786,7 @@ function writeLabels(){
    if(strength>.22){boxes.push({x,y,w,h});textHits.push({x,y,w,h,n:g})}
  }
  const zoomed=!sector&&detail<.01&&cam.scale>1.38;
- if(!labelsOn||!zoomed&&(!sector||!isNear&&focus<.08))return;
+ if(selected===coreObj||!labelsOn||!zoomed&&(!sector||!isNear&&focus<.08))return;
  const available=n=>n.p&&n.p.reveal>.35&&onStage(n.p,0);
  let list=points;
  if(selected){
@@ -846,45 +839,9 @@ function linkPath(a,b,opacity,lit,color='#8b8c91',trimA=0,trimB=0){
  ctx.strokeStyle=lit?'#d1d2d7':color;ctx.lineWidth=lit?1.03:.57;
  ctx.globalAlpha=clamp(opacity,0,1);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(x,y,b.x,b.y);ctx.stroke();ctx.globalAlpha=1
 }
-const rails=[$('.rail.left'),$('.rail.right')];
-let rideX,rideY,tide;
-function environment(fade){
- const full=H+padTop+padBottom;
- const roll=.278*(shot.roll+cam.roll)+skyAngle,xShift=(shot.dx+cam.panX)/W,yShift=(shot.dy+cam.panY)/H;
- const yaw=shot.yaw+cam.yaw,pitch=shot.pitch+cam.pitch;
- const ux=(.04*sin(phase*.42)+.04*yaw+.21*xShift),uy=.038*cos(phase*.34)+.04*pitch+.2*yShift;
- const z=shot.k-1;
- ctx.drawImage(bg,(-.125+clamp(ux,-.12,.12))*W,-padTop+(-.125+clamp(uy,-.12,.12))*full,1.25*W,1.25*full);
+function environment(){
+ ctx.drawImage(bg,0,-padTop,W,H+padTop+padBottom);
  ctx.globalCompositeOperation='lighter';
- const cx=centre.x,cy=centre.y;
- glow(cx,cy,.41*W,'#5c5d60',.11+shot.close*.19);
- for(const g of haloAnchors){
-   const q=g.p;
-   glow(q.x,q.y,W*.275,'#727378',.092*q.reveal)
- }
- const cr=cos(roll),sr=sin(roll);
- for(const s of backdrop){
-   const l=s.layer,k=.3+.7*l,scale=1.54+z*(.055+.28*l*l);
-   const a=(s.x-.5)*scale,b=(s.y-.5)*scale;
-   const x=W*(.5+a*cr-b*sr+(.159*yaw+.55*xShift+.029*sin(phase*.51+s.p))*k);
-   const y=full*(.5+a*sr+b*cr+(.18*pitch+.47*yShift+.026*cos(phase*.39+s.p))*k)-padTop;
-   if(x<-80||x>W+80||y<-padTop-80||y>H+padBottom+80)continue;
-   const lum=(.76+.24*cos(s.p+phase*.67))*fade;
-   if(s.glint){
-      const blur=1+shot.close*3.6*l*l;
-      glow(x,y,(25*k+9)*blur,'#a7a8ad',lum*k*.50);glow(x,y,7*k*blur,'#d1d2d7',lum*k*.39);
-      point(x,y,.51+l*.54,shade('#d4d5da',.73*lum/blur))
-   }else point(x,y,.25+.42*l,shade('#b1b2b7',lum*(.32+.34*l)))
- }
- // Keep inherited animation variables on their consumers, out of the
- // search results, notes, node labels and other unrelated descendants.
- const x=(3.8*sin(yaw)).toFixed(1),y=(7.5*sin(pitch+roll)).toFixed(1);
- const light=(50+48*sin(.52*phase)).toFixed(1);
- if(x!==rideX){rideX=x;for(const el of rails)el.style.setProperty('--ride-x',x+'px')}
- if(y!==rideY){rideY=y;for(const el of rails)el.style.setProperty('--ride-y',y+'px')}
- if(light!==tide){
-   tide=light;header.style.setProperty('--tide',light+'%');footer.style.setProperty('--tide',light+'%')
- }
 }
 // A short glint moves along the existing links, without adding new targets.
 function illuminate(strand,base){
@@ -1015,7 +972,7 @@ function paint(){
  layout(cached);
  ctx=mainContext;ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
  const {zone:sector,note:selected,detail,focus:weight}=view;
- const fade=.7+.30*ramp(.04,.5,intro),exposure=1,zoom=clamp((cam.scale-1)/1.12,0,1);
+ const exposure=1,zoom=clamp((cam.scale-1)/1.12,0,1);
  const focus=(drag?.moved&&drag.target)||hover,local=focus||selected;
  const emphasis=focus&&local?1:weight;
   if(nearby!==local||!indexedLinks){
@@ -1039,7 +996,7 @@ function paint(){
    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(still,0,0);ctx.restore();
    ctx.globalCompositeOperation='lighter';
  }else{
-   environment(fade*mix(1,.51,detail));
+   environment();
    fabric(exposure*mix(1-.53*zoom,.19,detail)*mix(1,.34,weight),focus);
    if(stable&&play&&!panelMode){
      if(!still)still=surface(canvas.width,canvas.height);
@@ -1048,6 +1005,16 @@ function paint(){
    }
  }
 
+ // A small set of navigation rays shows the route to each folder.
+ // They are not metadata links or forces and do not change link counts.
+ if(centre.reveal>.01){
+   const highlight=local===coreObj;
+   const step=Math.max(1,Math.ceil(groups.length/36));
+   for(let i=0;i<groups.length;i+=step){
+     const g=groups[i],active=local===g||local?.g===g;
+     linkPath(centre,g.p,active?.66:highlight?.32:.13,active,'#b3bccc',9,6);
+   }
+ }
  for(const {a,b} of visibleLinks){
    const lit=local===a||local===b,same=a.g===b.g;
    const start=same?mix(.23,.46,zoom):.083;
@@ -1059,6 +1026,14 @@ function paint(){
 
  for(const n of points){
    const p=n.p;if(!onStage(p))continue;
+   if(n===coreObj){
+     const lit=n===local||n===selected,alpha=p.reveal;
+     const radius=clamp(6.4*sqrt(p.sz),5.5,9.5);
+     glow(p.x,p.y,78,'#b4c0df',alpha*(lit?.38:.21));
+     lightPoint(p,radius,1,'#ffffff',alpha);
+     ellipse(p.x,p.y,radius+4,radius+4,0,shade('#e3eaff',alpha*(lit?.92:.54)),lit?1.15:.8);
+     continue;
+   }
    const lit=n===local||n===selected,related=local&&(local===n.g||adjacent.has(n));
    const prominent=!!n.el;
    const r=n.type==='group'?clamp(4.5*sqrt(p.sz),3.4,6.8):clamp((.88+n.size*.55)*pow(p.sz,.6)*(prominent?1.64:1)*(mobile?mix(.89,1,detail):1),1.38,4.7);
@@ -1235,9 +1210,19 @@ panel.addEventListener('keydown',e=>{
  const step={ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];
  if(step){e.preventDefault();e.stopPropagation();selectDay(clamp(Number(e.target.dataset.day)+step,0,annual.dates.length-1),true)}
 });
+function homePreview(){
+ const count=notes.length-(homeNote?1:0);
+ const action=homeNote?'<button class="cta" data-open="'+homeNote.id+'">'+icon('book-open','▤')+'打开笔记'+icon('corner-down-left','↵')+'</button>':'';
+ const rows=groups.filter(g=>g.notes.length||g.files.length);
+ const list=rows.slice(0,homeNote?5:100).map(g=>entry(g,g.notes.length+' 篇','group')).join('');
+ showPanel('preview',heading('主页','笔记目录')+'<p class="home-count">'+count+' 篇笔记 · '+rows.length+' 个分区</p>'+action+
+   (list?'<div class="section home-folders">'+list+'</div>':'')+
+   '<button class="rowBtn" data-do="find">'+icon('search','⌕')+'搜索全部笔记</button>','preview home-preview');
+}
 function preview(n){
+ if(n===coreObj){homePreview();return}
  const related=n===tracker?'<button class="cta" data-do="tracker">查看 Tracker</button>':'<div class="split dim"><span>'+n.adj.length+' 个关联</span><button class="chip" data-group="'+n.g.i+'">'+esc(n.g.name)+' ↗</button></div>';
- showPanel('preview',heading(n.name,n.type==='file'?'文件预览':'笔记预览')+'<div class="dim cut" title="'+esc(n.path)+'">'+esc(n.path)+'</div><p class="excerpt"></p>'+related+'<div class="section"><button data-open="'+n.id+'" class="cta">'+icon('panels-top-left','▣')+'在新标签中打开'+icon('corner-down-left','↵')+'</button></div>','preview');
+ showPanel('preview',heading(n.name,n.type==='file'?'文件预览':'笔记预览')+'<div class="dim cut" title="'+esc(n.path)+'">'+esc(n.path)+'</div><p class="excerpt"></p>'+related+'<div class="section"><button data-open="'+n.id+'" class="cta">'+icon('book-open','▤')+(n.type==='file'?'打开文件':'打开笔记')+icon('corner-down-left','↵')+'</button></div>','preview');
  const target=panel.querySelector('.excerpt');
  if(n.type==='file'){
     target.textContent=n.file.extension.toUpperCase()+' · '+Math.ceil(n.file.stat.size/1024)+' KB';
@@ -1260,6 +1245,7 @@ function preview(n){
 function leave(){hidePanel();invalidate()}
 function openNote(n){
  if(!n)return;
+ if(n===coreObj&&!homeNote){homePreview();return}
  interruptTrip();finishIntro();closeSearch();hidePanel();
  plugin.open(n.file,session)
 }
@@ -1316,6 +1302,12 @@ function tripCamera(j){
  const {from,zone,note,u,t,local,bridge}=j;
  const wide={...neutral(),yaw:from.yaw,pitch:from.pitch,roll:from.roll};
  if(!zone){
+   if(note===coreObj){
+     const f=flight(1,travel),q=coreObj.pos;
+     const dest={...wide,x:q.x,y:q.y,z:q.z,scale:1.08/f.k,
+       panX:(mobile?0:-Math.min(102,W*.115))-f.dx,panY:(mobile?-H*.18:0)-f.dy};
+     return blendCamera(from,dest,ease(0,1,t));
+   }
    const end=j.realign?neutral():wide;
    return blendCamera(from,end,ease(0,1,t))
  }
@@ -1421,7 +1413,7 @@ function resetView(restart=false){
  previousTap=null;
  if(!restart){navigate(null,null,false,true);return}
  leave();closeSearch();clearTip();sector=null;selected=null;journey=null;settling=null;view=globalView();noteIndicator(null);controls();
- intro=0;elapsed=0;travel=0;phase=0;flow=0;velocity=0;skyAngle=0;pauseUntil=0;lastTime=0;
+ intro=0;elapsed=0;travel=0;phase=0;flow=0;velocity=0;pauseUntil=0;lastTime=0;
  cam=neutral();goal=neutral();chromeAt(0);paint()
 }
 function chooseGroup(g){
@@ -1430,6 +1422,15 @@ function chooseGroup(g){
  navigate(g)
 }
 function chooseNote(n,open=false){
+ if(n===coreObj){
+   if(open&&selected===n&&!journey){openNote(n);return}
+   if(!journey&&!view.zone&&!view.detail&&n.p&&onStage(n.p,0)&&cam.scale<1.5){
+     finishIntro();closeSearch();clearTip();settling=null;selected=n;sector=null;
+     view={...globalView(),note:n,focus:1};
+     if(open)openNote(n);else homePreview();
+   }else navigate(null,n,open);
+   return;
+ }
  if(n?.id<0)return open?openNote(n):plugin.show(false,n.file);
  if(n)navigate(n.g,n,open)
 }
@@ -1437,6 +1438,7 @@ function back(){
  if(!results.hidden){closeSearch();return}
  if(journey){navigate(null);return}
  if(!panel.hidden&&panelMode!=='preview'){hidePanel();return}
+ if(selected===coreObj){leave();selected=null;view=globalView();clearTip();return}
  if(selected){chooseGroup(sector);return}
  if(sector){resetView();return}
  if(intro<1)finishIntro();else resetView()
@@ -1474,7 +1476,8 @@ function action(id){
   case 'home':resetView();break;
   case 'leave':leave();break;
   case 'back':back();break;
-  case 'close':if(panelMode==='preview')chooseGroup(sector);else hidePanel();break;
+  case 'close':if(panelMode==='preview')back();else hidePanel();break;
+  case 'find':leave();input.focus();break;
   case 'in':zoom(1.24);break;
   case 'out':zoom(.805);break
  }
@@ -1486,7 +1489,8 @@ root.addEventListener('click',e=>{
  if(d.do){
    if(d.do==='tracker'&&e.target.dataset.category!==undefined)trackType=+e.target.dataset.category;
    action(d.do)
- }else if(d.note!==undefined){const n=lookupNote(+d.note);if((selected===n||journey?.note===n)&&e.detail===2)openNote(n);else chooseNote(n)}
+ }else if(d.homeNode!==undefined){chooseNote(coreObj,e.detail===2||e.detail===0&&selected===coreObj)}
+ else if(d.note!==undefined){const n=lookupNote(+d.note);if((selected===n||journey?.note===n)&&e.detail===2)openNote(n);else chooseNote(n)}
  else if(d.group!==undefined)chooseGroup(groups[+d.group]);
 
  else if(d.open!==undefined)openNote(lookupNote(Number(d.open)));
@@ -1525,6 +1529,7 @@ function hit(p){
  if(!centre)return null;
 
  const touch=mobile?14:9;
+ if(centre.reveal>.45&&dist(p,centre)<(mobile?15:10))return coreObj;
  let item=null,limit=Infinity;
  for(const n of points){
   if(n.p.reveal<.3)continue;
@@ -1756,6 +1761,8 @@ function advance(now){
  settleStyle(dt);
  if(journey){
    moveTrip(elapsedMs);
+   // Arriving at a file can synchronously close the graph and free its canvases.
+   if(!session.alive())return;
    paint();dirty=false;return
  }
  // File motion has its own clock even while the global camera is
@@ -1795,7 +1802,7 @@ session.dispose(()=>{
  canvas.width=canvas.height=0;
  if(bg)bg.width=bg.height=0;
  if(still)still.width=still.height=0;
- still=stillView=null;
+ bg=still=stillView=null;
  sprites.clear()
 });
 const ro=new ResizeObserver(()=>{if(abs(map.clientWidth-W)>.6||abs(map.clientHeight-H)>.6)resize()});ro.observe(map);session.dispose(()=>ro.disconnect());

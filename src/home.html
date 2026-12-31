@@ -134,6 +134,10 @@
 #lazyx-nexus[data-desk] .shell .top{background:#0d0d0fde}
 @container(min-width:676px){#lazyx-nexus[data-desk] .shell .top{height:57px}}
 @container(max-width:860px){#lazyx-nexus:not([data-desk]) .shell .vault{display:none}}
+#lazyx-nexus .shell .map .labels [data-home-node]{font-weight:600;color:#f5f6fa;font-size:14px;letter-spacing:.09em;padding:3px 8px;border-radius:7px;background:#0e10158c}
+#lazyx-nexus .home-count{margin:10px 0 13px;color:#b7bbc6;font-size:13px}
+#lazyx-nexus .home-preview .home-folders{padding:9px 0;margin:12px 0 4px}
+#lazyx-nexus .home-preview .rowBtn{padding:8px 5px}
 </style>
 <style>
 #lazyx-nexus .floater{position:absolute;box-shadow:0 16px 50px #03030391,0 0 32px #5a5b5e1c;background:linear-gradient(150deg,#121214f9,#0a0a0cfc);border:1px solid #b1b2b74a;border-radius:14px;z-index:6;padding:16px;font-size:13px;overflow:auto;scrollbar-width:thin;scrollbar-color:#535457 transparent;overscroll-behavior:contain}
@@ -399,7 +403,7 @@
     </div>
   </header>
   <main class="map" aria-label="三维图谱">
-    <canvas id="nxSpace" role="img" aria-label="用银白色圆点和细线组成的三维知识图谱。可用搜索或文件夹访问所有笔记。"></canvas>
+    <canvas id="nxSpace" role="img" aria-label="三维知识图谱。中心为主页，可通过目录、搜索或文件夹访问笔记。"></canvas>
     <div class="labels"></div>
     <div class="meta"><div><span class="ico"><i data-lucide="files" data-alt="▤"></i></span>笔记 <b>—</b></div><span class="sep"></span><div><span class="ico"><i data-lucide="waypoints" data-alt="◇"></i></span>关联 <b>—</b></div></div>
     <button class="navback" data-do="back" hidden></button>

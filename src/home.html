@@ -7,7 +7,7 @@
   -webkit-font-smoothing:antialiased;text-align:left;letter-spacing:normal
 }
 #lazyx-nexus *{box-sizing:border-box}
-#lazyx-nexus [hidden]{display:none!important}
+#lazyx-nexus .shell [hidden]{display:none}
 #lazyx-nexus :is(h1,h2,h3,p){margin:0;color:inherit}
 #lazyx-nexus button,#lazyx-nexus input{font:inherit;letter-spacing:inherit;line-height:1.4;color:inherit;border:0;box-shadow:none;min-width:0;margin:0;background:transparent}
 #lazyx-nexus button{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:left;cursor:pointer;transition:background-color .18s,color .18s;user-select:none;padding:0;white-space:normal;border-radius:7px}
@@ -174,7 +174,7 @@
 #lazyx-nexus .panel.wide .heat button{height:15px}
 #lazyx-nexus .bubble{position:absolute;pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap;background:#0c0c0eed;color:#f8f9fe;border:1px solid #c5c6cb57;border-radius:7px;padding:6px 9px;font-size:12px;z-index:4}
 #lazyx-nexus .focus .dock,#lazyx-nexus .focus .left,#lazyx-nexus .focus .hint{display:none}
-#lazyx-nexus .screenReader{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#lazyx-nexus .screenReader{position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;opacity:0;pointer-events:none}
 @container (max-width:855px){
   #lazyx-nexus .unit-title .en{display:none}
   #lazyx-nexus .twoStats{display:flex;flex-direction:column;align-items:flex-start;gap:0}

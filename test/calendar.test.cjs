@@ -6,10 +6,20 @@ const source=fs.readFileSync(path.join(__dirname,'../main.js'),'utf8');
 
 function calendar(){
  const settings={weekly:{enabled:false}},files=new Map(),opened=[],created=[],notices=[],prompts=[];
- const add=p=>files.set(p,{path:p,extension:'md',basename:path.posix.basename(p,'.md'),stat:{mtime:1,size:10}});
+ const add=p=>{
+   const file={path:p,extension:'md',basename:path.posix.basename(p,'.md'),stat:{mtime:1,size:10}};
+   files.set(p,file);
+   let child=file;
+   for(let dir=path.posix.dirname(p);dir!=='.';dir=path.posix.dirname(dir)){
+     if(!files.has(dir))files.set(dir,{path:dir,children:[]});
+     const folder=files.get(dir);
+     if(!folder.children.includes(child))folder.children.push(child);
+     child=folder;
+   }
+ };
  let reads=0,consent=false;
  const vault={
-  getMarkdownFiles:()=>[...files.values()].filter(f=>f.extension==='md'),
+  getFiles:()=>[...files.values()].filter(f=>f.extension==='md'),
   getAbstractFileByPath:p=>files.get(p),
   cachedRead:async()=>{reads++;return 'Written today\n- [ ] task'},
   create:async(p,text)=>{assert(!files.has(p));created.push(p);add(p);return files.get(p)}
@@ -97,4 +107,30 @@ test('Calendar marks pending tasks, ignores fenced examples, caches summaries an
  assert.match(dots.innerHTML,/lcal-todo/);assert.match(caption.textContent,/1 项待办/);
  t.files.get(day+'.md').stat.mtime++;
  await run(true);assert.equal(t.reads(),2);
+});
+
+test('A warm month needs no additional reads, timers or replacement of simple dots',async()=>{
+ const t=calendar(),c=t.context;
+ let timers=0,writes=0;
+ c.setTimeout=cb=>{timers++;cb()};
+ const buttons=Array.from({length:12},(_,i)=>{
+   const day='2026-05-'+String(i+1).padStart(2,'0');
+   t.add(day+'.md');
+   const dots={childElementCount:1,firstElementChild:{className:''},set innerHTML(v){writes++}};
+   return {dataset:{day},isConnected:true,querySelector:s=>s==='.lcal-dots'?dots:{}};
+ });
+ const days=c.lyraIndexDays(t.vault,'');
+ const grid={querySelectorAll:()=>buttons};
+ const draw=()=>c.lyraMonthDetails(t.plugin,grid,days,()=>true);
+ await draw();
+ assert.equal(t.reads(),12);
+ assert.equal(timers,2);
+ assert.equal(writes,12);
+ // The first fixture has one pending task per note. Remove the task from
+ // the cached summaries to check the default single-dot path on a fresh grid.
+ for(const entry of t.plugin.calendarCache.values())entry.pending=0;
+ await draw();
+ assert.equal(t.reads(),12);
+ assert.equal(timers,2);
+ assert.equal(writes,12);
 });

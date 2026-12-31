@@ -1,6 +1,8 @@
 /* Scope display changes to the two recognized chart containers. */
-.lyra-bar-container{max-width:100%;min-width:0;height:auto!important}
-.lyra-bar-container>canvas.lyra-year-source{display:none!important}
+.lyra-bar-container{max-width:100%;min-width:0;height:auto;min-height:min-content;max-height:max-content}
+/* Chart.js may set display and size inline. Keep its canvas attached for
+   restoration, out of flow and invisible while the annual view is present. */
+.lyra-bar-container>canvas.lyra-year-source{position:absolute;visibility:hidden;pointer-events:none;max-width:0;max-height:0}
 .lyra-year-bars{width:100%;max-width:100%;min-width:0;box-sizing:border-box;user-select:none;padding:14px 0 12px;line-height:1.5;color:var(--text-normal)}
 .lyra-year-bars :is(.lyra-year-title,.split){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .lyra-year-bars .lyra-year-title strong{color:var(--text-normal);font-size:16px}

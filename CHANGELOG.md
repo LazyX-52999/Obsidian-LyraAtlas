@@ -2,6 +2,22 @@
 
 1.0.0 至 2.0.1 的历史按保留下来的本地版本重建。各版本号来自原始 `manifest.json`，历史提交时间仅表示整理时间。详见[开发记录](./DEVELOPMENT.md)。
 
+## 2.4.1 · Lyra Atlas
+
+- The calendar, weekly view, recent notes and global graph reuse file indexes. A journal in a dedicated folder no longer needs a vault-wide lookup when opening the month.
+- Moving to another month reuses the controls and paints cached diary summaries in one pass.
+- The local graph updates backlinks from changed source files when the host supplies them. Editor activity still takes priority over drawing.
+- Simplified desktop, calendar and chart CSS to avoid priority overrides and path clipping. The original chart is restored when the annual chart closes.
+- GitHub Actions now attests the two release assets. The optional [startup snippet](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/2.4.1/snippets/Lyra%20Startup.css) stays in the source tree. Existing installations need no snippet changes.
+
+### 中文
+
+- 月历、周视图、最近编辑和全局图谱复用文件索引。指定日记目录后，打开月历只需查找该目录。
+- 翻月时保留导航按钮，一次显示已有的日记摘要。首次读取仍分批进行。
+- 局部图谱优先使用 Obsidian 提供的文件变更明细更新反向链接。输入和滚动时仍暂停绘制。
+- 工作台、日历和柱状图移除了强制样式覆盖与路径裁剪。关闭年度图表后恢复原图表。
+- 发布包仅含 main.js 和 manifest.json，由 GitHub Actions 生成构建来源证明。可选的启动片段保留在源码目录中，已安装的片段无需调整。
+
 ## 2.4.0 · Lyra Atlas
 
 - Open the built-in calendar from the graph, the workspace or the **打开日历** command. The separate Calendar plugin is optional. The graph keeps its diary timeline and pauses drawing while the calendar is open.

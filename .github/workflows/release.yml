@@ -6,6 +6,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   publish:
@@ -24,12 +26,18 @@ jobs:
           git diff --exit-code -- manifest.json main.js
           test "$GITHUB_REF_NAME" = "$(node -p "require('./manifest.json').version")"
           node --test
-      - name: Publish plugin files and optional startup snippet
+      - name: Attest the tested plugin assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+          create-storage-record: false
+      - name: Publish the two plugin assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           awk -v tag="$GITHUB_REF_NAME" '/^## / { if (printed) exit; printed=($2==tag); next } printed' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           test -s "$RUNNER_TEMP/notes.md"
-          cp "snippets/Lyra Startup.css" "$RUNNER_TEMP/Lyra.Startup.css"
-          gh release create "$GITHUB_REF_NAME" main.js manifest.json "$RUNNER_TEMP/Lyra.Startup.css" --verify-tag --title "Lyra Atlas $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" main.js manifest.json --verify-tag --title "Lyra Atlas $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

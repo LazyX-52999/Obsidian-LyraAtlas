@@ -16,12 +16,13 @@ function sandbox() {
     const file = {path: filePath, extension: 'md', basename: path.posix.basename(filePath, '.md'),
       stat: {mtime: 1, size: text.length}, text};
     files.set(filePath, file);
+    if(filePath.startsWith(folder+'/'))files.get(folder).children.push(file);
     return file;
   }
   const daily = {enabled: true, folder};
   const vault = {
     getAbstractFileByPath: p => files.get(p),
-    getMarkdownFiles: () => [...files.values()].filter(f => f.extension === 'md'),
+    getFiles: () => [...files.values()].filter(f => f.extension === 'md'),
     cachedRead: async file => file.text,
     create: async (p, text) => {
       assert.equal(files.has(p), false, 'No overwrites');
@@ -111,7 +112,7 @@ test('Cached activity changes on file edits and never crosses year boundaries',a
 test('The calendar index includes nested diaries and avoids a second vault enumeration',async () => {
   const t=sandbox(), cache=new Map();
   const note=t.put('Journal/2024/02/2024-02-29.md','[java:: 1] [javaTime:: 1.10]');
-  t.vault.getMarkdownFiles=()=>assert.fail('date index should be reused');
+  t.vault.getFiles=()=>assert.fail('date index should be reused');
   const stats=await t.readYear(2024,cache,new Map([[note.basename,note.path]]));
   assert.equal(stats.minutes,70);
   assert.equal(stats.dailyPath,note.path);

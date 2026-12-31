@@ -30,7 +30,7 @@ test('Resizing and reloading the dock preserve the open list, saves reorder both
   const dock = {}, panel = {hidden: true, scrollTop: 0};
   const callbacks = [], noop = () => {};
   const api = vm.createContext({
-    app: {vault: {getMarkdownFiles: () => files}}, byPath, session: {alive: () => true},
+    app: {vault: {}}, catalog: {recent: () => api.lyraRecentFiles(files)}, byPath, session: {alive: () => true},
     setTimeout: fn => callbacks.push(fn), rootOf: () => 'Notes', panel, panelMode: '',
     root: {clientWidth: 1200}, stats: {series: [], dates: []}, results: {hidden: true},
     dockModes: ['tasks','tracker','recent'], reduce: true,

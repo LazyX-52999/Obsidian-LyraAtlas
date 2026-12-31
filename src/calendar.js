@@ -66,6 +66,7 @@ function lyraDaySummary(source) {
 async function lyraMonthDetails(plugin,grid,days,alive,update=()=>{}) {
  const cache=plugin.calendarCache??=new Map(),vault=plugin.app.vault;
  const buttons=[...grid.querySelectorAll('button[data-day].lyc-has-note')];
+ let fresh=0;
  for(let i=0;i<buttons.length;i++){
    if(!alive())return;
    const b=buttons[i],day=b.dataset.day,file=vault.getAbstractFileByPath(days.get(day));
@@ -81,24 +82,23 @@ async function lyraMonthDetails(plugin,grid,days,alive,update=()=>{}) {
      entry={file,mtime,size,...lyraDaySummary(text)};
      if(cache.size>=100)cache.delete(cache.keys().next().value);
      cache.set(file.path,entry);
+     fresh++;
    }
    if(!alive()||!b.isConnected)return;
    const interval=plugin.options.wordsPerDot;
    const n=interval?Math.max(1,Math.min(5,Math.floor(entry.words/interval))):1;
-   b.querySelector('.lcal-dots').innerHTML='<i></i>'.repeat(n)+(entry.pending?'<i class="lcal-todo"></i>':'');
+   const dots=b.querySelector('.lcal-dots');
+   if(n!==1||entry.pending||dots.childElementCount!==1||dots.firstElementChild?.className)dots.innerHTML='<i></i>'.repeat(n)+(entry.pending?'<i class="lcal-todo"></i>':'');
    b.querySelector('.lyc-sr').textContent=day+' · '+entry.words+' 字'+(entry.pending?' · '+entry.pending+' 项待办':'')+' · 打开日记';
    update(day,entry);
-   if(i%5===4)await new Promise(resolve=>setTimeout(resolve,0));
+   // Cached summaries fit in one paint. Yield only between batches of new reads.
+   if(fresh===5&&i+1<buttons.length){
+     fresh=0;
+     await new Promise(resolve=>setTimeout(resolve,0));
+   }
  }
 }
-function lyraIndexDays(vault,folder,days=new Map()) {
- days.clear();
- for(const f of vault.getMarkdownFiles()){
-   if(!f.path.startsWith(folder)||!/^\d{4}-\d\d-\d\d$/.test(f.basename))continue;
-   if(f.path===folder+f.basename+'.md'||!days.has(f.basename))days.set(f.basename,f.path);
- }
- return days;
-}
+function lyraIndexDays(vault,folder){return lyraCatalog(vault).dates(folder)}
 function lyraDayMenu(app,event,path,onOpen) {
  const file=path&&app.vault.getAbstractFileByPath(path);
  if(!file)return;
@@ -178,14 +178,20 @@ class LyraCalendar extends Modal {
    };
    listen('pointerover',inspect);listen('focusin',inspect);
    const changed=(file,old)=>{
-     const relevant=path=>typeof path==='string'&&path.startsWith(this.folder)&&/(?:^|\/)\d{4}-\d\d-\d\d\.md$/i.test(path);
+     const relevant=path=>{
+       if(typeof path!=='string')return false;
+       if(file.children)return this.week||(path+'/').startsWith(this.folder)||this.folder.startsWith(path+'/');
+       const day=lyraPeriodKey(path);
+       if(!day)return false;
+       if(this.week&&day.includes('W'))return day===lyraWeek(this.week).key;
+       if(!path.startsWith(this.folder))return false;
+       return this.week?lyraWeek(day).start===this.week:day.startsWith(this.day.slice(0,7));
+     };
      if(!this.live||(!relevant(file.path)&&!relevant(old)))return;
-     this.owner.calendarCache?.delete(file.path);
-     if(typeof old==='string')this.owner.calendarCache?.delete(old);
      clearTimeout(this.timer);
      this.timer=setTimeout(()=>{
        if(!this.live)return;
-       lyraIndexDays(this.app.vault,this.folder,this.days);
+       this.days=lyraIndexDays(this.app.vault,this.folder);
        this.render(false);
      },160);
    };
@@ -207,7 +213,14 @@ class LyraCalendar extends Modal {
    const btn=(action,label,icon)=>'<button type="button" data-cal="'+action+'" aria-label="'+label+'">'+(icon?'<span data-symbol="'+icon+'"></span>':label)+'</button>';
    const info=this.week?lyraWeek(this.week):null;
    let content;
-   if(info){
+   const dates=!info&&el.querySelector('.lcal-dates');
+   const weeks=this.owner.options.showWeekNumbers;
+   const title=year+' 年 '+Number(month.slice(5))+' 月';
+   if(dates&&dates.classList.contains('with-weeks')===!!weeks){
+     // Preserve controls, icons and delegated events when paging across months.
+     el.querySelector('.lcal-head strong').textContent=title;
+     dates.innerHTML=lyraMonthMarkup(month,this.days,this.today,this.day,this.active,weeks);
+   }else if(info){
      const rows=Array.from({length:7},(_,i)=>{
        const day=lyraDayKey(lyraDayTime(info.start)+i*LYRA_DAY);
        const exists=this.days.has(day);
@@ -217,15 +230,16 @@ class LyraCalendar extends Modal {
      const has=cfg&&lyraFindDay(this.app.vault,cfg.folder,cfg.key);
      content='<div class="lcal-head">'+btn('back','返回月历','arrow-left')+'<strong>'+info.key+'</strong>'+btn('weekly',has?'打开周记':'创建周记')+'</div><div class="lcal-week-list">'+rows+'</div>';
    }else{
-     const weeks=this.owner.options.showWeekNumbers;
-     content='<div class="lcal-head"><strong>'+year+' 年 '+Number(month.slice(5))+' 月</strong>'+
+     content='<div class="lcal-head"><strong>'+title+'</strong>'+
        btn('today','今天')+btn('prev-year','上一年','chevrons-left')+btn('prev','上个月','chevron-left')+
        btn('next','下个月','chevron-right')+btn('next-year','下一年','chevrons-right')+'</div>'+
        '<div class="lcal-dates'+(weeks?' with-weeks':'')+'">'+lyraMonthMarkup(month,this.days,this.today,this.day,this.active,weeks)+'</div>';
    }
-   el.innerHTML=content+'<div class="lcal-legend"><span><i></i>日记</span><span><i class="lcal-todo"></i>待办</span><small></small></div>'+
-      '<div class="lcal-detail"><strong></strong><div></div></div>';
-   for(const b of el.querySelectorAll('[data-symbol]'))setIcon(b,b.dataset.symbol);
+   if(content){
+     el.innerHTML=content+'<div class="lcal-legend"><span><i></i>日记</span><span><i class="lcal-todo"></i>待办</span><small></small></div>'+
+       '<div class="lcal-detail"><strong></strong><div></div></div>';
+     for(const b of el.querySelectorAll('[data-symbol]'))setIcon(b,b.dataset.symbol);
+   }
    const total=el.querySelectorAll('button.lyc-has-note').length;
    el.querySelector('.lcal-legend small').textContent=(info?'本周':'本月')+'已记录 '+total+' 天';
    const target=restore||(info?info.start:this.day);

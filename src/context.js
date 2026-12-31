@@ -12,7 +12,8 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  let busy=false, switching=false, graphDirty=true, activePathName='', blurred=false;
  const editedDays=new Set(),cellFills=[];
  let dirty=true, indexDirty=true, reading=false, invalidated=0, graphTimeout, dataTimeout, previewTimeout;
- const days=new Map(), fmt=ms=>new Date(ms).toISOString().slice(0,10);
+ let days=new Map();
+ const fmt=ms=>new Date(ms).toISOString().slice(0,10);
  const utc=iso=>Date.parse(iso+'T00:00:00Z');
  const icon=name=>'<span class="lyc-icon" data-lyc-icon="'+name+'" aria-hidden="true"></span>';
  const action=(id,title,svg)=>'<button type="button" data-lyc="'+id+'" aria-label="'+title+'">'+icon(svg)+'</button>';
@@ -236,9 +237,11 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    }
    graphDirty=false;
    const path=active?.path, links=cache.resolvedLinks||{}, files=new Map();
-   if(path&&get(path)) {
+   const present=path&&get(path);
+   const backlinks=incoming(present?path:null,links);
+   if(present) {
      for(const to of Object.keys(links[path]||{}))if(to!==path)files.set(to,get(to));
-     for(const from of Object.keys(links))if(from!==path&&links[from]?.[path])files.set(from,get(from));
+     for(const from of backlinks)files.set(from,get(from));
    }
    // Markdown first. Only direct neighbours are dots. No synthetic links.
    const all=[...files.values()].filter(f=>f?.extension).sort((a,b)=>
@@ -293,7 +296,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    for(const p of bodies)p.k=.021/Math.pow(Math.max(1,p.degree),.68);
    last=0;settling=0;paint();run();
  }
- function readIndex(){lyraIndexDays(vault,folder,days)}
+ function readIndex(){days=lyraIndexDays(vault,folder)}
  // One floating label shared by the calendar and the full-year heatmap.
  // The button's hidden text is its accessible name. Neither Electron's
  // title popup nor Obsidian's aria-label popup competes with this label.
@@ -484,11 +487,11 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
      }else{
        let refreshMonth=false;
        for(const day of editedDays){
+         if(mode==='calendar'&&day.startsWith(month))refreshMonth=true;
          if(!stats.dates.includes(day))continue;
          const result=await nexusStats(app,day,{days:1,cache:dayCache,alive,dayIndex:days});
          if(!alive()||!result){dirty=true;return}
          patchDay(day,result);
-         if(mode==='calendar'&&day.startsWith(month))refreshMonth=true;
        }
        if(refreshMonth)calendar();
      }
@@ -509,7 +512,11 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    if(!busy&&visible())dataTimeout=setTimeout(load,550);
  }
  function invalidate(file,oldPath,modified=false){
-   const relevant=path=>typeof path==='string'&&(path.startsWith(folder)||path===trackerPath);
+   const relevant=path=>{
+     if(typeof path!=='string')return false;
+     if(file?.children)return (path+'/').startsWith(folder)||folder.startsWith(path+'/');
+     return path===trackerPath||path.startsWith(folder)&&/(?:^|\/)\d{4}-\d\d-\d\d\.md$/i.test(path);
+   };
    if(!relevant(file?.path)&&!relevant(oldPath))return;
    const day=file?.path?.match(/(?:^|\/)(\d{4}-\d{2}-\d{2})\.md$/i)?.[1];
    if(modified&&!day)return;
@@ -611,7 +618,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
  }
  for(const event of ['create','delete','rename'])listen(vault,event,(file,old)=>invalidate(file,old));
  listen(vault,'modify',file=>invalidate(file,null,true));
- listen(cache,'resolved',queueGraph);
+ const incoming=lyraNeighbors(cache,vault,listen,queueGraph);
  const dateTimer=setInterval(()=>{if(visible()&&today!==dayInShanghai())refresh()},60000);
  function destroy(){
    if(disposed)return;
@@ -619,7 +626,7 @@ function mountLyraContext({app,doc,el,plugin,signal,openFile,openDay,openGraph,o
    clearTimeout(graphTimeout);clearTimeout(dataTimeout);clearTimeout(previewTimeout);
    for(const off of cleanup)off();
    signal?.removeEventListener('abort',destroy);
-   el.replaceChildren();stats=null;days.clear();dayCache.clear();nodes=[];
+   el.replaceChildren();stats=null;nodes=[];
  }
  signal?.addEventListener('abort',destroy,{once:true});
  updateTabs();heat();refresh(workspace.getActiveFile?.()||null);

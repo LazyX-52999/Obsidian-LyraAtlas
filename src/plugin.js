@@ -65,6 +65,7 @@ class Lyra extends NexusHome{
    this.addCommand({id:'locate',name:'在三维图谱中定位当前笔记',callback:()=>this.show(false,this.app.workspace.getActiveFile())});
    this.dayCache=new Map();
    this.calendarCache=new Map();
+   lyraAttachCatalog(this);
    this.addCommand({id:'calendar',name:'打开日历',callback:()=>this.showCalendar()});
    this.addCommand({id:'calendar-today',name:'在日历中定位今天',callback:()=>this.showCalendar(dayInShanghai())});
    this.addCommand({id:'calendar-week',name:'查看本周日记和周记',callback:()=>this.showCalendar(dayInShanghai(),true)});

@@ -26,6 +26,8 @@ Use the calendar button on the graph, expand the calendar in the workspace or ru
 
 ### Daily notes and privacy
 
+The global graph includes attachments, so Lyra requests the list of vault files when it first needs the full index. Journals at the vault root also use that index. A calendar with its own folder only indexes that folder. Lyra keeps these indexes in memory, updates them on file changes and can rebuild them after a folder move or deletion.
+
 Lyra reads filenames, paths, links, previews, daily notes and the selected template locally. It sends no telemetry or vault data over the network. Changing settings saves plugin preferences. The following actions can write note content.
 
 - **Clicking an empty date creates a daily note immediately by default.** Turn on **新建日记前确认** to ask first. Lyra checks Periodic Notes with daily notes enabled, then the core Daily notes plugin. With no configured folder it uses an existing `Calendar/Journal/Daily/` folder or the vault root. An explicitly empty folder selects the root. The folder must exist. New notes use `YYYY-MM-DD.md`. A template containing `<%` requires Templater with its new-file trigger enabled. Use trusted templates only.
@@ -45,13 +47,15 @@ Use `java`, `algorithm`, `words` and `workout` for daily check-ins. Add `javatim
 
 ### Optional startup animation
 
-To show the silver startup effect while Obsidian loads plugins, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) or the release asset `Lyra.Startup.css` as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. The effect starts when Obsidian applies vault styles. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
+To show the silver startup effect while Obsidian loads plugins, save [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) as `Lyra Startup.css` in your vault’s CSS snippets folder. Refresh **Settings → Appearance → CSS snippets**, then enable **Lyra Startup**. The effect starts when Obsidian applies vault styles. Disable it in the same menu if you stop using Lyra. The snippet is separate from plugin updates.
 
 ## 中文指南
 
 在“设置 → 第三方插件 → 浏览”搜索 **Lyra Atlas**，核对作者 LazyX 后安装并启用。工作台沿用 Lyra 字标，插件 ID 为 `lazyx-nexus`。
 
 如需手动安装，从[同一版本的发布页](https://github.com/LazyX-52999/Obsidian-LyraAtlas/releases/latest)下载 `main.js` 和 `manifest.json`，放入仓库的 `.obsidian/plugins/lazyx-nexus/`。重启 Obsidian，在“设置 → 第三方插件”启用 Lyra Atlas。升级时保留已有的 `data.json`，只替换这两个文件。
+
+全局图谱需要显示笔记和附件，首次建立完整索引时会获取全库文件列表。日记或周记目录设为仓库根目录时也会用到这份列表。单独指定日记目录后，月历只索引该目录。索引保存在内存中，文件变化时局部更新，整个文件夹移动或删除后可按需重建。
 
 Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与模板，不上传仓库数据或使用统计。更改插件设置时会保存偏好。**点击月历空白日期默认会创建日记，新建周记前会确认路径，勾选或取消勾选“今日概览”中的任务会改动当日日记的对应行。** 其他插件的联网、同步及脚本行为由各自的设置决定。
 
@@ -75,7 +79,7 @@ Lyra 在本机读取文件名、路径、链接索引、笔记预览、日记与
 
 ### 可选的启动动画
 
-如果希望在加载插件时就看到银色轮廓动画，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 或发布页附件 `Lyra.Startup.css` 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。效果从 Obsidian 读取仓库样式后开始。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
+如果希望在加载插件时就看到银色轮廓动画，将 [Lyra Startup.css](https://github.com/LazyX-52999/Obsidian-LyraAtlas/blob/main/snippets/Lyra%20Startup.css) 保存为 `Lyra Startup.css`，放到仓库的 `.obsidian/snippets/` 下。在“设置 → 外观 → CSS 代码片段”刷新列表并启用 **Lyra Startup**。效果从 Obsidian 读取仓库样式后开始。这个片段独立于插件，如需停用请在同一位置关闭，升级插件时请单独更新片段。
 
 ### 使用内置日历
 

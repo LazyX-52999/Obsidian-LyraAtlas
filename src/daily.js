@@ -20,7 +20,8 @@ function lyraDaily(app) {
 function lyraFindDay(vault,folder,day) {
   const direct=vault.getAbstractFileByPath(folder+day+'.md');
   if(direct)return direct;
-  return vault.getMarkdownFiles().find(f=>f.path.startsWith(folder)&&f.basename===day);
+  const path=lyraCatalog(vault).dates(folder).get(day);
+  return path?vault.getAbstractFileByPath(path):null;
 }
 async function lyraDailyText(app,config,day) {
   if(!config.template)return '';

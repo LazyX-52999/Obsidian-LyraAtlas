@@ -183,21 +183,11 @@ async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOn
     }
     return data;
   }
-  // Prefer the canonical path and support year/month subfolders too.
-  // The side panel already indexed nested dates for its calendar.
-  const files = dates.map(day => {
-    if (!dayIndex) return find(folder + day + '.md');
-    const path = dayIndex.get(day);
-    return path ? find(path) : null;
+  const index=dayIndex||lyraCatalog(vault).dates(folder);
+  const files=dates.map(day=>{
+    const path=index.get(day);
+    return path?find(path):null;
   });
-  if (!dayIndex && files.some(f => !f) && typeof vault.getMarkdownFiles === 'function') {
-    const byDate = new Map(dates.map((day,i) => [day,i]));
-    for (const file of vault.getMarkdownFiles()) {
-      if (!file.path.startsWith(folder)) continue;
-      const i = byDate.get(file.basename);
-      if (i !== undefined && !files[i]) files[i] = file;
-    }
-  }
   async function read(i) {
     const file = files[i];
     if (!file || file.extension !== 'md') return;
@@ -247,12 +237,17 @@ async function nexusStats(app, today, {year,cache,alive=()=>true,days=84,pathsOn
 
 // Keep only the ten newest Markdown files, without sorting the full vault
 // on every save. Tied timestamps retain the order supplied by the vault.
-function lyraRecentFiles(files){
+function lyraRecentFiles(files,rank){
  const top=[];
  for(const file of files){
    if(file.extension.toLowerCase()!=='md')continue;
    let i=top.length;
-   while(i>0&&file.stat.mtime>top[i-1].stat.mtime)i--;
+   while(i>0){
+     const previous=top[i-1];
+     if(previous.stat.mtime>file.stat.mtime)break;
+     if(previous.stat.mtime===file.stat.mtime&&(!rank||rank.get(previous)<rank.get(file)))break;
+     i--;
+   }
    if(i===10)continue;
    top.splice(i,0,file);
    if(top.length>10)top.pop()
@@ -310,7 +305,7 @@ function folder(dir){
  g={type:'group',dir,name:dir||app.vault.getName(),notes:[],files:[],adj:[],phase:rnd()*tau,size:3};
  folders.set(dir,g);groups.push(g);return g
 }
-const indexed=app.vault.getFiles().slice().sort((a,b)=>order.compare(a.path,b.path));
+const catalog=lyraCatalog(app.vault),indexed=catalog.graph(order);
 for(const f of app.vault.getRoot?.().children||[])if(Array.isArray(f.children))folder(f.name);
 const journal=lyraDaily(app).folder;
 for(const file of indexed){
@@ -390,7 +385,7 @@ function age(f){
 }
 let recent=[],recentKey='',recentTimer=0;
 function refreshRecent(){
- const latest=lyraRecentFiles(app.vault.getMarkdownFiles?.()??indexed);
+ const latest=catalog.recent();
  const key=JSON.stringify(latest.map(f=>[f.path,f.stat.mtime]));
  if(key===recentKey&&latest.every((f,i)=>f===recent[i]?.file))return;
  recentKey=key;
@@ -1177,7 +1172,9 @@ async function readDock(version){
 function watchDaily(){
  const folder=lyraDaily(app).folder;
  const changed=(file,old)=>{
-   const matches=path=>typeof path==='string'&&path.startsWith(folder)&&/(?:^|\/)\d{4}-\d\d-\d\d\.md$/i.test(path);
+   const matches=path=>typeof path==='string'&&(file?.children?
+     (path+'/').startsWith(folder)||folder.startsWith(path+'/'):
+     path.startsWith(folder)&&/(?:^|\/)\d{4}-\d\d-\d\d\.md$/i.test(path));
    if(!matches(file?.path)&&!matches(old))return;
    plugin.dayCache.delete(file?.path);plugin.dayCache.delete(old);
    annual=null;yearRequest++;scheduleRead()

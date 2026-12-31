@@ -44,7 +44,7 @@
 .lyra-calendar-modal .lcal-detail{margin-top:15px;padding:14px 0 0;border-top:1px solid #ffffff1c;font-size:13px}
 .lyra-calendar-modal .lcal-detail strong{font-weight:550}
 .lyra-calendar-modal .lcal-detail div{color:#adaeb5;font-size:12px;margin-top:4px;display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-height:3em;overflow-wrap:anywhere}
-.lyra-calendar-modal .lyc-sr{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+.lyra-calendar-modal .lyc-sr{position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;opacity:0;pointer-events:none}
 .lyra-calendar-modal .lcal-week-list{display:grid;gap:3px;margin:18px 0}
 .lyra-calendar-modal .lcal-week-list button{min-height:42px;padding:0 10px;gap:14px;justify-content:start;background:transparent}
 .lyra-calendar-modal .lcal-week-list button.lyc-has-note{background:#ffffff07}

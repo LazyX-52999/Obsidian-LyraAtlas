@@ -143,7 +143,11 @@ function lyraTrackerNote(plugin){
  for(const name of ['layout-change','file-open','active-leaf-change'])plugin.registerEvent(workspace.on(name,queue));
 
  for(const event of ['create','modify','delete','rename'])plugin.registerEvent(vault.on(event,(f,old)=>{
-   if(!mounted.size||![f?.path,old].some(p=>p&&/(^|\/)\d{4}-\d\d-\d\d\.md$/.test(p)))return;
+   if(!mounted.size)return;
+   const folder=lyraDaily(app).folder;
+   if(![f?.path,old].some(p=>typeof p==='string'&&(f?.children?
+     (p+'/').startsWith(folder)||folder.startsWith(p+'/'):
+     p.startsWith(folder)&&/(^|\/)\d{4}-\d\d-\d\d\.md$/i.test(p))))return;
    requests.clear();refreshPending=true;win.clearTimeout(edits);
    if(!asleep())edits=win.setTimeout(refresh,350)
  }));
